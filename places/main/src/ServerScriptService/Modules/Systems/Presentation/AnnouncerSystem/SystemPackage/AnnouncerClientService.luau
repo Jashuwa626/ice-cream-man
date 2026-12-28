@@ -23,6 +23,8 @@ local lines: { [string]: AudioTextToSpeech? } = {}
 local output: AudioDeviceOutput? = nil
 local boop: Sound
 local isSpeaking = true
+local queue: { string } = {}
+local isLoading = false
 
 local function loadLineAsync(text: string)
 	assert(output, "Prepare lines after Init")
@@ -62,15 +64,34 @@ local function playBoop(pitch: number, volume: number)
 	sound:Play()
 end
 
+-- One at a time, so the few requests Roblox allows go to the first lines.
+local function loadQueue()
+	if isLoading then
+		return
+	end
+	isLoading = true
+	task.defer(function()
+		while #queue > 0 do
+			loadLineAsync(table.remove(queue, 1) :: string)
+		end
+		isLoading = false
+	end)
+end
+
 --[[
 	Loads spoken lines ahead of time, most urgent first.
 ]]
 function Module:Prepare(texts: { string })
-	task.spawn(function()
-		for _, text in texts do
-			loadLineAsync(text)
-		end
-	end)
+	table.move(texts, 1, #texts, #queue + 1, queue)
+	loadQueue()
+end
+
+--[[
+	Loads a line before every other one still waiting.
+]]
+function Module:PrepareFirst(text: string)
+	table.insert(queue, 1, text)
+	loadQueue()
 end
 
 --[[
@@ -83,6 +104,18 @@ function Module:Say(text: string)
 		speech.TimePosition = 0
 		speech:Play()
 	end
+end
+
+--[[
+	Speaks a prepared line as soon as it has loaded, or not at all once this many
+	seconds have passed.
+]]
+function Module:SayWhenLoadedAsync(text: string, latestSeconds: number)
+	local latest = os.clock() + latestSeconds
+	while not lines[text] and os.clock() < latest do
+		task.wait(0.1)
+	end
+	Module:Say(text)
 end
 
 --[[
