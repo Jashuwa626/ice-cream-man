@@ -15,7 +15,8 @@ type Wallet = {
 	Marks: { [string]: number? },
 	Boxes: number,
 	UnsavedBoxes: number, -- got minus opened since the last save
-	HasUnsavedItems: boolean, -- or marks
+	Loadout: { [string]: string? },
+	HasUnsavedItems: boolean, -- or marks, or a changed loadout
 	IsLoaded: boolean,
 	CanSave: boolean,
 }
@@ -76,6 +77,7 @@ local function applySaved(wallet: Wallet, saved: unknown)
 	for id, time in marks do
 		wallet.Marks[id] = time
 	end
+	wallet.Loadout = data.Loadout or {}
 end
 
 local function loadAsync(player: Player, wallet: Wallet)
@@ -124,6 +126,7 @@ local function saveAsync(player: Player, wallet: Wallet)
 	local boxes = wallet.UnsavedBoxes
 	local owned = table.clone(wallet.Owned)
 	local marks = table.clone(wallet.Marks)
+	local loadout = table.clone(wallet.Loadout)
 	wallet.Unsaved = 0
 	wallet.UnsavedBoxes = 0
 	wallet.HasUnsavedItems = false
@@ -132,6 +135,7 @@ local function saveAsync(player: Player, wallet: Wallet)
 		getStore():UpdateAsync(tostring(player.UserId), function(saved: any)
 			local data = WalletData.read(saved)
 			WalletData.merge(data, change, owned, marks, boxes)
+			data.Loadout = loadout
 			return data
 		end)
 	end)
@@ -170,6 +174,7 @@ local function onPlayerAdded(player: Player)
 		Marks = {},
 		Boxes = 0,
 		UnsavedBoxes = 0,
+		Loadout = {},
 		HasUnsavedItems = false,
 		IsLoaded = not canSave,
 		CanSave = canSave,
@@ -257,6 +262,15 @@ function Module:IsLoaded(player: Player): boolean
 end
 
 --[[
+	Whether the player did or got anything in a game before, which only means
+	something once the save has loaded.
+]]
+function Module:HasHistory(player: Player): boolean
+	local wallet = wallets[player]
+	return wallet ~= nil and (next(wallet.Marks) ~= nil or next(wallet.Owned) ~= nil)
+end
+
+--[[
 	Returns a number kept for a player that only ever grows, such as the Unix time
 	something last happened.
 ]]
@@ -278,6 +292,26 @@ function Module:SetMark(player: Player, id: string, value: number)
 end
 
 --[[
+	Returns what was in a slot when the player last played: an item's id, "" for a
+	slot they left empty, or nil for one they never touched.
+]]
+function Module:GetSavedSlot(player: Player, slot: string): string?
+	local wallet = wallets[player]
+	return if wallet then wallet.Loadout[slot] else nil
+end
+
+--[[
+	Remembers what is in a slot. It goes out with the next save.
+]]
+function Module:SetSavedSlot(player: Player, slot: string, id: string)
+	local wallet = wallets[player]
+	if wallet and wallet.IsLoaded and wallet.Loadout[slot] ~= id then
+		wallet.Loadout[slot] = id
+		wallet.HasUnsavedItems = true
+	end
+end
+
+--[[
 	Saves now instead of waiting for the next round of saves.
 ]]
 function Module:Save(player: Player)
@@ -285,6 +319,22 @@ function Module:Save(player: Player)
 	if wallet then
 		task.spawn(saveAsync, player, wallet)
 	end
+end
+
+--[[
+	Saves now and returns whether everything is safe, for a purchase that has to
+	be stored before Roblox takes the payment.
+]]
+function Module:SaveAsync(player: Player): boolean
+	local wallet = wallets[player]
+	if not wallet then
+		return false
+	end
+	while isSaving[player] do
+		task.wait()
+	end
+	saveAsync(player, wallet)
+	return not wallet.CanSave or not hasChanges(wallet)
 end
 
 --[[

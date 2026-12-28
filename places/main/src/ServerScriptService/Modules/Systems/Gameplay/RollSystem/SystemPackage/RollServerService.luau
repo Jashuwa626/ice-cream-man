@@ -3,7 +3,7 @@
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- Shorter than the client's wait, so a late packet never eats a fair roll.
-const COOLDOWN_SECONDS = 2.6
+const COOLDOWN_SECONDS = 11.6
 
 local Module = {}
 

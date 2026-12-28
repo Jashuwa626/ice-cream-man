@@ -19,7 +19,7 @@ function Module.tune(stats: VehicleStats, getPoints: (id: string) -> number): Ve
 	end
 	local tuned = table.clone(stats)
 	local control = 1 + getShare("VehicleControl")
-	tuned.ControlShare = control
+	tuned.ControlShare = (stats.ControlShare or 1) * control
 	tuned.DriftGrip *= control
 	local lightness = 1 + getShare("WeightReduction")
 	tuned.Acceleration *= lightness

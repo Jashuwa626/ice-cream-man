@@ -86,6 +86,7 @@ type Hud = {
 	Fire: TextButton,
 	RunnerUltimate: TextButton,
 	DriverUltimate: TextButton,
+	Vanish: TextButton,
 	Water: Frame,
 	WaterNeedle: Frame,
 	News: TextLabel,
@@ -93,6 +94,8 @@ type Hud = {
 	GoToHub: TextButton,
 	NextView: TextButton,
 }
+
+type Clock = { Attribute: string, Key: string }
 
 local function build(): Hud
 	local gui = Instance.new("ScreenGui")
@@ -182,6 +185,7 @@ local function build(): Hud
 		Fire = createSideButton("Fire", "", GOLD, 0),
 		RunnerUltimate = createSideButton("RunnerUltimate", "", PINK, 3),
 		DriverUltimate = createSideButton("DriverUltimate", "", PINK, 1),
+		Vanish = createSideButton("Vanish", "", MINT, 4),
 		Water = water,
 		WaterNeedle = waterNeedle,
 		News = news,
@@ -303,6 +307,9 @@ local function connect(hud: Hud)
 	end)
 	hud.RunnerUltimate.Activated:Connect(function()
 		RunnerClientService:Act("Ultimate")
+	end)
+	hud.Vanish.Activated:Connect(function()
+		RunnerClientService:Act("Vanish")
 	end)
 	hud.DriverUltimate.Activated:Connect(function()
 		ReplicatedStorage.Remotes.DriverUltimate:FireServer()
@@ -502,7 +509,33 @@ local function getUltimate(role: SkillCatalog.Role): SkillCatalog.Skill?
 	return nil
 end
 
--- A button for an ultimate skill, which counts down until it is ready again.
+-- Shows an ability's name and key, or the seconds until it is ready again.
+local function showCooldown(button: TextButton, name: string, source: Instance, clock: Clock)
+	local readyAt = source:GetAttribute(clock.Attribute)
+	local wait = if typeof(readyAt) == "number"
+		then math.ceil(readyAt - workspace:GetServerTimeNow())
+		else 0
+	local hasTouch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local text = if hasTouch then name else `{name}\n({clock.Key})`
+	button.Text = if wait > 0 then `{name}\n{wait}` else text
+	button.BackgroundTransparency = if wait > 0 then 0.5 else 0
+end
+
+local function updateVanish(hud: Hud, character: Model?, isLive: boolean)
+	local canVanish = isLive and character ~= nil and character:GetAttribute("VanishReadyAt") ~= nil
+	hud.Vanish.Visible = canVanish
+	if not character or not canVanish then
+		return
+	end
+	local hiddenSeconds = getSecondsLeft(character, "VanishedUntil")
+	if hiddenSeconds > 0 then
+		hud.Vanish.Text = `Hidden!\n{hiddenSeconds}`
+		hud.Vanish.BackgroundTransparency = 0
+	else
+		showCooldown(hud.Vanish, "Vanish", character, { Attribute = "VanishReadyAt", Key = "C" })
+	end
+end
+
 local function updateUltimate(
 	button: TextButton,
 	skill: SkillCatalog.Skill?,
@@ -513,15 +546,8 @@ local function updateUltimate(
 	if not source or not skill then
 		return
 	end
-	local name = skill.ButtonName or skill.Name
-	local readyAt = source:GetAttribute("UltimateReadyAt")
-	local wait = if typeof(readyAt) == "number"
-		then math.ceil(readyAt - workspace:GetServerTimeNow())
-		else 0
-	local hasTouch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	local text = if hasTouch then name else `{name}\n({key})`
-	button.Text = if wait > 0 then `{name}\n{wait}` else text
-	button.BackgroundTransparency = if wait > 0 then 0.5 else 0
+	local clock = { Attribute = "UltimateReadyAt", Key = key }
+	showCooldown(button, skill.ButtonName or skill.Name, source, clock)
 end
 
 local function updateRunner(hud: Hud, character: Model?, humanoid: Humanoid?)
@@ -627,7 +653,8 @@ local function update(hud: Hud)
 	updateTimer(hud, phase)
 	hud.Goal.Text = getGoalText(phase, isDriving, isRunner)
 	-- In the hub the ring's own sign does the talking.
-	hud.Goal.Visible = hud.Goal.Text ~= ""
+	-- The guide says the same thing in more words.
+	hud.Goal.Visible = hud.Goal.Text ~= "" and not player:GetAttribute("HasGuideTip")
 	updateRunner(hud, character, if isRunner then humanoid else nil)
 	local isInTown = isInHub()
 		and not SpectateClientService:IsWatching()
@@ -645,6 +672,7 @@ local function update(hud: Hud)
 	)
 	local ultimate = if isRunner and phase == "Live" then getUltimate("Runner") else nil
 	updateUltimate(hud.RunnerUltimate, ultimate, character, "V")
+	updateVanish(hud, character, isRunner and phase == "Live")
 	updateRoll(hud, isRunner or isInTown)
 
 	hud.Status.Visible = isPlaying
@@ -653,11 +681,7 @@ local function update(hud: Hud)
 		local total = state:GetAttribute("RunnersTotal") or 0
 		local truck = workspace:FindFirstChild("Truck")
 		local armor = truck and truck:GetAttribute("Armor") or 0
-		hud.Status.Text =
-			`Runners left: {alive}/{total}   Driver: {state:GetAttribute("DriverName") or ""}   Truck: {string.rep(
-				"\u{2665}",
-				armor
-			)}`
+		hud.Status.Text = `Runners {alive}/{total}   Truck {string.rep("\u{2665}", armor)}`
 	end
 
 	updateDriver(hud, isDriving, phase == "Live" and isPlaying)

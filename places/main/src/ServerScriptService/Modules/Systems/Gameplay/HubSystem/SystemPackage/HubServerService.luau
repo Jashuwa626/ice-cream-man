@@ -67,10 +67,7 @@ local function onHubAction(player: Player, action: unknown)
 	if action == "PlayNext" and (activity == "Watching" or activity == "Round") then
 		player:SetAttribute("PlaysNext", not player:GetAttribute("PlaysNext"))
 	elseif action == "PlayNext" and activity == "Hub" then
-		local character = player.Character
-		if character then
-			placeInRing(character)
-		end
+		Module:EnterRing(player)
 	elseif action == "GoToHub" and activity == "Watching" then
 		Module:SendToHubAsync(player)
 	end
@@ -106,6 +103,16 @@ function Module:SendToHubAsync(player: Player)
 			Module:SendToHubAsync(player)
 		end
 	end)
+end
+
+--[[
+	Puts a player who stands in the hub inside the ring, ready for the next game.
+]]
+function Module:EnterRing(player: Player)
+	local character = player.Character
+	if character and player:GetAttribute("Activity") == "Hub" then
+		placeInRing(character)
+	end
 end
 
 function Module:SetActivity(player: Player, activity: Activity)

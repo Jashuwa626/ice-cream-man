@@ -16,14 +16,17 @@ export type Action =
 	| "FireRay"
 	| "FireRocket"
 	| "Ultimate"
+	| "Vanish"
 
 -- One button does everything, so phones need only it and jump. These are extras
 -- for keyboards and gamepads.
 const KEY_ACTIONS: { [Enum.KeyCode]: Action? } = {
 	[Enum.KeyCode.G] = "Grapple",
 	[Enum.KeyCode.Q] = "Banana",
+	[Enum.KeyCode.C] = "Vanish",
 	[Enum.KeyCode.ButtonR1] = "Grapple",
 	[Enum.KeyCode.ButtonL1] = "Banana",
+	[Enum.KeyCode.ButtonX] = "Vanish",
 }
 const ITEM_ACTIONS: { [RunnerItems.ItemName]: Action? } = {
 	Launcher = "FireRocket",

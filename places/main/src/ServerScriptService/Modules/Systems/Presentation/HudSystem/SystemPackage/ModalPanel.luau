@@ -2,6 +2,7 @@
 
 const GuiService = game:GetService("GuiService")
 const Players = game:GetService("Players")
+const TweenService = game:GetService("TweenService")
 const UserInputService = game:GetService("UserInputService")
 
 const HudView = require("./HudView")
@@ -16,6 +17,11 @@ const LEAST_HEIGHT = 250
 const LOW_MARGIN = 8
 const LEAST_SCALE = 0.4
 const MOST_SCALE = 1.6
+const SHADE = Color3.fromRGB(24, 14, 26)
+const SHADE_TRANSPARENCY = 0.55
+const OPEN_INFO = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+-- How far below its place a panel slides in from, as a share of the screen.
+const OPEN_DROP = 0.05
 
 type Open = { Name: string, Gui: ScreenGui }
 
@@ -63,18 +69,40 @@ local function fitToScreen(gui: ScreenGui, panel: Frame, size: Vector2)
 	refresh()
 end
 
+-- The town goes dim behind a panel, and a tap on it closes the panel.
+local function addShade(gui: ScreenGui): TextButton
+	local shade = Instance.new("TextButton")
+	shade.Name = "Shade"
+	shade.Text = ""
+	shade.AutoButtonColor = false
+	shade.Selectable = false
+	shade.BackgroundColor3 = SHADE
+	shade.BackgroundTransparency = SHADE_TRANSPARENCY
+	shade.BorderSizePixel = 0
+	-- Past the edges, so it covers the notch and the top bar as well.
+	shade.AnchorPoint = Vector2.new(0.5, 0.5)
+	shade.Position = UDim2.fromScale(0.5, 0.5)
+	shade.Size = UDim2.fromScale(2, 2)
+	shade.Activated:Connect(Module.close)
+	shade.Parent = gui
+	return shade
+end
+
 --[[
 	Opens a panel in the middle of the screen in place of any other one, and
-	returns it. It closes with its X or with B on a gamepad. On a low screen it is
+	returns it. It closes with its X, a tap beside it, or B on a gamepad. On a low screen it is
 	shorter than asked, so whatever is inside should scroll or stretch.
 ]]
 function Module.open(name: string, title: string, size: Vector2): Frame
+	-- Going from one panel to another only changes what is inside.
+	local isFirst = current == nil
 	Module.close()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = name
 	gui.DisplayOrder = 10
 	gui.ResetOnSpawn = false
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	local shade = addShade(gui)
 	local panel = Instance.new("Frame")
 	panel.Name = "Panel"
 	-- Taps on the panel must not reach the game behind it.
@@ -129,6 +157,13 @@ function Module.open(name: string, title: string, size: Vector2): Frame
 	end)
 	fitToScreen(gui, panel, size)
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	if isFirst and not GuiService.ReducedMotionEnabled then
+		panel.Position = UDim2.fromScale(0.5, 0.5 + OPEN_DROP)
+		shade.BackgroundTransparency = 1
+		TweenService:Create(panel, OPEN_INFO, { Position = UDim2.fromScale(0.5, 0.5) }):Play()
+		TweenService:Create(shade, OPEN_INFO, { BackgroundTransparency = SHADE_TRANSPARENCY })
+			:Play()
+	end
 	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 		GuiService.SelectedObject = exit
 	end

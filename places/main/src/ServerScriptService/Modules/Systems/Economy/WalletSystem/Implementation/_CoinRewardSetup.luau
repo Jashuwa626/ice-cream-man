@@ -48,10 +48,11 @@ type Progress = {
 	HasHiddenOnce: boolean,
 }
 
--- A perfect game pays about 2,400, so a 30,000-coin pet is 13 perfect games or
--- more than twice as many ordinary ones.
-const COIN_VALUE = 10
-const HAVEN_REWARD = 100
+-- An ordinary game pays about 1,000 with its free spin, and a perfect one 2,300. So
+-- the first truck takes about 15 games, and the dearest pet more than 100: something
+-- to come back for, with the first one always in sight.
+const COIN_VALUE = 25
+const HAVEN_REWARD = 60
 const WIN_REWARD = 1000
 const LAUNCH_REWARD = 150
 

@@ -444,7 +444,7 @@ end
 
 function Module:SetBelongings(runner: Runner, belongings: Belongings)
 	runner.Humanoid.Health = belongings.Health
-	runner.VanishReadyAt = belongings.VanishReadyAt
+	Module:SetVanishReadyAt(runner, belongings.VanishReadyAt)
 	Module:SetRayReadyAt(runner, belongings.RayReadyAt)
 	Module:SetHammerCharges(runner, belongings.HammerCharges)
 	Module:SetBananas(runner, belongings.Bananas)
@@ -512,6 +512,15 @@ function Module:Boost(runner: Runner, seconds: number)
 			refreshSpeed(runner)
 		end
 	end)
+end
+
+--[[
+	Sets when a runner can turn invisible again. Their button shows for as long
+	as the character carries the attribute.
+]]
+function Module:SetVanishReadyAt(runner: Runner, readyAt: number)
+	runner.VanishReadyAt = readyAt
+	runner.Character:SetAttribute("VanishReadyAt", readyAt)
 end
 
 --[[

@@ -19,7 +19,7 @@ const DOCK_BUTTON_HEIGHT = 64
 -- A screen this big shows the bottom bars at full size.
 const FULL_SCREEN = Vector2.new(700, 560)
 const LEAST_SCALE = 0.55
-const TOWN_BAR_WIDTH = 640
+const TOWN_BAR_WIDTH = 536
 -- The coins and the mute button left of the bar, and as much on its right.
 const CORNERS_WIDTH = 440
 const LIT_EDGE_COLOR = Color3.fromRGB(240, 162, 62)

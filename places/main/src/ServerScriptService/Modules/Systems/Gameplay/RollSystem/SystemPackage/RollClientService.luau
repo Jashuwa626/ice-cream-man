@@ -6,7 +6,7 @@ const RunService = game:GetService("RunService")
 
 const RollMotion = require("./RollMotion")
 
-const COOLDOWN_SECONDS = 3
+const COOLDOWN_SECONDS = 12
 -- About twice a walk: enough to clear the width of a truck, not to outrun one.
 const ROLL_SPEED = 28
 const DASH_SECONDS = 0.5

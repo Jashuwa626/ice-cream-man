@@ -469,6 +469,7 @@ function Module.open(firstTab: Tab)
 		for name, button in buttons do
 			button.BackgroundColor3 = if name == tab then GOLD else CARD_COLOR
 			button.TextColor3 = if name == tab then PANEL_COLOR else Color3.new(1, 1, 1)
+			button:SetAttribute("IsOpen", name == tab)
 		end
 	end
 	for index, tab in TABS do

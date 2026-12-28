@@ -13,7 +13,7 @@ const formatNumber = require("@game/ServerScriptService/Modules/Utilities/format
 
 type Quest = QuestRules.Quest
 
-const PANEL_SIZE = Vector2.new(520, 350)
+const PANEL_SIZE = Vector2.new(560, 400)
 const ROW_HEIGHT = 74
 const ROW_COLOR = Color3.fromRGB(78, 58, 76)
 const TRACK_COLOR = Color3.fromRGB(44, 30, 42)
@@ -116,23 +116,9 @@ local function getTimeText(seconds: number): string
 end
 
 --[[
-	Returns how many of today's quests are still open.
+	Opens today's quests and returns their panel.
 ]]
-function Module.countOpen(): number
-	local day = QuestRules.getDay(workspace:GetServerTimeNow())
-	local open = 0
-	for _, quest in QuestRules.getQuests(day) do
-		if getDone(quest, day) < quest.Goal then
-			open += 1
-		end
-	end
-	return open
-end
-
---[[
-	Opens today's quests.
-]]
-function Module.open()
+function Module.open(): Frame
 	local panel = ModalPanel.open("Quests", "Daily quests", PANEL_SIZE)
 	local list = Instance.new("ScrollingFrame")
 	list.Name = "List"
@@ -185,6 +171,7 @@ function Module.open()
 			task.wait(1)
 		end
 	end)
+	return panel
 end
 
 return Module
