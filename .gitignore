@@ -18,3 +18,4 @@ globalTypes*.d.luau
 # Blender files store folder paths from the PC that saved them. make_roll.py rebuilds this one.
 *.blend
 *.blend1
+__pycache__/

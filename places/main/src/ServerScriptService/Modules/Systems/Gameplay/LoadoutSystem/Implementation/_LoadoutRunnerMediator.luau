@@ -3,6 +3,12 @@
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 
+const ItemLevelRules = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/ItemLevelSystem/SystemPackage/ItemLevelRules"
+)
+const ItemLevelServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/ItemLevelSystem/SystemPackage/ItemLevelServerService"
+)
 const LoadoutServerService = require("../SystemPackage/LoadoutServerService")
 const RunnerServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/RunnerServerService"
@@ -99,8 +105,7 @@ local function grapple(runner: Runner, direction: Vector3)
 end
 
 local function vanishNearTruck(runner: Runner)
-	local player = runner.Player
-	local pet = player and LoadoutServerService:GetPet(player)
+	local pet = LoadoutServerService:GetPet(runner.Player or runner.Character)
 	local now = workspace:GetServerTimeNow()
 	local chassis = VehicleServerService:GetChassis()
 	if not pet or pet.Id ~= "BooBubble" or not chassis or now < runner.VanishReadyAt then
@@ -118,23 +123,24 @@ end
 
 local function equip(runner: Runner)
 	local player = runner.Player
-	if not player then
-		return
-	end
-	local pet = LoadoutServerService:GetPet(player)
+	local pet = LoadoutServerService:GetPet(player or runner.Character)
 	if pet then
 		RunnerServerService:SetPerks(runner, pet.SpeedShare or 1, pet.JumpShare or 1)
+	end
+	if not player then
+		return
 	end
 	local gadget = LoadoutServerService:GetGadget(player)
 	if not gadget then
 		return
 	end
+	local extra = ItemLevelRules.getExtraUses(ItemLevelServerService:GetLevel(player, gadget.Id))
 	if gadget.Id == "Squeakinator" then
-		RunnerServerService:SetHammerCharges(runner, SQUEAKINATOR_HITS)
+		RunnerServerService:SetHammerCharges(runner, SQUEAKINATOR_HITS + extra)
 	elseif gadget.Id == "FizzZapper" then
-		RunnerServerService:SetRayShots(runner, ZAPPER_SHOTS)
+		RunnerServerService:SetRayShots(runner, ZAPPER_SHOTS + extra)
 	elseif gadget.Id == "PlungerBlaster" then
-		RunnerServerService:SetGrappleShots(runner, GRAPPLE_SHOTS)
+		RunnerServerService:SetGrappleShots(runner, GRAPPLE_SHOTS + extra)
 		local torso = runner.Character:FindFirstChild("UpperTorso")
 		if torso and torso:IsA("BasePart") then
 			ToyBuilder.givePlungerBlaster(torso)

@@ -31,7 +31,8 @@ const FLIP_LIFT = 68
 const FLIP_SECONDS = 0.92
 const FLIP_SAFE_SECONDS = 1.4
 
-const RAY_RANGE = 170
+-- A little past the grapple, so a zap means standing where the truck can reach.
+const RAY_RANGE = 70
 -- Wide, because the shooter sees the truck a moment behind where it is.
 const RAY_RADIUS = 4
 const RAY_CHARGE_SECONDS = 1.2
@@ -77,11 +78,12 @@ local function isProtected(runner: Runner, impact: ImpactRules.Impact): boolean
 	return runner.ProtectedUntil > workspace:GetServerTimeNow() and not isInFront
 end
 
-local function strikeRunner(runner: Runner, chassis: Part)
+local function strikeRunner(runner: Runner, chassis: Part, topSpeed: number)
 	local impact: ImpactRules.Impact = {
 		LocalPosition = chassis.CFrame:PointToObjectSpace(runner.Root.Position),
 		LocalVelocity = chassis.CFrame:VectorToObjectSpace(chassis.AssemblyLinearVelocity),
 		TruckSize = chassis.Size,
+		TopSpeed = topSpeed,
 		IsAirborne = false,
 	}
 	if not ImpactRules.isTouching(impact) then
@@ -113,13 +115,14 @@ end
 
 local function checkImpacts()
 	local chassis = VehicleServerService:GetChassis()
-	if not chassis or not VehicleServerService:IsLive() then
+	local topSpeed = VehicleServerService:GetTopSpeed()
+	if not chassis or not topSpeed or not VehicleServerService:IsLive() then
 		return
 	end
 	for _, runner in RunnerServerService:GetAlive() do
 		local isSafe = HillLayout.hasCrossed(runner.Root.Position)
 		if os.clock() - runner.LastHitAt >= HIT_COOLDOWN and not isSafe then
-			strikeRunner(runner, chassis)
+			strikeRunner(runner, chassis, topSpeed)
 		end
 	end
 end

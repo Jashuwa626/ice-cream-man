@@ -108,13 +108,14 @@ local function addBackExit(
 	local stripWidth = gap / CURTAIN_STRIPS
 	for strip = 1, CURTAIN_STRIPS do
 		local x = exitX - gap / 2 + (strip - 0.5) * stripWidth
-		Shapes.block(
+		local curtain = Shapes.block(
 			"Curtain",
 			Vector3.new(stripWidth, EXIT_HEIGHT - strip % 2 * 0.5, 0.4),
 			front * CFrame.new(x, EXIT_HEIGHT / 2 + strip % 2 * 0.25, z - strip % 2 * 0.25),
 			exitColor:Lerp(Color3.new(1, 1, 1), strip % 2 * 0.14)
-		).Parent =
-			parent
+		)
+		curtain:AddTag("SecretDoor")
+		curtain.Parent = parent
 	end
 end
 
@@ -134,6 +135,7 @@ local function addBack(
 		)
 		secret.CanCollide = false
 		secret.Color = look.SecretColor
+		secret:AddTag("SecretDoor")
 	end
 	addBackExit(parent, cubby, look, transparency)
 end

@@ -17,6 +17,9 @@ export type Skill = {
 	Lead: number, -- share of a runner's movement it aims ahead by
 	SteerGain: number,
 	MostThrottle: number,
+	-- Both
+	SkillPoints: NumberRange, -- spent at random in its skill tree
+	UltimateChance: number, -- each think with a good moment for it
 }
 
 export type Outfit = {
@@ -42,6 +45,8 @@ const SKILLS: { [SkillName]: Skill } = {
 		Lead = 0.1,
 		SteerGain = 1.3,
 		MostThrottle = 0.8,
+		SkillPoints = NumberRange.new(0, 5),
+		UltimateChance = 0.03,
 	},
 	Regular = {
 		DodgeChance = 0.5,
@@ -53,6 +58,8 @@ const SKILLS: { [SkillName]: Skill } = {
 		Lead = 0.7,
 		SteerGain = 1.9,
 		MostThrottle = 0.92,
+		SkillPoints = NumberRange.new(4, 11),
+		UltimateChance = 0.07,
 	},
 	Pro = {
 		DodgeChance = 0.85,
@@ -64,6 +71,8 @@ const SKILLS: { [SkillName]: Skill } = {
 		Lead = 1,
 		SteerGain = 2.4,
 		MostThrottle = 1,
+		SkillPoints = NumberRange.new(9, 17),
+		UltimateChance = 0.15,
 	},
 }
 

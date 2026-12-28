@@ -25,8 +25,8 @@ const DRIFT_TURN_BOOST = 1.45
 -- A nudge to catch somebody with, not a way to outrun every dodge.
 const TURBO_SPEED = 14
 const TURBO_ACCELERATION = 48
-const SPIN_SECONDS = 1.8
-const SPIN_ANGLE = math.pi * 6
+const SPIN_SECONDS = 0.8
+const SPIN_ANGLE = math.pi * 2
 -- Strong enough to pin a spinning truck to its spot.
 const SPIN_GRIP = 12
 const TURN_RESPONSE = 6
@@ -91,6 +91,14 @@ function Module.getWheelOffsets(size: Vector3): { Vector3 }
 end
 
 --[[
+	Returns the fastest a truck goes forward on the slope it is facing.
+]]
+function Module.getTopSpeed(stats: VehicleCatalog.VehicleStats, forward: Vector3): number
+	local downhill = math.clamp(-forward.Y / STEEPEST_GRADE, -1, 1)
+	return math.lerp(stats.UphillSpeed, stats.DownhillSpeed, (downhill + 1) / 2)
+end
+
+--[[
 	Drives a chassis with impulses. Run it only where the chassis is simulated:
 	on the driver's client, or on the server for a bot. The ground is whatever
 	is inside groundFolder.
@@ -150,7 +158,7 @@ function DriveModel.Flip(self: DriveModel, velocity: Vector3, axis: Vector3, sec
 end
 
 --[[
-	Stops the truck dead and whirls it around three times on the spot, as on a
+	Stops the truck dead and whirls it around once on the spot, as on a
 	banana peel, so whoever threw the peel gets away. It ends up pointing about
 	where it was.
 ]]
@@ -230,12 +238,10 @@ function DriveModel._ApplyUpright(
 end
 
 function DriveModel._GetTopSpeed(self: DriveModel, throttle: number, forward: Vector3): number
-	local stats = self._Stats
 	if throttle < 0 then
-		return stats.ReverseSpeed
+		return self._Stats.ReverseSpeed
 	end
-	local downhill = math.clamp(-forward.Y / STEEPEST_GRADE, -1, 1)
-	return math.lerp(stats.UphillSpeed, stats.DownhillSpeed, (downhill + 1) / 2)
+	return Module.getTopSpeed(self._Stats, forward)
 end
 
 function DriveModel._GetSpeedChange(

@@ -30,7 +30,6 @@ const STORYBOOK_FOREST = {
 	Summit = surface(140, 164, 96, Enum.Material.Grass),
 	Goal = surface(255, 205, 84, Enum.Material.Neon),
 	Bump = surface(118, 88, 64, Enum.Material.Wood),
-	BumpStripe = surface(206, 166, 82, Enum.Material.Wood),
 	HutWalls = {
 		Color3.fromRGB(150, 122, 94),
 		Color3.fromRGB(128, 104, 82),
@@ -66,7 +65,6 @@ const SUNNY_PIER = {
 	Summit = surface(184, 162, 142, Enum.Material.Pavement),
 	Goal = surface(255, 205, 84, Enum.Material.Neon),
 	Bump = surface(212, 164, 70),
-	BumpStripe = surface(64, 66, 72),
 	HutWalls = {
 		Color3.fromRGB(164, 180, 178),
 		Color3.fromRGB(206, 178, 154),
@@ -113,7 +111,6 @@ const SAN_FRANCISCO = {
 	Summit = surface(134, 156, 98, Enum.Material.Grass),
 	Goal = surface(255, 205, 84, Enum.Material.Neon),
 	Bump = surface(148, 88, 74, Enum.Material.Brick),
-	BumpStripe = surface(210, 198, 178),
 	HutWalls = {
 		Color3.fromRGB(142, 162, 158),
 		Color3.fromRGB(198, 172, 132),
@@ -160,7 +157,6 @@ const MOUNT_KABOOM = {
 	Summit = surface(140, 122, 114, Enum.Material.Slate),
 	Goal = surface(255, 205, 84, Enum.Material.Neon),
 	Bump = surface(66, 58, 60, Enum.Material.Basalt),
-	BumpStripe = surface(224, 96, 34, Enum.Material.CrackedLava),
 	HutWalls = { Color3.fromRGB(88, 80, 80) },
 	HutScoops = {
 		Color3.fromRGB(98, 34, 24),
@@ -177,8 +173,41 @@ const MOUNT_KABOOM = {
 	Post = surface(64, 56, 60, Enum.Material.Basalt),
 } :: HillTypes.HillTheme
 
+const STARFALL_STEPS = {
+	Id = "StarfallSteps",
+	Name = "Starfall Steps",
+	Style = "Town",
+	BaseGround = surface(206, 184, 150, Enum.Material.Sand),
+	BaseFloor = surface(196, 184, 166, Enum.Material.Pavement),
+	Grass = surface(158, 142, 122, Enum.Material.Ground),
+	Road = surface(214, 202, 184, Enum.Material.Limestone),
+	-- The winding road is cobbled, with a whitewashed border.
+	CenterLine = surface(112, 106, 112, Enum.Material.Cobblestone),
+	EdgeLine = surface(232, 226, 214, Enum.Material.Plaster),
+	Hedge = surface(234, 230, 220, Enum.Material.Plaster),
+	HutFloor = surface(176, 160, 140, Enum.Material.Pavement),
+	Door = surface(232, 224, 208, Enum.Material.Limestone),
+	Summit = surface(200, 188, 170, Enum.Material.Pavement),
+	Goal = surface(255, 205, 84, Enum.Material.Neon),
+	Bump = surface(112, 106, 112, Enum.Material.Cobblestone),
+	HutWalls = { Color3.fromRGB(238, 234, 226) },
+	HutScoops = {
+		Color3.fromRGB(38, 92, 164),
+		Color3.fromRGB(202, 122, 84),
+		Color3.fromRGB(64, 186, 190),
+		Color3.fromRGB(28, 62, 116),
+	},
+	HutGlass = Color3.fromRGB(255, 206, 130),
+	Shops = {},
+	Sidewalk = surface(208, 198, 182, Enum.Material.Limestone),
+	Curb = surface(222, 214, 200, Enum.Material.Limestone),
+	Sauce = Color3.fromRGB(120, 84, 66),
+	Brush = Color3.fromRGB(196, 66, 128), -- bougainvillea
+	Post = surface(234, 230, 220, Enum.Material.Plaster),
+} :: HillTypes.HillTheme
+
 local Module = {}
 
-Module.Maps = { STORYBOOK_FOREST, SUNNY_PIER, SAN_FRANCISCO, MOUNT_KABOOM }
+Module.Maps = { STORYBOOK_FOREST, SUNNY_PIER, STARFALL_STEPS, SAN_FRANCISCO, MOUNT_KABOOM }
 
 return Module

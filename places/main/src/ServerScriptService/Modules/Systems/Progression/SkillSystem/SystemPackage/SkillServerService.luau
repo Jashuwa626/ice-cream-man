@@ -13,6 +13,7 @@ type Role = SkillCatalog.Role
 type Progress = {
 	Exp: { [string]: number? },
 	Points: { [string]: number? },
+	Choices: { [string]: string? },
 	-- Earned since the last save.
 	Unsaved: { [string]: number? },
 	HasChanges: boolean,
@@ -31,6 +32,8 @@ const STUDIO_EXP = 1675
 local Module = {}
 
 local progresses: { [Player]: Progress? } = {}
+-- For anybody who is not a player: a character, or a truck for its driver.
+local taught: { [Instance]: SkillRules.Points? } = {}
 local isSaving: { [Player]: boolean? } = {}
 local leaving: { [Player]: boolean? } = {}
 
@@ -40,11 +43,16 @@ local function getStore(): DataStore
 	)
 end
 
+local function getPoints(progress: Progress, tree: SkillCatalog.Tree): SkillRules.Points
+	return SkillRules.shareUltimate(tree, progress.Points, progress.Choices[tree.Role])
+end
+
 local function publish(player: Player, progress: Progress)
 	for _, tree in SkillCatalog.Trees do
 		player:SetAttribute("Exp_" .. tree.Role, progress.Exp[tree.Role] or 0)
+		local points = getPoints(progress, tree)
 		for _, skill in tree.Skills do
-			player:SetAttribute("Skill_" .. skill.Id, progress.Points[skill.Id] or 0)
+			player:SetAttribute("Skill_" .. skill.Id, points[skill.Id] or 0)
 		end
 	end
 end
@@ -74,8 +82,9 @@ local function loadAsync(player: Player, progress: Progress)
 			if isStudio and (not hasRead or saved == nil) then
 				addStudioExp(progress)
 			end
-			SkillData.merge(progress, SkillData.read(if hasRead then saved else nil).Exp, {})
-			SkillData.merge(progress, {}, SkillData.read(if hasRead then saved else nil).Points)
+			local data = SkillData.read(if hasRead then saved else nil)
+			SkillData.merge(progress, data.Exp, data.Points)
+			progress.Choices = data.Choices
 			progress.IsLoaded = true
 			publish(player, progress)
 			return
@@ -91,6 +100,7 @@ local function saveAsync(player: Player, progress: Progress)
 	isSaving[player] = true
 	local earned = progress.Unsaved
 	local points = table.clone(progress.Points)
+	local choices = table.clone(progress.Choices)
 	progress.Unsaved = {}
 	progress.HasChanges = false
 	-- Writing throws when Roblox's data service is busy or down.
@@ -98,6 +108,7 @@ local function saveAsync(player: Player, progress: Progress)
 		getStore():UpdateAsync(tostring(player.UserId), function(saved: any)
 			local data = SkillData.read(saved)
 			SkillData.merge(data, earned, points)
+			data.Choices = choices
 			return data
 		end)
 	end)
@@ -133,6 +144,7 @@ local function onPlayerAdded(player: Player)
 	local progress: Progress = {
 		Exp = {},
 		Points = {},
+		Choices = {},
 		Unsaved = {},
 		HasChanges = false,
 		IsLoaded = not canSave,
@@ -164,28 +176,65 @@ local function onSpend(player: Player, id: unknown)
 	if not progress or not progress.IsLoaded or not skill or not tree then
 		return
 	end
-	if SkillRules.check(tree, skill, progress.Points, progress.Exp[tree.Role] or 0) ~= "Ready" then
+	local points = getPoints(progress, tree)
+	local answer = SkillRules.check(tree, skill, points, progress.Exp[tree.Role] or 0)
+	if answer == "Ready" then
+		progress.Points[skill.Id] = (points[skill.Id] or 0) + 1
+	elseif answer ~= "Switch" then
 		return
 	end
-	progress.Points[skill.Id] = (progress.Points[skill.Id] or 0) + 1
+	if skill.Tier == SkillCatalog.UltimateTier then
+		progress.Choices[tree.Role] = skill.Id
+	end
 	progress.HasChanges = true
 	publish(player, progress)
 	task.spawn(saveAsync, player, progress)
 end
 
 --[[
-	Returns how many points a player has in a skill.
+	Gives a character or a truck skills of its own, for as long as it exists.
 ]]
-function Module:GetPoints(player: Player, id: string): number
-	local progress = progresses[player]
-	return if progress then progress.Points[id] or 0 else 0
+function Module:Teach(owner: Instance, points: SkillRules.Points)
+	taught[owner] = points
+	owner.Destroying:Once(function()
+		taught[owner] = nil
+	end)
 end
 
 --[[
-	Returns what a skill gives a player, and 0 for a bot or an empty skill.
+	Returns how many points somebody has in a skill.
 ]]
-function Module:GetAmount(player: Player?, id: string): number
-	return if player then SkillCatalog.getAmount(id, Module:GetPoints(player, id)) else 0
+function Module:GetPoints(owner: Instance, id: string): number
+	if not owner:IsA("Player") then
+		local points = taught[owner]
+		return if points then points[id] or 0 else 0
+	end
+	local progress = progresses[owner]
+	local _, tree = SkillCatalog.find(id)
+	return if progress and tree then getPoints(progress, tree)[id] or 0 else 0
+end
+
+--[[
+	Returns what a skill gives somebody, and 0 for an empty skill.
+]]
+function Module:GetAmount(owner: Instance, id: string): number
+	return SkillCatalog.getAmount(id, Module:GetPoints(owner, id))
+end
+
+--[[
+	Returns the ultimate somebody has in a role, if any.
+]]
+function Module:GetUltimate(owner: Instance, role: Role): string?
+	local tree = SkillCatalog.getTree(role)
+	if not tree then
+		return nil
+	end
+	for _, skill in tree.Skills do
+		if skill.Tier == SkillCatalog.UltimateTier and Module:GetPoints(owner, skill.Id) > 0 then
+			return skill.Id
+		end
+	end
+	return nil
 end
 
 --[[

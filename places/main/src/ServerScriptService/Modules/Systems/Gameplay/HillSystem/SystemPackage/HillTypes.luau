@@ -26,7 +26,7 @@ export type ShopKind =
 export type HillTheme = {
 	Id: string, -- clients pick the scenery by it
 	Name: string,
-	Style: "Forest" | "Beach" | "City" | "Volcano",
+	Style: "Forest" | "Beach" | "City" | "Volcano" | "Town",
 	BaseGround: Surface, -- around the start area
 	BaseFloor: Surface,
 	Grass: Surface,
@@ -39,7 +39,6 @@ export type HillTheme = {
 	Summit: Surface,
 	Goal: Surface,
 	Bump: Surface,
-	BumpStripe: Surface,
 	-- Each hut takes the next flavor: its walls, then its scoop roof.
 	HutWalls: { Color3 },
 	HutScoops: { Color3 },

@@ -149,7 +149,7 @@ local function onHillAdded(hill: Instance)
 		return
 	end
 	for _, cubby in HillLayout.getCubbies() do
-		local across = cubby.Side * (HillLayout.RoadWidth / 2 + 1.7)
+		local across = cubby.Side * (HillLayout.getRoadWidth() / 2 + 1.7)
 		local spot = HillLayout.toWorld(across, HillLayout.CurbHeight, cubby.Distance + DOOR_OFFSET)
 		table.insert(hydrants, build(hill, CFrame.new(spot)))
 	end

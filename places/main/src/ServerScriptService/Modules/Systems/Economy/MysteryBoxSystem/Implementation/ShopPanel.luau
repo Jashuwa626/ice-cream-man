@@ -5,7 +5,11 @@ const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 const BoxRules = require("../SystemPackage/BoxRules")
 const CoinPacks = require("../../WalletSystem/SystemPackage/CoinPacks")
+const FreeBoxRules = require("../SystemPackage/FreeBoxRules")
 const EquippedItems = require("./EquippedItems")
+const HudView = require(
+	"@game/ServerScriptService/Modules/Systems/Presentation/HudSystem/SystemPackage/HudView"
+)
 const ItemCard = require("./_ItemCard")
 const LoadoutCatalog = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/LoadoutSystem/SystemPackage/LoadoutCatalog"
@@ -35,7 +39,7 @@ const TABS: { Tab } = { "Trucks", "Pets", "Gear", "Boxes", "Coins" }
 const TAB_KINDS: { [string]: { string }? } = {
 	Trucks = { "Truck" },
 	Pets = { "Pet" },
-	Gear = { "Gadget", "Move" },
+	Gear = { "Gadget", "Move", "Suit" },
 }
 
 local Module = {}
@@ -55,6 +59,7 @@ local function addButton(parent: Instance, text: string, color: Color3): TextBut
 	button.BackgroundColor3 = color
 	button.BorderSizePixel = 0
 	ItemCard.addCorner(button, 12)
+	HudView.addRim(button, color, 12)
 	button.Parent = parent
 	return button
 end
@@ -197,40 +202,37 @@ end
 
 -- Roblox asks for the exact odds of everything in a box before it is bought.
 local function fillBoxes(page: Frame): () -> ()
-	ItemCard.addText(
-		page,
-		"Mystery box",
-		22,
-		UDim2.fromOffset(0, 0),
-		UDim2.fromOffset(210, 26),
-		LILAC
-	)
+	local title =
+		ItemCard.addText(page, "", 22, UDim2.fromOffset(0, 0), UDim2.fromOffset(210, 26), LILAC)
+	local lines: { [string]: TextLabel } = {}
 	for index, tier in BoxRules.Tiers do
 		local line = ItemCard.addText(
 			page,
-			`{tier.Name}  {tier.Chance}%`,
+			"",
 			17,
-			UDim2.fromOffset(0, 10 + index * 22),
-			UDim2.fromOffset(210, 22),
+			UDim2.fromOffset(0, 8 + index * 19),
+			UDim2.fromOffset(210, 19),
 			tier.Color
 		)
 		line.Name = tier.Name
+		lines[tier.Name] = line
 	end
 	ItemCard.addText(
 		page,
-		"One prize in each box. If you have it already, you get some coins back.",
+		"One prize in each box. Had it already? You get coins back.",
 		14,
 		UDim2.fromOffset(4, 146),
-		UDim2.fromOffset(202, 50),
+		UDim2.fromOffset(202, 36),
 		FAINT
 	)
-	local price = `{formatNumber(BoxRules.Price)} coins`
+	local price = `Buy one\n{formatNumber(BoxRules.Price)} coins`
 	local buy = addButton(page, price, GOLD)
 	buy.Name = "BuyBox"
-	buy.TextSize = 20
+	buy.TextSize = 15
+	buy.TextWrapped = true
 	buy.AnchorPoint = Vector2.new(0, 1)
 	buy.Position = UDim2.new(0, 4, 1, 0)
-	buy.Size = UDim2.fromOffset(202, 46)
+	buy.Size = UDim2.fromOffset(98, 46)
 	connectCoinButton(buy, function()
 		return price
 	end, function()
@@ -239,14 +241,35 @@ local function fillBoxes(page: Frame): () -> ()
 	local free = ItemCard.addText(
 		page,
 		"Win a game to get a box!",
-		18,
-		UDim2.new(0, 4, 1, -56),
-		UDim2.fromOffset(202, 56),
+		15,
+		UDim2.new(0, 4, 1, -46),
+		UDim2.fromOffset(98, 46),
 		GOLD
 	)
 
+	local takeFree = addButton(page, "", MINT)
+	takeFree.Name = "FreeBox"
+	takeFree.TextSize = 15
+	takeFree.TextWrapped = true
+	takeFree.AnchorPoint = Vector2.new(0, 1)
+	takeFree.Position = UDim2.new(0, 108, 1, 0)
+	takeFree.Size = UDim2.fromOffset(98, 46)
+	takeFree.Activated:Connect(function()
+		send("FreeBox")
+	end)
+	local openBox = addButton(page, "", GREEN)
+	openBox.Name = "OpenBox"
+	openBox.TextSize = 20
+	openBox.AnchorPoint = Vector2.new(0, 1)
+	openBox.Position = UDim2.new(0, 4, 1, -54)
+	openBox.Size = UDim2.fromOffset(202, 48)
+	openBox.Activated:Connect(function()
+		send("OpenBox")
+	end)
+
 	local list =
 		addList(page, Vector2.new(104, 126), UDim2.fromOffset(220, 0), UDim2.new(1, -220, 1, 0))
+	local cards: { [Item]: TextButton } = {}
 	for _, item in LoadoutCatalog.Items do
 		local rarity = item.Rarity
 		if not rarity then
@@ -256,12 +279,56 @@ local function fillBoxes(page: Frame): () -> ()
 		card.Active = false
 		card.AutoButtonColor = false
 		-- The most likely prizes come first.
-		card.LayoutOrder = -BoxRules.getTier(rarity :: string).Chance * 10
+		card.LayoutOrder = -BoxRules.getTier(rarity :: string).Chance * 100
+		cards[item] = card
+	end
+	local wasLucky: boolean? = nil
+	-- The first box of a visit has better odds, so the page shows those.
+	local function refreshOdds()
+		local isLucky = player:GetAttribute("HasLuckyBox") == true
+		if isLucky == wasLucky then
+			return
+		end
+		wasLucky = isLucky
+		title.Text = if isLucky then "Lucky first box!" else "Mystery box"
+		for _, tier in BoxRules.Tiers do
+			local chance = BoxRules.getTierChance(tier, isLucky)
+			lines[tier.Name].Text = `{tier.Name}  {string.format("%.3g", chance)}%`
+		end
+		for item, card in cards do
+			local detail = card:FindFirstChild("Detail")
+			if detail and detail:IsA("TextLabel") then
+				detail.Text = ItemCard.getChanceText(item, isLucky) or ""
+			end
+		end
+	end
+	local function refreshFreeBox()
+		local mark = player:GetAttribute("Mark_" .. FreeBoxRules.Mark)
+		local openedAt = if typeof(mark) == "number" then mark else nil
+		local wait = math.ceil(FreeBoxRules.getWait(openedAt, workspace:GetServerTimeNow()))
+		local isReady = wait <= 0 and player:GetAttribute("IsWalletLoaded") == true
+		takeFree.Active = isReady
+		takeFree.AutoButtonColor = isReady
+		takeFree.BackgroundColor3 = if isReady then MINT else FAINT
+		takeFree.Text = if isReady
+			then "Free box!"
+			else string.format("Next free one\n%d:%02d", wait // 60, wait % 60)
+	end
+	local function refreshOpenBox()
+		local boxes = player:GetAttribute("Boxes")
+		local count = if typeof(boxes) == "number" then boxes else 0
+		openBox.Active = count > 0
+		openBox.AutoButtonColor = count > 0
+		openBox.BackgroundColor3 = if count > 0 then GREEN else FAINT
+		openBox.Text = if count > 0 then `Open a box ({count})` else "No boxes yet"
 	end
 	return function()
 		local canBuy = player:GetAttribute("CanBuyBoxes") == true
 		buy.Visible = canBuy
 		free.Visible = not canBuy
+		refreshOdds()
+		refreshFreeBox()
+		refreshOpenBox()
 	end
 end
 
@@ -417,6 +484,13 @@ function Module.open(firstTab: Tab)
 		buttons[tab] = button
 	end
 	show(firstTab)
+	-- The wait for a free box counts down.
+	task.spawn(function()
+		while panel.Parent do
+			refresh()
+			task.wait(1)
+		end
+	end)
 	refreshBalance(panel)
 	local messages = addMessages(panel)
 	local connection = player.AttributeChanged:Connect(function()

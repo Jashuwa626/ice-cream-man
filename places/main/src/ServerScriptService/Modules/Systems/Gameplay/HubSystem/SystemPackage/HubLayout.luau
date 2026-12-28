@@ -20,6 +20,7 @@ Module.TruckStands = {
 	CENTER + Vector3.new(-44, 0, -34),
 	CENTER + Vector3.new(-73, 0, 12),
 	CENTER + Vector3.new(-73, 0, -20),
+	CENTER + Vector3.new(-64, 0, 42),
 }
 Module.PetStands = {
 	CENTER + Vector3.new(40, 0, 30),
@@ -42,11 +43,18 @@ Module.MoveStands = {
 	CENTER + Vector3.new(20, 0, 40),
 }
 
+Module.SuitStands = {
+	CENTER + Vector3.new(31, 0, 45),
+}
+
 -- Beside the ring as seen from the spawn, so its glow does not hide it.
 Module.WatchScreen = CFrame.lookAlong(CENTER + Vector3.new(50, 0, -68), Vector3.new(-50, 0, 90))
 -- Across the ring from the watch screen.
 Module.Leaderboards = CFrame.lookAlong(CENTER + Vector3.new(-50, 0, -68), Vector3.new(50, 0, 90))
 Module.InviteStand = CENTER + Vector3.new(-20, 0, 40)
+-- One on each side of the ring, clear of the walk to it and of the boards behind.
+Module.WheelStand = CFrame.lookAlong(CENTER + Vector3.new(-31, 0, 7), Vector3.new(31, 0, 40))
+Module.BigButton = CENTER + Vector3.new(31, 0, 7)
 
 --[[
 	Whether a position is inside the glowing ring.

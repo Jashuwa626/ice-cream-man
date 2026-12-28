@@ -4,11 +4,11 @@ const WalletTypes = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/WalletSystem/SystemPackage/WalletTypes"
 )
 
-export type Rarity = "Common" | "Uncommon" | "Rare" | "Legendary" | "Mythic"
+export type Rarity = "Common" | "Uncommon" | "Rare" | "Legendary" | "Mythic" | "Transcendent"
 
 export type Item = {
 	Id: string,
-	Kind: "Pet" | "Gadget" | "Move" | "Truck",
+	Kind: "Pet" | "Gadget" | "Move" | "Suit" | "Truck",
 	Name: string,
 	Perk: string,
 	Color: Color3,
@@ -23,6 +23,9 @@ export type Item = {
 -- Pets that help cost more than every pet that is only cute.
 -- Perks stay small on purpose. A buyer should feel them, and nobody else
 -- should lose to them.
+-- Whatever helps in a game is Mythic, the two dearest of those are Transcendent, and
+-- whatever else has a price is Legendary,
+-- so a mystery box hardly ever stands in for buying them.
 const ITEMS: { Item } = {
 	{
 		Id = "Sprinkles",
@@ -38,7 +41,7 @@ const ITEMS: { Item } = {
 		Perk = "Jump a bit higher",
 		Color = Color3.fromRGB(110, 214, 90),
 		Price = { Coins = 45000, Robux = 599 },
-		Rarity = "Legendary",
+		Rarity = "Mythic",
 		HasPower = true,
 		JumpShare = 1.15,
 	},
@@ -49,7 +52,7 @@ const ITEMS: { Item } = {
 		Perk = "Run a bit faster",
 		Color = Color3.fromRGB(255, 170, 60),
 		Price = { Coins = 55000, Robux = 699 },
-		Rarity = "Legendary",
+		Rarity = "Mythic",
 		HasPower = true,
 		SpeedShare = 1.06,
 	},
@@ -60,7 +63,7 @@ const ITEMS: { Item } = {
 		Perk = "Vanishes when the truck is close",
 		Color = Color3.fromRGB(90, 170, 255),
 		Price = { Coins = 70000, Robux = 899 },
-		Rarity = "Legendary",
+		Rarity = "Transcendent",
 		HasPower = true,
 	},
 	{
@@ -70,7 +73,7 @@ const ITEMS: { Item } = {
 		Perk = "A little speed and jump",
 		Color = Color3.fromRGB(170, 100, 236),
 		Price = { Coins = 120000, Robux = 1499 },
-		Rarity = "Mythic",
+		Rarity = "Transcendent",
 		HasPower = true,
 		SpeedShare = 1.03,
 		JumpShare = 1.08,
@@ -189,7 +192,7 @@ const ITEMS: { Item } = {
 		Name = "Champ",
 		Perk = "A golden trophy",
 		Color = Color3.fromRGB(255, 190, 60),
-		Rarity = "Rare",
+		Rarity = "Legendary",
 		Price = { Coins = 20000, Robux = 299 },
 	},
 	{
@@ -198,7 +201,7 @@ const ITEMS: { Item } = {
 		Name = "Disco",
 		Perk = "A disco ball in star shades",
 		Color = Color3.fromRGB(255, 104, 170),
-		Rarity = "Rare",
+		Rarity = "Legendary",
 		Price = { Coins = 25000, Robux = 349 },
 	},
 	{
@@ -224,7 +227,7 @@ const ITEMS: { Item } = {
 		Perk = "3 grapples every game",
 		Color = Color3.fromRGB(240, 84, 84),
 		Price = { Coins = 25000, Robux = 349 },
-		Rarity = "Rare",
+		Rarity = "Mythic",
 	},
 	{
 		Id = "Squeakinator",
@@ -233,7 +236,7 @@ const ITEMS: { Item } = {
 		Perk = "Flip the truck! 2 hits a game",
 		Color = Color3.fromRGB(255, 110, 170),
 		Price = { Coins = 30000, Robux = 399 },
-		Rarity = "Rare",
+		Rarity = "Mythic",
 	},
 	{
 		Id = "DodgeRoll",
@@ -242,7 +245,16 @@ const ITEMS: { Item } = {
 		Perk = "Tumble out of the way! (Shift)",
 		Color = Color3.fromRGB(120, 200, 240),
 		Price = { Coins = 15000, Robux = 249 },
-		Rarity = "Uncommon",
+		Rarity = "Mythic",
+	},
+	{
+		Id = "SumoSuit",
+		Kind = "Suit",
+		Name = "Sumo Suit",
+		Perk = "Bounces off 1 knockout! Put it on before each game",
+		Color = Color3.fromRGB(242, 196, 158),
+		Price = { Coins = 60000, Robux = 799 },
+		Rarity = "Mythic",
 	},
 }
 

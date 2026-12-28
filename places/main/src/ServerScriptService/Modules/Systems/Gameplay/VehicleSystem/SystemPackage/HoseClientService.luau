@@ -3,6 +3,7 @@
 const RunService = game:GetService("RunService")
 
 const HoseRules = require("./HoseRules")
+const loopSound = require("@game/ServerScriptService/Modules/Utilities/loopSound")
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 
 const DROPS = 18
@@ -125,17 +126,7 @@ local function playWater(chassis: BasePart, isSpraying: boolean)
 	if sound and sound.Parent == chassis then
 		return
 	end
-	local made = Instance.new("Sound")
-	made.Name = "Water"
-	made.SoundId = "rbxasset://sounds/action_swim.mp3"
-	made.Looped = true
-	made.PlaybackSpeed = 1.7
-	made.Volume = 0.5
-	made.RollOffMinDistance = 20
-	made.RollOffMaxDistance = 200
-	made.Parent = chassis
-	made:Play()
-	sound = made
+	sound = loopSound("HoseSpray", chassis)
 end
 
 local function update()

@@ -8,6 +8,8 @@ const HillLayout = require("./HillLayout")
 const HillTypes = require("./HillTypes")
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 const ShopBuilder = require("./ShopBuilder")
+const TownHavenBuilder = require("./TownHavenBuilder")
+const TownRoadBuilder = require("./TownRoadBuilder")
 const Trim = require("@game/ServerScriptService/Modules/Utilities/Trim")
 const VolcanoHavenBuilder = require("./VolcanoHavenBuilder")
 const VolcanoRoadBuilder = require("./VolcanoRoadBuilder")
@@ -37,7 +39,6 @@ const BED_GUARD_HEIGHT = 40
 const BLOOMS = { Color3.fromRGB(136, 132, 172), Color3.fromRGB(202, 188, 194) }
 const BED_SOIL = Color3.fromRGB(92, 72, 58)
 -- Bright on purpose: runners have to spot it from far down the road.
-const BOUNCE_CANVAS = Color3.fromRGB(226, 146, 48)
 const TRAIL_FENCE_HEIGHT = 4.5
 const TRAIL_FENCE_THICKNESS = 1.2
 -- Room for the leaves that spill out of the hedges.
@@ -60,12 +61,18 @@ const CORNER_CUT = 13
 const CORNER_GUARD_HEIGHT = 24
 
 const POST_SPACING = 6.6
+-- The ribbon across the start, that far in front of the middle of the base.
+const GATE_DISTANCE = 16
+const GATE_HEIGHT = 80
+const RIBBON = Color3.fromRGB(226, 62, 66)
+const RIBBON_PALE = Color3.fromRGB(255, 246, 226)
+const RIBBON_STRIPES = 16
 
 local Module = {}
 
 local map: Folder? = nil
 
--- The other maps are streets, with painted lines and shops.
+-- The rest are streets, with painted lines and shops, or the town of terraces.
 local function isWild(theme: HillTheme): boolean
 	return theme.Style == "Forest" or theme.Style == "Volcano"
 end
@@ -226,6 +233,8 @@ local function buildHaven(cubby: HillLayout.Cubby, theme: HillTheme)
 		ForestHavenBuilder.build(map :: Folder, cubby)
 	elseif theme.Style == "Volcano" then
 		VolcanoHavenBuilder.build(map :: Folder, cubby)
+	elseif theme.Style == "Town" then
+		TownHavenBuilder.build(map :: Folder, cubby)
 	else
 		ShopBuilder.build(map :: Folder, cubby, theme)
 	end
@@ -234,13 +243,13 @@ local function buildHaven(cubby: HillLayout.Cubby, theme: HillTheme)
 		front * CFrame.new(0, HavenShell.WallHeight + RUNNER_WALL_HEIGHT / 2, 1),
 		Vector3.new(HillLayout.CubbyHalfLength * 2, RUNNER_WALL_HEIGHT, 2)
 	)
-	if isWild(theme) then
+	if isWild(theme) or theme.Style == "Town" then
 		wallClearing(cubby, front)
 	end
 	if not cubby.HasSecretRoom then
 		addShoulder(
 			cubby.Side,
-			HillLayout.RampWidth / 2 + HillLayout.CubbyDepth,
+			HillLayout.getRampWidth() / 2 + HillLayout.CubbyDepth,
 			LOT_DEPTH - HillLayout.CubbyDepth,
 			cubby.Distance - HillLayout.CubbyHalfLength,
 			cubby.Distance + HillLayout.CubbyHalfLength,
@@ -269,7 +278,7 @@ end
 -- Leaves over the trail's mouth hide it from the road. Only the truck finds
 -- something solid behind them.
 local function addTrailMouth(cubby: HillLayout.Cubby, distance: number, theme: HillTheme)
-	local across = cubby.Side * (HillLayout.RampWidth / 2 + WALL_THICKNESS / 2)
+	local across = cubby.Side * (HillLayout.getRampWidth() / 2 + WALL_THICKNESS / 2)
 	for index = 0, 5 do
 		addChunk(
 			"TrailMouth",
@@ -383,7 +392,7 @@ local function buildTrail(cubby: HillLayout.Cubby, theme: HillTheme)
 	local width = HillLayout.TrailWidth
 	local reach = width / 2 + TRAIL_FENCE_GAP
 	local path = if theme.Style == "Forest" then theme.Road else theme.Sidewalk
-	local near = HillLayout.RampWidth / 2
+	local near = HillLayout.getRampWidth() / 2
 	local back = near + HillLayout.getHavenDepth(cubby)
 
 	-- The landing is level like the haven's floor, so it is placed from there.
@@ -447,14 +456,14 @@ local function buildTrail(cubby: HillLayout.Cubby, theme: HillTheme)
 end
 
 local function buildHedges(cubbies: { HillLayout.Cubby }, side: number, theme: HillTheme)
-	local across = side * (HillLayout.RampWidth / 2 + WALL_THICKNESS / 2)
+	local across = side * (HillLayout.getRampWidth() / 2 + WALL_THICKNESS / 2)
 	-- A seawall stops short of a shop, or its leaning end pillar stands in front of
 	-- the window. The runner wall still closes the gap.
 	local isWall = not isWild(theme)
 	local function addHedge(from: number, to: number, belowGap: number?, aboveGap: number?)
 		addShoulder(
 			side,
-			HillLayout.RampWidth / 2 + WALL_THICKNESS,
+			HillLayout.getRampWidth() / 2 + WALL_THICKNESS,
 			LOT_DEPTH - WALL_THICKNESS,
 			from,
 			to,
@@ -489,7 +498,7 @@ local function buildHedges(cubbies: { HillLayout.Cubby }, side: number, theme: H
 				belowGap = 0
 				addShoulder(
 					side,
-					HillLayout.RampWidth / 2 + WALL_THICKNESS,
+					HillLayout.getRampWidth() / 2 + WALL_THICKNESS,
 					LOT_DEPTH - WALL_THICKNESS,
 					mouth - halfMouth,
 					mouth + halfMouth,
@@ -525,65 +534,11 @@ local function buildIsland()
 	end
 end
 
-local function buildObstacle(obstacle: HillCourse.Obstacle, theme: HillTheme)
-	local function at(height: number, along: number): CFrame
-		return onSlope(obstacle.Across, height, obstacle.Distance + along)
-	end
-
-	if obstacle.Kind == "Island" then
-		buildIsland()
-	elseif obstacle.Kind == "Bump" then
-		-- A mostly buried cylinder leaves a smooth hump for wheels to roll over.
-		local bump = addBlock("Bump", at(-3.9, 0), Vector3.new(20, 10, 10), theme.Bump)
-		bump.Shape = Enum.PartType.Cylinder
-		for stripe = -2, 2 do
-			local paint = Shapes.block(
-				"Paint",
-				Vector3.new(2, 10.06, 10.06),
-				at(-3.9, 0) * CFrame.new(stripe * 4, 0, 0),
-				theme.BumpStripe.Color
-			)
-			paint.Shape = Enum.PartType.Cylinder
-			paint.Parent = map
-		end
-	elseif obstacle.Kind == "Ramp" then
-		for _, direction in { -1, 1 } do
-			local wedge = Instance.new("WedgePart")
-			wedge.Name = "Ramp"
-			wedge.Anchored = true
-			wedge.Size = Vector3.new(13, 3, 11)
-			wedge.CFrame = at(1.5, direction * 5.5)
-				* CFrame.Angles(0, if direction == 1 then 0 else math.pi, 0)
-			wedge.Color = if direction == 1 then theme.Bump.Color else theme.BumpStripe.Color
-			wedge.Material = Enum.Material.WoodPlanks
-			wedge.Parent = map
-		end
-	else
-		-- A trampoline: canvas pulled tight over a timber frame.
-		local canvas =
-			Shapes.block("BouncePad", Vector3.new(7, 2.4, 7), at(1.6, 0), BOUNCE_CANVAS, {
-				Material = Enum.Material.Fabric,
-			})
-		-- Clients bounce runners off anything with this tag.
-		canvas:AddTag("BounceMushroom")
-		canvas.Parent = map
-		for _, side in { -1, 1 } do
-			addChunk("BounceFrame", at(1.5, side * 3.7), Vector3.new(8.6, 2.6, 1.2), theme.Post)
-			addChunk(
-				"BounceFrame",
-				at(1.5, 0) * CFrame.new(side * 3.7, 0, 0),
-				Vector3.new(1.2, 2.6, 6.2),
-				theme.Post
-			)
-		end
-	end
-end
-
 -- Tire ruts and pebbles. Nothing here collides, so it is only for the eye.
 local function dressDirtRoad(theme: HillTheme)
 	local random = Random.new(7)
 	local length = HillLayout.RampLength
-	local half = HillLayout.RoadWidth / 2
+	local half = HillLayout.getRoadWidth() / 2
 	for _, side in { -1, 1 } do
 		for index = 0, 45 do
 			local distance = (index + 0.5) * length / 46
@@ -645,7 +600,7 @@ local function buildCableTrack(from: number, to: number, theme: HillTheme)
 end
 
 local function buildFlowerBed(bed: HillCourse.FlowerBed, theme: HillTheme)
-	local wall = HillLayout.RampWidth / 2
+	local wall = HillLayout.getRampWidth() / 2
 	for rowIndex, row in HillCourse.BedRows do
 		local length = HillCourse.getBedLength() * row.Share
 		local distance = bed.Distance + row.Offset
@@ -713,7 +668,7 @@ local function buildCurves(course: HillCourse.Course, theme: HillTheme)
 	local to = HillCourse.CurvesTo
 	addPaint(
 		onSlope(0, 0.03, (from + to) / 2),
-		Vector3.new(HillLayout.RoadWidth, 0.1, to - from),
+		Vector3.new(HillLayout.getRoadWidth(), 0.1, to - from),
 		theme.Bump
 	)
 	local step = 4.5
@@ -737,8 +692,8 @@ end
 local function buildRoad(theme: HillTheme)
 	local course = HillCourse.get(theme.Id)
 	local length = HillLayout.RampLength
-	local width = HillLayout.RampWidth
-	local roadEdge = HillLayout.RoadWidth / 2
+	local width = HillLayout.getRampWidth()
+	local roadEdge = HillLayout.getRoadWidth() / 2
 
 	addBlock(
 		"Road",
@@ -747,7 +702,7 @@ local function buildRoad(theme: HillTheme)
 		theme.Road
 	)
 	for _, side in { -1, 1 } do
-		if not isWild(theme) then
+		if theme.Style == "Beach" or theme.Style == "City" then
 			addPaint(
 				onSlope(
 					side * (if course.CableTrack then TRACK_LINE_GAP else LINE_GAP),
@@ -782,6 +737,8 @@ local function buildRoad(theme: HillTheme)
 		dressDirtRoad(theme)
 	elseif theme.Style == "Volcano" then
 		VolcanoRoadBuilder.dress(map :: Folder)
+	elseif theme.Style == "Town" then
+		TownRoadBuilder.build(map :: Folder, course, theme)
 	end
 	if #course.Beds > 0 then
 		buildCurves(course, theme)
@@ -799,8 +756,8 @@ local function buildRoad(theme: HillTheme)
 	end
 	buildHedges(cubbies, -1, theme)
 	buildHedges(cubbies, 1, theme)
-	for _, obstacle in course.Obstacles do
-		buildObstacle(obstacle, theme)
+	if #course.Obstacles > 0 then
+		buildIsland()
 	end
 end
 
@@ -828,19 +785,19 @@ end
 local function buildFinish(theme: HillTheme)
 	local crest = HillLayout.CrestPosition
 	local tile = 3
-	for column = 0, HillLayout.RampWidth / tile - 1 do
+	for column = 0, HillLayout.getRampWidth() / tile - 1 do
 		for row = 0, 1 do
-			local x = -HillLayout.RampWidth / 2 + (column + 0.5) * tile
+			local x = -HillLayout.getRampWidth() / 2 + (column + 0.5) * tile
 			addPaint(
 				CFrame.new(crest + Vector3.new(x, 0.05, -1.5 - row * tile)),
 				Vector3.new(tile, 0.14, tile),
-				if (column + row) % 2 == 0 then theme.EdgeLine else theme.Road
+				if (column + row) % 2 == 0 then theme.EdgeLine else theme.Bump
 			)
 		end
 	end
 	local front = CFrame.lookAlong(crest - Vector3.zAxis * 3, Vector3.zAxis)
 	for _, side in { -1, 1 } do
-		local x = side * (HillLayout.RampWidth / 2 - 1.5)
+		local x = side * (HillLayout.getRampWidth() / 2 - 1.5)
 		local function addPost(name: string, height: number, size: Vector3, look: Surface)
 			addChunk(name, front * CFrame.new(x, height, 0), size, look)
 		end
@@ -852,7 +809,7 @@ local function buildFinish(theme: HillTheme)
 		map :: Folder,
 		front,
 		Vector2.new(0, FINISH_HEIGHT - 4),
-		Vector2.new(HillLayout.RampWidth - 6, 6),
+		Vector2.new(HillLayout.getRampWidth() - 6, 6),
 		"ROCKETS THIS WAY!",
 		theme.HutScoops[1],
 		theme.Door.Color
@@ -870,7 +827,7 @@ local function buildFinish(theme: HillTheme)
 	wall.CollisionGroup = "TruckWall"
 	wall.Parent = map
 	for _, side in { -1, 1 } do
-		cutCorner(onSlope(side * HillLayout.RampWidth / 2, 0, HillLayout.RampLength), -side, 1)
+		cutCorner(onSlope(side * HillLayout.getRampWidth() / 2, 0, HillLayout.RampLength), -side, 1)
 	end
 end
 
@@ -913,12 +870,12 @@ local function buildSummit(theme: HillTheme)
 	addBlock(
 		"SummitGrass",
 		CFrame.new(crest + Vector3.new(0, -SHOULDER_DROP - 15, -130)),
-		Vector3.new(SHOULDER_WIDTH * 2 + HillLayout.RampWidth, 30, 260),
+		Vector3.new(SHOULDER_WIDTH * 2 + HillLayout.getRampWidth(), 30, 260),
 		theme.Grass
 	)
 
 	addBorder(crest - Vector3.zAxis * (depth - 1), width, true, theme)
-	local shoulderWidth = (width - HillLayout.RampWidth) / 2 - WALL_THICKNESS
+	local shoulderWidth = (width - HillLayout.getRampWidth()) / 2 - WALL_THICKNESS
 	for _, side in { -1, 1 } do
 		addBorder(middle + Vector3.xAxis * side * (width / 2 - 1), depth, false, theme)
 		addBorder(
@@ -989,7 +946,7 @@ local function buildBase(theme: HillTheme)
 	addBlock(
 		"BaseGrass",
 		CFrame.new(0, -SHOULDER_DROP - 15, 130),
-		Vector3.new(SHOULDER_WIDTH * 2 + HillLayout.RampWidth, 30, 268),
+		Vector3.new(SHOULDER_WIDTH * 2 + HillLayout.getRampWidth(), 30, 268),
 		theme.BaseGround
 	)
 	addBlock(
@@ -999,7 +956,7 @@ local function buildBase(theme: HillTheme)
 		theme.BaseFloor
 	)
 	addBorder(Vector3.new(0, 0, length), halfWidth * 2, true, theme)
-	local shoulderWidth = halfWidth - HillLayout.RampWidth / 2
+	local shoulderWidth = halfWidth - HillLayout.getRampWidth() / 2
 	for _, side in { -1, 1 } do
 		addBorder(Vector3.new(side * halfWidth, 0, length / 2), length, false, theme)
 		addBorder(
@@ -1039,6 +996,55 @@ function Module:Build(theme: HillTheme): Folder
 		CableCarServerService:Remove()
 	end
 	return folder
+end
+
+--[[
+	Holds the runners behind a ribbon until the match starts. The wall it hangs
+	in is taller than any jump or grapple.
+]]
+function Module:SetGateClosed(isClosed: boolean)
+	assert(map, "Build a map before closing its gate")
+	local old = map:FindFirstChild("StartGate")
+	if old then
+		old:Destroy()
+	end
+	if not isClosed then
+		return
+	end
+	local gate = Instance.new("Folder")
+	gate.Name = "StartGate"
+	local spot = Vector3.new(0, 0, HillLayout.BasePosition.Z - GATE_DISTANCE)
+	local wall = Shapes.block(
+		"Wall",
+		Vector3.new(HillLayout.BaseHalfWidth * 2, GATE_HEIGHT, 1),
+		CFrame.new(spot + Vector3.yAxis * GATE_HEIGHT / 2),
+		RIBBON,
+		{ Transparency = 1 }
+	)
+	wall.CanCollide = true
+	wall.Parent = gate
+	local reach = HillLayout.SafePadSize.X / 2 + 3
+	for stripe = 0, RIBBON_STRIPES - 1 do
+		local length = reach * 2 / RIBBON_STRIPES
+		local ribbon = Shapes.block(
+			"Ribbon",
+			Vector3.new(length, 0.9, 0.15),
+			CFrame.new(spot + Vector3.new(-reach + (stripe + 0.5) * length, 3.2, 0)),
+			if stripe % 2 == 0 then RIBBON else RIBBON_PALE
+		)
+		ribbon.Parent = gate
+	end
+	for _, side in { -1, 1 } do
+		local post = Shapes.column(
+			"Post",
+			0.8,
+			4.4,
+			CFrame.new(spot + Vector3.new(side * reach, 2.2, 0)),
+			RIBBON_PALE
+		)
+		post.Parent = gate
+	end
+	gate.Parent = map
 end
 
 return Module

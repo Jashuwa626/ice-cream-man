@@ -10,6 +10,7 @@ const ImpactRules = require(
 )
 
 const RUNNER_HEALTH = 100
+const TOP_SPEED = 50
 const TRUCK_SIZE = Vector3.new(9, 6.5, 16)
 
 local function createImpact(
@@ -21,6 +22,7 @@ local function createImpact(
 		LocalPosition = position,
 		LocalVelocity = velocity,
 		TruckSize = TRUCK_SIZE,
+		TopSpeed = TOP_SPEED,
 		IsAirborne = isAirborne,
 	}
 end
@@ -29,16 +31,31 @@ const IN_FRONT = Vector3.new(0, 0, -9)
 const BESIDE = Vector3.new(5.5, 0, 0)
 
 describe("ImpactRules", function()
-	it("takes a standing runner out in a fast head-on hit", function()
-		local impact = createImpact(IN_FRONT, Vector3.new(0, 0, -60), false)
+	it("takes a runner out in one hit at top speed", function()
+		local impact = createImpact(IN_FRONT, Vector3.new(0, 0, -TOP_SPEED), false)
 
 		expect(ImpactRules.getDamage(impact)).toBeGreaterThanOrEqual(RUNNER_HEALTH)
 	end)
 
-	it("lets a runner who jumped in time survive the fastest hit", function()
-		local impact = createImpact(IN_FRONT, Vector3.new(0, 0, -100), true)
+	it("hurts more the faster it goes, but spares a healthy runner below top speed", function()
+		local last = 0
+		for _, share in { 0.4, 0.6, 0.8, 0.94 } do
+			local velocity = Vector3.new(0, 0, -TOP_SPEED * share)
+			local damage = ImpactRules.getDamage(createImpact(IN_FRONT, velocity, false))
 
-		expect(ImpactRules.getDamage(impact)).toBeLessThan(RUNNER_HEALTH)
+			expect(damage).toBeGreaterThan(last)
+			expect(damage).toBeLessThan(RUNNER_HEALTH)
+			last = damage
+		end
+	end)
+
+	it("hurts a runner who jumped in time less", function()
+		local velocity = Vector3.new(0, 0, -TOP_SPEED * 0.8)
+
+		local onFoot = ImpactRules.getDamage(createImpact(IN_FRONT, velocity, false))
+		local inAir = ImpactRules.getDamage(createImpact(IN_FRONT, velocity, true))
+
+		expect(inAir).toBeLessThan(onFoot)
 	end)
 
 	it("only grazes a runner the truck slides past", function()

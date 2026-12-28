@@ -10,6 +10,7 @@ export type PickupKind = {
 	Label: string,
 	Color: Color3,
 	Diameter: number,
+	IsWeapon: boolean?,
 	-- Builds something to float inside the orb.
 	Display: (() -> Model)?,
 	-- While this returns false the pickup is hidden and can't be taken.
@@ -62,6 +63,9 @@ local function buildOrb(kind: PickupKind, position: Vector3): Part
 	orb.CanQuery = false
 	orb.Color = kind.Color
 	orb.Material = Enum.Material.Neon
+	if kind.IsWeapon then
+		orb:AddTag("WeaponPickup")
+	end
 
 	local light = Instance.new("PointLight")
 	light.Color = kind.Color

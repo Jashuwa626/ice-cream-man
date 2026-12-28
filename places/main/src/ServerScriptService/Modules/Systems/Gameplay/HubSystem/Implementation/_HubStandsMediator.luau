@@ -11,6 +11,9 @@ const LoadoutCatalog = require(
 const ShopServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/WalletSystem/SystemPackage/ShopServerService"
 )
+const SuitBuilder = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/LoadoutSystem/SystemPackage/SuitBuilder"
+)
 const ToyBuilder = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/ToyBuilder"
 )
@@ -100,7 +103,7 @@ end
 local function addItemStand(item: LoadoutCatalog.Item, position: Vector3, folder: Folder)
 	local stand = HubBuilder.addStand(folder, position, 7, if item.Price then GOLD else item.Color)
 	-- Clients put the living pet on top of any stand with this tag.
-	if item.Kind ~= "Move" then
+	if item.Kind == "Pet" or item.Kind == "Gadget" then
 		stand:AddTag(if item.Kind == "Pet" then "PetStand" else "GadgetStand")
 	end
 	addShop(stand, {
@@ -111,6 +114,12 @@ local function addItemStand(item: LoadoutCatalog.Item, position: Vector3, folder
 		Reach = 10,
 	})
 	HubBuilder.addLabel(stand, item.Name, item.Perk, 8.5, item.Price ~= nil)
+	if item.Kind == "Suit" then
+		local suit = SuitBuilder.buildDisplay()
+		local toWalk = Vector3.new(-1, 0, 0.35)
+		suit:PivotTo(CFrame.lookAlong(position + Vector3.yAxis * (STAND_TOP + 3.4), toWalk))
+		suit.Parent = folder
+	end
 	if item.Kind == "Gadget" then
 		local toy = ToyBuilder.buildDisplay(item.Id)
 		if toy then
@@ -174,11 +183,12 @@ function Module:Start()
 			addTruckStand(vehicle, position, folder)
 		end
 	end
-	local used = { Pet = 0, Gadget = 0, Move = 0, Truck = 0 }
+	local used = { Pet = 0, Gadget = 0, Move = 0, Suit = 0, Truck = 0 }
 	local standsByKind = {
 		Pet = HubLayout.PetStands,
 		Gadget = HubLayout.GadgetStands,
 		Move = HubLayout.MoveStands,
+		Suit = HubLayout.SuitStands,
 		Truck = HubLayout.TruckStands,
 	}
 	for _, item in LoadoutCatalog.Items do

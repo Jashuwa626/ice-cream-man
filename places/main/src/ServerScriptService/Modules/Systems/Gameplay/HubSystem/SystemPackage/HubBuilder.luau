@@ -19,7 +19,19 @@ const LEADERBOARD_STATS = { "RunnerWins", "DriverWins", "Knockouts" }
 
 const LABEL_NAMES = { "Title", "Line", "Price" }
 
+const WHEEL_SLICES = 12
+const WHEEL_RIM = Color3.fromRGB(188, 118, 60)
+const WHEEL_COLORS = {
+	Color3.fromRGB(236, 140, 166),
+	Color3.fromRGB(246, 234, 214),
+	Color3.fromRGB(128, 200, 186),
+	Color3.fromRGB(240, 194, 90),
+}
+const BUTTON_RED = Color3.fromRGB(214, 48, 48)
+
 local Module = {}
+
+local buttonHandlers: { (player: Player) -> () } = {}
 
 local function addDisc(
 	parent: Instance,
@@ -124,6 +136,8 @@ function Module.build(): Folder
 	Module.addWatchScreen(folder)
 	Module.addLeaderboards(folder)
 	Module.addInviteStand(folder)
+	Module.addWheelStand(folder)
+	Module.addBigButton(folder)
 
 	local spawnLocation = Instance.new("SpawnLocation")
 	spawnLocation.Name = "HubSpawn"
@@ -281,6 +295,83 @@ function Module.addLeaderboards(parent: Instance)
 		screen:AddTag("LeaderboardScreen")
 		screen.Parent = parent
 	end
+end
+
+-- A tall prize wheel, so the first thing a newcomer sees is something to press.
+function Module.addWheelStand(parent: Instance)
+	local front = HubLayout.WheelStand
+	local hub = front * CFrame.new(0, 9, 0)
+	local face = hub * CFrame.Angles(math.pi / 2, 0, 0)
+	for _, side in { -1, 1 } do
+		Shapes.block(
+			"WheelLeg",
+			Vector3.new(1, 10, 1),
+			front * CFrame.new(side * 2.4, 4.6, 1.4) * CFrame.Angles(0, 0, side * 0.24),
+			FRAME
+		).Parent =
+			parent
+	end
+	local rim = Shapes.column("WheelRim", 13.4, 0.8, face, WHEEL_RIM)
+	rim.CanCollide = true
+	rim.Parent = parent
+	for slice = 0, WHEEL_SLICES - 1 do
+		local turn = hub * CFrame.Angles(0, 0, slice / WHEEL_SLICES * math.pi * 2)
+		local width = 6 * math.tan(math.pi / WHEEL_SLICES)
+		for _, side in { -1, 1 } do
+			Shapes.wedge(
+				"WheelSlice",
+				Vector3.new(0.5, 6, width),
+				turn
+					* CFrame.new(0, 3, -0.4)
+					* CFrame.Angles(0, 0, math.pi)
+					* CFrame.new(side * width / 2, 0, 0)
+					* CFrame.Angles(0, math.rad(-90 * side), 0),
+				WHEEL_COLORS[slice % #WHEEL_COLORS + 1]
+			).Parent =
+				parent
+		end
+	end
+	Shapes.column("WheelCap", 2, 1.4, face * CFrame.new(0, -0.4, 0), RIM).Parent = parent
+	Shapes.block(
+		"WheelPointer",
+		Vector3.new(1.3, 1.3, 0.8),
+		hub * CFrame.new(0, 7, -0.6) * CFrame.Angles(0, 0, math.pi / 4),
+		BUTTON_RED
+	).Parent =
+		parent
+	Module.addLabel(rim, "Lucky wheel", "Free spins!", 8.6)
+	local foot = Instance.new("Attachment")
+	foot.Parent = rim
+	foot.WorldPosition = front * Vector3.new(0, 3, -2)
+	local prompt = Module.addPrompt(rim, "Lucky wheel", "Spin", 14, function() end)
+	prompt.Parent = foot
+	prompt:AddTag("WheelPrompt")
+end
+
+function Module.addBigButton(parent: Instance)
+	local stand = Module.addStand(parent, HubLayout.BigButton, 5, FRAME)
+	local cap = Shapes.column(
+		"BigButton",
+		3.6,
+		1,
+		CFrame.new(HubLayout.BigButton + Vector3.yAxis * 2.3),
+		BUTTON_RED
+	)
+	cap:AddTag("BigButton")
+	cap.Parent = parent
+	Module.addLabel(stand, "Do NOT press", "Seriously", 6)
+	Module.addPrompt(stand, "Big red button", "Press anyway", 9, function(player)
+		for _, handler in buttonHandlers do
+			handler(player)
+		end
+	end)
+end
+
+--[[
+	Calls a handler with whoever presses the big red button.
+]]
+function Module.onButtonPressed(handler: (player: Player) -> ())
+	table.insert(buttonHandlers, handler)
 end
 
 function Module.addInviteStand(parent: Instance)

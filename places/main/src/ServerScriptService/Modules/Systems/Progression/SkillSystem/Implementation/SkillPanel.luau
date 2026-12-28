@@ -31,7 +31,7 @@ const GREEN = Color3.fromRGB(150, 240, 150)
 const OFF_COLOR = Color3.fromRGB(150, 138, 152)
 
 const NODE_SIZE = 54
-const ULTIMATE_SIZE = 76
+const ULTIMATE_SIZE = 64
 const TREE_WIDTH = 452
 -- Where each tier stands across the tree, and the bars that join them.
 const TIER_X = { 0.13, 0.5, 0.86 }
@@ -39,7 +39,7 @@ const JOINT_X = { 0.315, 0.68 }
 const ROWS: { [number]: { number } } = {
 	[1] = { 0.5 },
 	[2] = { 0.26, 0.74 },
-	[3] = { 0.14, 0.48, 0.82 },
+	[3] = { 0.13, 0.47, 0.81 },
 }
 
 local Module = {}
@@ -122,7 +122,7 @@ local function addButton(parent: Instance, position: UDim2, size: UDim2): TextBu
 end
 
 local function addNode(skill: Skill, row: number, map: Frame): Node
-	local isUltimate = skill.Tier == 3
+	local isUltimate = skill.Tier == SkillCatalog.UltimateTier
 	local size = if isUltimate then ULTIMATE_SIZE else NODE_SIZE
 	local button =
 		addButton(map, UDim2.fromScale(TIER_X[skill.Tier], row), UDim2.fromOffset(size, size))
@@ -130,7 +130,7 @@ local function addNode(skill: Skill, row: number, map: Frame): Node
 	button.Text = ""
 	button.AnchorPoint = Vector2.new(0.5, 0.5)
 	button.ZIndex = 3
-	-- The ultimate skill is square, so its shape sets it apart as well.
+	-- Ultimate skills are square, so their shape sets them apart as well.
 	local corner = button:FindFirstChildOfClass("UICorner")
 	if corner then
 		corner.CornerRadius = if isUltimate then UDim.new(0, 18) else UDim.new(1, 0)
@@ -287,10 +287,15 @@ local function fill(page: Frame, tree: Tree): () -> ()
 				frame.BackgroundColor3 = if isOpen then tree.Color else LOCKED_COLOR
 			end
 		end
+		local ultimate = SkillRules.getUltimate(tree, points)
 		for _, node in nodes do
 			local skill = node.Skill
 			local count = points[skill.Id] or 0
+			local isPassedOver = skill.Tier == SkillCatalog.UltimateTier
+				and ultimate ~= nil
+				and ultimate ~= skill
 			local isOpen = SkillRules.getPointsToOpen(tree, points, skill.Tier) == 0
+				and not isPassedOver
 			node.Button.BackgroundColor3 = if isOpen then tree.Color else LOCKED_COLOR
 			node.Icon.ImageTransparency = if isOpen then 0 else 0.5
 			if skill == selected then
@@ -307,11 +312,19 @@ local function fill(page: Frame, tree: Tree): () -> ()
 
 		name.Text = selected.Name
 		detail.Text = selected.Description
-		effect.Text = describe(selected, points[selected.Id] or 0)
 		local answer = SkillRules.check(tree, selected, points, exp)
-		spend.BackgroundColor3 = if answer == "Ready" then GREEN else OFF_COLOR
+		-- An ultimate picked later takes over the points of the one before.
+		local source = if answer == "Switch" and ultimate then ultimate else selected
+		effect.Text = describe(selected, points[source.Id] or 0)
+		spend.BackgroundColor3 = if answer == "Ready"
+			then GREEN
+			elseif answer == "Switch" then GOLD
+			else OFF_COLOR
 		if answer == "Ready" then
-			spend.Text = "Add a point"
+			local isFirst = selected.Tier == SkillCatalog.UltimateTier and not ultimate
+			spend.Text = if isFirst then "Pick this ultimate" else "Add a point"
+		elseif answer == "Switch" then
+			spend.Text = "Switch to this one"
 		elseif answer == "Full" then
 			spend.Text = "All 3 points in!"
 		elseif answer == "Locked" then

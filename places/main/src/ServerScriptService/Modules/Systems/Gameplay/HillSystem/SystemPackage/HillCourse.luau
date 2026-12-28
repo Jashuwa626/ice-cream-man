@@ -3,7 +3,7 @@
 const HillLayout = require("./HillLayout")
 
 export type Obstacle = {
-	Kind: "Bump" | "Ramp" | "Mushroom" | "Island",
+	Kind: "Island",
 	Across: number,
 	Distance: number,
 }
@@ -15,9 +15,30 @@ export type FlowerBed = {
 	Distance: number,
 }
 
+export type Passage = "Alley" | "Tunnel"
+
+-- A row of houses across the slope. A Street has houses on one side only, and leaves
+-- the stairs and the road beside them free. An Open row has a few at both walls. A
+-- Hall also stands across the stairs. Trucks without upgrades turn wide, so every row
+-- leaves far more room than one needs.
+export type Terrace = {
+	Side: number, -- the wall it is built against, and the passage is at
+	Distance: number,
+	Kind: "Street" | "Open" | "Hall",
+	Look: "Homes" | "Market" | "Hall" | "Ruins" | "Gardens" | "Windmills",
+	Passage: Passage?, -- only for runners
+}
+
+export type Opening = {
+	Across: number,
+	Width: number,
+	IsForTrucks: boolean,
+}
+
 export type Course = {
 	Obstacles: { Obstacle },
 	Beds: { FlowerBed },
+	Terraces: { Terrace },
 	-- The stretch a cable car goes up and down, if the map has one.
 	CableTrack: { From: number, To: number }?,
 }
@@ -28,6 +49,20 @@ const BED_DISTANCES = { 172.5, 217.5, 262.5, 307.5, 352.5 }
 const PASS_DISTANCE = 6
 -- Studs from the edge of an island to the middle of a truck going around it.
 const ISLAND_CLEARANCE = 8
+-- Studs in front of a terrace and behind it where a truck or a runner lines up
+-- with an opening.
+const TRUCK_TAIL = 5
+const TRUCK_APPROACH = 12
+-- More than how near a bot comes before it turns to its next step, or it would turn
+-- inside a passage and press against the wall.
+const RUNNER_APPROACH = 6.5
+-- Studs from a corner to the middle of a truck, so its tail clears it in a turn.
+const TRUCK_MARGIN = 9
+-- What a passage is worth to a runner, since no truck fits.
+const PASSAGE_BONUS = 24
+-- Studs over which the road swings between the middle and the first and last turn.
+const ROAD_START = 80
+const ROAD_FINISH = 76
 
 local Module = {}
 
@@ -47,18 +82,23 @@ Module.BendAcross = 12.5
 Module.CurvesFrom = BED_DISTANCES[1] - 22.5
 Module.CurvesTo = BED_DISTANCES[#BED_DISTANCES] + 22.5
 
+Module.TerraceDepth = 14
+Module.StairsWidth = 16
+Module.HallReach = 10 -- how far past the middle a hall reaches
+Module.OpenWidth = 46 -- the middle of an open row
+Module.RoadSwing = 24 -- how far from the middle the road swings
+-- Inset is from the wall to the middle. The alley is hidden at the edge. The tunnel
+-- is in the open, narrower, and comes out in the bend of the road.
+const PASSAGES: { [Passage]: { Inset: number, Width: number } } = {
+	Alley = { Inset = 8.5, Width = 5 },
+	Tunnel = { Inset = 24, Width = 4 },
+}
+Module.Passages = PASSAGES
+
 const OPEN_ROAD: Course = {
-	Obstacles = {
-		{ Kind = "Bump", Across = 9, Distance = 82 },
-		{ Kind = "Mushroom", Across = -6, Distance = 127 },
-		{ Kind = "Ramp", Across = 0, Distance = 172 },
-		{ Kind = "Bump", Across = -9, Distance = 217 },
-		{ Kind = "Mushroom", Across = 6, Distance = 262 },
-		{ Kind = "Ramp", Across = 0, Distance = 307 },
-		{ Kind = "Bump", Across = 9, Distance = 352 },
-		{ Kind = "Mushroom", Across = 0, Distance = 392 },
-	},
+	Obstacles = {},
 	Beds = {},
+	Terraces = {},
 }
 
 local function getBeds(): { FlowerBed }
@@ -70,32 +110,41 @@ local function getBeds(): { FlowerBed }
 end
 
 const CROOKED_STREET: Course = {
-	Obstacles = {
-		{ Kind = "Bump", Across = 14, Distance = 82 },
-		{ Kind = "Bump", Across = -14, Distance = 116 },
-		{ Kind = "Mushroom", Across = 15, Distance = 128 },
-		{ Kind = "Mushroom", Across = -14, Distance = 386 },
-		{ Kind = "Ramp", Across = 6, Distance = 400 },
-	},
+	Obstacles = {},
 	Beds = getBeds(),
+	Terraces = {},
 	CableTrack = { From = 14, To = 146 },
 }
 
 const LAVA_TRACK: Course = {
 	Obstacles = {
-		{ Kind = "Bump", Across = 9, Distance = 82 },
-		{ Kind = "Mushroom", Across = 7, Distance = 128 },
-		{ Kind = "Ramp", Across = -4, Distance = 178 },
 		{ Kind = "Island", Across = 0, Distance = HillLayout.VolcanoIsland.Distance },
-		{ Kind = "Mushroom", Across = -13, Distance = 296 },
-		{ Kind = "Ramp", Across = 3, Distance = 326 },
-		{ Kind = "Bump", Across = -7, Distance = 366 },
-		{ Kind = "Mushroom", Across = 9, Distance = 398 },
 	},
 	Beds = {},
+	Terraces = {},
 }
 
-const COURSES: { [string]: Course? } = { SanFrancisco = CROOKED_STREET, MountKaboom = LAVA_TRACK }
+-- Rows sit midway between havens. The ones that are not open wind the road, and the
+-- open ones between give it room for a wide curve. The last one has houses on one side
+-- only, because a hidden trail comes out across from them.
+const WINDING_TOWN: Course = {
+	Obstacles = {},
+	Beds = {},
+	Terraces = {
+		{ Side = -1, Distance = 92, Kind = "Street", Look = "Homes" },
+		{ Side = -1, Distance = 150, Kind = "Open", Look = "Market", Passage = "Alley" },
+		{ Side = 1, Distance = 208, Kind = "Hall", Look = "Hall" },
+		{ Side = 1, Distance = 266, Kind = "Open", Look = "Ruins" },
+		{ Side = -1, Distance = 324, Kind = "Street", Look = "Gardens", Passage = "Tunnel" },
+		{ Side = -1, Distance = 382, Kind = "Street", Look = "Windmills" },
+	},
+}
+
+const COURSES: { [string]: Course? } = {
+	SanFrancisco = CROOKED_STREET,
+	MountKaboom = LAVA_TRACK,
+	StarfallSteps = WINDING_TOWN,
+}
 
 --[[
 	Returns what is on a map's road. Maps without a course of their own share one.
@@ -116,7 +165,7 @@ end
 	Returns how far across the road a bed reaches, from its side's wall.
 ]]
 function Module.getBedLength(): number
-	return HillLayout.RampWidth / 2 + Module.BedTip
+	return HillLayout.getRampWidth() / 2 + Module.BedTip
 end
 
 function Module.isInBed(
@@ -127,7 +176,7 @@ function Module.isInBed(
 ): boolean
 	for _, bed in course.Beds do
 		for _, row in Module.BedRows do
-			local tip = Module.getBedLength() * row.Share - HillLayout.RampWidth / 2
+			local tip = Module.getBedLength() * row.Share - HillLayout.getRampWidth() / 2
 			local isLevel = math.abs(distance - bed.Distance - row.Offset)
 				< Module.BedRowDepth / 2 + clearance
 			if isLevel and across * bed.Side > -tip - clearance then
@@ -136,6 +185,169 @@ function Module.isInBed(
 		end
 	end
 	return false
+end
+
+--[[
+	Returns the ways past a terrace: the stairs and the road around its end, or the
+	open middle, and the passage if it has one.
+]]
+function Module.getOpenings(terrace: Terrace): { Opening }
+	local half = HillLayout.getRampWidth() / 2
+	local openings: { Opening } = {}
+	if terrace.Kind == "Open" then
+		table.insert(openings, { Across = 0, Width = Module.OpenWidth, IsForTrucks = true })
+	else
+		local reach = if terrace.Kind == "Hall" then -Module.HallReach else Module.StairsWidth / 2
+		table.insert(openings, {
+			Across = -terrace.Side * (half - reach) / 2,
+			Width = half + reach,
+			IsForTrucks = true,
+		})
+	end
+	if terrace.Passage then
+		local passage = PASSAGES[terrace.Passage :: Passage]
+		table.insert(openings, {
+			Across = terrace.Side * (half - passage.Inset),
+			Width = passage.Width,
+			IsForTrucks = false,
+		})
+	end
+	return openings
+end
+
+--[[
+	Whether a spot is in a terrace's houses, or closer to them than the clearance.
+	The passages count as part of the houses.
+]]
+function Module.isInTerrace(
+	course: Course,
+	across: number,
+	distance: number,
+	clearance: number
+): boolean
+	for _, terrace in course.Terraces do
+		if math.abs(distance - terrace.Distance) >= Module.TerraceDepth / 2 + clearance then
+			continue
+		end
+		local isOpen = false
+		for _, opening in Module.getOpenings(terrace) do
+			local reach = opening.Width / 2 - clearance
+			if opening.IsForTrucks and math.abs(across - opening.Across) < reach then
+				isOpen = true
+			end
+		end
+		if not isOpen then
+			return true
+		end
+	end
+	return false
+end
+
+-- Where to go through an opening. A wide one has room to keep to a side.
+local function getAcross(opening: Opening, from: Vector3, margin: number): number
+	if not opening.IsForTrucks then
+		return opening.Across
+	end
+	local reach = opening.Width / 2 - margin
+	return opening.Across + math.clamp(from.X - opening.Across, -reach, reach)
+end
+
+-- Lower is better: how far around it is, and what the traveler thinks of it.
+local function rateOpening(opening: Opening, terrace: Terrace, from: Vector3, goal: Vector3): number
+	local spot = Vector3.new(opening.Across, 0, terrace.Distance)
+	local length = ((spot - from) * Vector3.new(1, 0, 1)).Magnitude
+		+ ((goal - spot) * Vector3.new(1, 0, 1)).Magnitude
+	return length - (if opening.IsForTrucks then 0 else PASSAGE_BONUS)
+end
+
+--[[
+	Returns where to go next on the way to a goal past the terraces: in front of
+	the best opening in the next one, through it, or the goal itself when none is
+	in between. X is studs across and Z studs up the slope.
+]]
+function Module.getWayThroughTerraces(
+	course: Course,
+	from: Vector3,
+	goal: Vector3,
+	traveler: "Runner" | "Truck"
+): Vector3
+	local heading = if goal.Z >= from.Z then 1 else -1
+	local halfDepth = Module.TerraceDepth / 2
+	local approach = halfDepth + (if traveler == "Truck" then TRUCK_APPROACH else RUNNER_APPROACH)
+	-- How far off an opening's middle still fits through it, and how far to aim for.
+	local slack = if traveler == "Truck" then 4.5 else 1.4
+	local margin = if traveler == "Truck" then TRUCK_MARGIN else slack + 1
+	local nearest: Terrace? = nil
+	local nearestAhead = math.huge
+	for _, terrace in course.Terraces do
+		local ahead = (terrace.Distance - from.Z) * heading
+		local isBetween = ahead > -halfDepth and (goal.Z - terrace.Distance) * heading > -halfDepth
+		-- A truck stays straight until its tail is out too.
+		if traveler == "Truck" and ahead <= -halfDepth and ahead > -halfDepth - TRUCK_TAIL then
+			for _, opening in Module.getOpenings(terrace) do
+				if math.abs(from.X - opening.Across) < opening.Width / 2 - slack then
+					return Vector3.new(
+						getAcross(opening, from, margin),
+						0,
+						terrace.Distance + heading * approach
+					)
+				end
+			end
+		end
+		if isBetween and ahead < nearestAhead then
+			nearest = terrace
+			nearestAhead = ahead
+		end
+	end
+	if not nearest then
+		return goal
+	end
+	local isInside = nearestAhead < halfDepth
+	local best: Opening? = nil
+	local bestRating = math.huge
+	for _, opening in Module.getOpenings(nearest) do
+		if traveler == "Truck" and not opening.IsForTrucks then
+			continue
+		end
+		-- Already between the walls, so only the way it is in counts.
+		local offset = math.abs(from.X - opening.Across)
+		local rating = if isInside then offset else rateOpening(opening, nearest, from, goal)
+		if rating < bestRating then
+			best = opening
+			bestRating = rating
+		end
+	end
+	assert(best, "Every terrace has a way for trucks")
+	local isLinedUp = math.abs(from.X - best.Across) < best.Width / 2 - slack
+	local isClose = nearestAhead <= approach + 2
+	local side = if isInside or isClose and isLinedUp then heading else -heading
+	return Vector3.new(getAcross(best, from, margin), 0, nearest.Distance + side * approach)
+end
+
+--[[
+	Returns the middle of the winding road past the terraces, as studs across. It
+	swings wide around the end of every full row, and every turn is a gentle one.
+]]
+function Module.getRoadAcross(course: Course, distance: number): number
+	local fromDistance, fromAcross = -math.huge, 0
+	for _, terrace in course.Terraces do
+		if terrace.Kind == "Open" then
+			continue
+		end
+		if fromDistance == -math.huge then
+			fromDistance = terrace.Distance - ROAD_START
+		end
+		local across = -terrace.Side * Module.RoadSwing
+		if distance <= terrace.Distance then
+			local share =
+				math.clamp((distance - fromDistance) / (terrace.Distance - fromDistance), 0, 1)
+			return math.lerp(fromAcross, across, (1 - math.cos(share * math.pi)) / 2)
+		end
+		fromDistance = terrace.Distance
+		fromAcross = across
+	end
+	local share = math.clamp((distance - fromDistance) / ROAD_FINISH, 0, 1)
+	return math.lerp(fromAcross, 0, (1 - math.cos(share * math.pi)) / 2)
 end
 
 --[[
@@ -193,6 +405,9 @@ function Module.getWaypoint(course: Course, from: Vector3, goal: Vector3): Vecto
 		end
 	end
 	if not best then
+		if #course.Terraces > 0 then
+			return Module.getWayThroughTerraces(course, from, goal, "Truck")
+		end
 		return Module.getWayAroundIsland(course, from, goal)
 	end
 	return Vector3.new(

@@ -28,6 +28,7 @@ const VANILLA_COLOR = Color3.fromRGB(255, 242, 208)
 const STRAWBERRY_COLOR = Color3.fromRGB(250, 134, 164)
 const MINT_COLOR = Color3.fromRGB(128, 220, 186)
 const CHERRY_COLOR = Color3.fromRGB(222, 48, 58)
+const LEMON_COLOR = Color3.fromRGB(255, 240, 150)
 
 local Module = {}
 
@@ -250,11 +251,43 @@ local function addHose(model: Model, pivot: BasePart, mount: Vector3)
 	end
 end
 
+-- One lemon scoop over the engine, and a racing wing on the tail.
+local function addWing(model: Model, pivot: BasePart, vehicle: VehicleCatalog.Vehicle)
+	addPart(model, pivot, CFrame.new(0, 0.15, 0), Vector3.new(2.6, 0.3, 2.6), WAFFLE_COLOR)
+	addScoop(model, pivot, Vector3.new(0, 0.9, 0), 2.6, 1.6, LEMON_COLOR)
+	addScoop(model, pivot, Vector3.new(0, 1.9, 0), 0.9, 0.8, CHERRY_COLOR)
+	const tail = vehicle.Size.Z * 0.31
+	for _, side in { -1, 1 } do
+		addPart(
+			model,
+			pivot,
+			CFrame.new(side * vehicle.Size.X * 0.32, 0.7, tail),
+			Vector3.new(0.3, 1.5, 0.9),
+			vehicle.TrimColor
+		)
+		addPart(
+			model,
+			pivot,
+			CFrame.new(side * vehicle.Size.X * 0.5, 1.55, tail + 0.1),
+			Vector3.new(0.25, 0.9, 1.9),
+			vehicle.TrimColor
+		)
+	end
+	addPart(
+		model,
+		pivot,
+		CFrame.new(0, 1.5, tail + 0.1) * CFrame.Angles(-0.14, 0, 0),
+		Vector3.new(vehicle.Size.X, 0.25, 1.7),
+		vehicle.BodyColor
+	)
+end
+
 -- Where the topper stands, from the middle of the body.
 local function getTopperSpot(vehicle: VehicleCatalog.Vehicle): Vector3
 	local height = if vehicle.Topper == "Turret" or vehicle.Topper == "Hose"
 		then 0.46
 		elseif vehicle.Topper == "Scoops" then 0.2
+		elseif vehicle.Topper == "Wing" then 0.3
 		else 0.67
 	local back = if vehicle.Topper == "Turret"
 		then 0.06
@@ -303,6 +336,8 @@ local function addTopper(model: Model, pivot: BasePart, vehicle: VehicleCatalog.
 		addTurret(model, pivot, vehicle)
 	elseif vehicle.Topper == "Hose" then
 		addHose(model, pivot, getTopperSpot(vehicle))
+	elseif vehicle.Topper == "Wing" then
+		addWing(model, pivot, vehicle)
 	else
 		addPart(model, pivot, CFrame.new(0, 0.3, 0.6), Vector3.new(5.4, 0.6, 5.4), WAFFLE_COLOR)
 		addScoop(model, pivot, Vector3.new(0, 1.3, 0.6), 5.4, 1.8, VANILLA_COLOR)
@@ -815,19 +850,75 @@ local function addFireEngineBody(model: Model, pivot: BasePart, vehicle: Vehicle
 	end
 end
 
+-- A low open sports car: a long wedge nose, two humps behind the seats, and air
+-- intakes ahead of the back wheels.
+local function addRoadsterBody(model: Model, pivot: BasePart, vehicle: VehicleCatalog.Vehicle)
+	local size = vehicle.Size
+	local paint = vehicle.BodyColor
+	local trim = vehicle.TrimColor
+	local function add(offset: Vector3, partSize: Vector3, color: Color3, material: Enum.Material?)
+		addPart(model, pivot, CFrame.new(offset * size), partSize * size, color, material)
+	end
+	add(Vector3.new(0, -0.18, 0), Vector3.new(0.98, 0.46, 1), paint)
+	add(Vector3.new(0, 0.175, 0.13), Vector3.new(0.94, 0.25, 0.74), paint)
+	addWedge(
+		model,
+		pivot,
+		CFrame.new(Vector3.new(0, 0.175, -0.37) * size),
+		Vector3.new(0.94, 0.25, 0.26) * size,
+		paint
+	)
+	addWindshield(
+		model,
+		pivot,
+		Vector3.new(0, 0.2, -0.29) * size,
+		Vector3.new(0.86, 0.34, 0.13) * size,
+		trim
+	)
+	-- Dark skirts all the way around make it look lower still.
+	add(Vector3.new(0, -0.44, 0), Vector3.new(1.02, 0.08, 1.03), trim)
+	add(Vector3.new(0, -0.02, 0.5), Vector3.new(0.9, 0.12, 0.02), trim)
+	add(Vector3.new(0, -0.02, 0.505), Vector3.new(0.84, 0.05, 0.02), CHERRY_COLOR)
+	for _, side in { -1, 1 } do
+		addWedge(
+			model,
+			pivot,
+			CFrame.new(Vector3.new(side * 0.29, 0.4, 0.14) * size) * CFrame.Angles(0, math.pi, 0),
+			Vector3.new(0.24, 0.2, 0.4) * size,
+			paint
+		)
+		add(Vector3.new(side * 0.475, 0.12, 0.08), Vector3.new(0.05, 0.2, 0.16), trim)
+		add(Vector3.new(side * 0.18, 0.22, -0.34), Vector3.new(0.12, 0.06, 0.08), trim)
+		addColumn(
+			model,
+			pivot,
+			CFrame.new(Vector3.new(side * 0.12, -0.26, 0.51) * size)
+				* CFrame.Angles(math.rad(90), 0, 0),
+			0.8,
+			0.7,
+			CHROME,
+			Enum.Material.Metal
+		)
+	end
+end
+
 const BODIES: { [VehicleCatalog.BodyStyle]: (Model, BasePart, VehicleCatalog.Vehicle) -> () } = {
 	Van = addVanBody,
 	Buggy = addBuggyBody,
 	Hauler = addHaulerBody,
 	Tank = addTankBody,
 	FireEngine = addFireEngineBody,
+	Roadster = addRoadsterBody,
 }
 
 local function addBody(model: Model, pivot: BasePart, vehicle: VehicleCatalog.Vehicle)
 	local size = vehicle.Size
 	BODIES[vehicle.Body](model, pivot, vehicle)
 	addFace(model, pivot, vehicle)
-	addBumpers(model, pivot, size)
+	-- A sports car brings its own low nose and lights.
+	if vehicle.Body ~= "Roadster" then
+		addBumpers(model, pivot, size)
+	end
 	if not vehicle.HasTreads then
 		addFenders(model, pivot, size, vehicle.FenderColor or vehicle.TrimColor)
 	end
@@ -999,14 +1090,6 @@ function Module.build(vehicle: VehicleCatalog.Vehicle, cframe: CFrame): Model
 	addDust(chassis)
 	addShield(model, chassis, vehicle.Size)
 
-	local engine = Instance.new("Sound")
-	engine.Name = "Engine"
-	engine.SoundId = "rbxassetid://9112760393"
-	engine.Looped = true
-	engine.Volume = 0.25
-	engine.RollOffMaxDistance = 220
-	engine.RollOffMinDistance = 18
-	engine.Parent = chassis
 	return model
 end
 

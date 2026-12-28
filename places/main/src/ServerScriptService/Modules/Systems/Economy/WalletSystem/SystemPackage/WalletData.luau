@@ -4,6 +4,9 @@ export type Saved = {
 	Coins: number?,
 	Owned: { [string]: boolean? }?,
 	Receipts: { string }?,
+	-- Numbers that only grow, such as the Unix time something last happened.
+	Marks: { [string]: number? }?,
+	Boxes: number?, -- mystery boxes nobody opened yet
 }
 
 -- Roblox only sends a receipt again until it is accepted, so old ones can go.
@@ -20,15 +23,28 @@ end
 
 --[[
 	Adds what a player earned, spent, and got since the last save. An item that
-	was saved once is never taken away.
+	was saved once is never taken away, and a mark only grows.
 ]]
-function Module.merge(data: Saved, coins: number, owned: { [string]: boolean? })
+function Module.merge(
+	data: Saved,
+	coins: number,
+	owned: { [string]: boolean? },
+	marks: { [string]: number? }?,
+	boxes: number?
+)
 	data.Coins = math.max((data.Coins or 0) + coins, 0)
 	local allOwned: { [string]: boolean? } = data.Owned or {}
 	for id in owned do
 		allOwned[id] = true
 	end
 	data.Owned = allOwned
+	local newMarks: { [string]: number? } = marks or {}
+	local allMarks: { [string]: number? } = data.Marks or {}
+	for id, time in newMarks do
+		allMarks[id] = math.max(allMarks[id] or 0, time :: number)
+	end
+	data.Marks = allMarks
+	data.Boxes = math.max((data.Boxes or 0) + (boxes or 0), 0)
 end
 
 --[[

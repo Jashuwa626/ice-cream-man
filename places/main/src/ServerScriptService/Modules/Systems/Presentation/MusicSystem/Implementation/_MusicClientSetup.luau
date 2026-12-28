@@ -11,8 +11,8 @@ const SpectateClientService = require(
 
 type Track = MusicClientService.Track
 
--- Every song is a full one from the APM library that Roblox licenses to all
--- creators: bouncy house, still quiet enough to talk over.
+-- Nearly every song is a full one from the APM library that Roblox licenses to
+-- all creators: bouncy house, still quiet enough to talk over.
 -- Town shuffles the songs of every map in with its own. The volumes here make
 -- them all about as loud as each other.
 const HUB: { Track } = {
@@ -39,6 +39,12 @@ const MAP_TRACKS: { [string]: { Track }? } = {
 		-- Happy House
 		{ Id = "rbxassetid://9047916031", Volume = 0.4, FadeSeconds = 0.3 },
 	},
+	["Starfall Steps"] = {
+		-- Two Greek ones from DistroKid's official catalog, which take turns: Ocean
+		-- Bouzouki, a dance track, and BOUZOUKIXDREAMS, a trap one.
+		{ Id = "rbxassetid://111228744372317", Volume = 0.36, FadeSeconds = 0.3 },
+		{ Id = "rbxassetid://88244456356186", Volume = 0.52, FadeSeconds = 0.3 },
+	},
 	["Mount Kaboom"] = {
 		-- Tribal House
 		{ Id = "rbxassetid://1847413166", Volume = 0.4, FadeSeconds = 0.3 },
@@ -61,10 +67,14 @@ local function update()
 	local isAtGame = activity == "Round"
 		or activity == "Watching"
 		or SpectateClientService:IsWatching()
-	local isPlaying = phase == "HeadStart" or phase == "Live" or phase == "Results"
+	local isPlaying = phase == "GetReady"
+		or phase == "HeadStart"
+		or phase == "Live"
+		or phase == "Results"
 	if isAtGame and (isPlaying or phase == "Intro") then
 		MusicClientService:SetLoudness(if isPlaying then ROUND_LOUDNESS else 1)
-		MusicClientService:Play(getMapTracks(state:GetAttribute("MapName")))
+		-- Shuffling puts the song heard last at the back.
+		MusicClientService:PlayShuffled(getMapTracks(state:GetAttribute("MapName")))
 	else
 		-- The countdown is spoken.
 		MusicClientService:SetLoudness(if phase == "Countdown" then VOICE_LOUDNESS else 1)

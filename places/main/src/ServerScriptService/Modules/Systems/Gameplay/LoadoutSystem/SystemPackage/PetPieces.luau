@@ -2,6 +2,10 @@
 
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 
+-- How a limb of a modeled pet moves: legs step, arms sway against them, and wings
+-- beat. Side is -1 on the left and 1 on the right.
+export type Limb = { Kind: "Arm" | "Leg" | "Wing", Side: number, Pivot: Vector3 }
+
 export type PetPiece = {
 	Part: BasePart,
 	Offset: CFrame,
@@ -10,6 +14,8 @@ export type PetPiece = {
 	-- pet squashes, or it would slide off.
 	Rides: Vector3?,
 	Blink: Vector3?, -- how far an eyelid comes forward to close
+	IsClosedLid: boolean?, -- only shows while the eyes are closed
+	Limb: Limb?,
 }
 
 export type Pet = {

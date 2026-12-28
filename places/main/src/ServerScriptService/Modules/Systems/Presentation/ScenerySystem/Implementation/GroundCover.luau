@@ -34,7 +34,7 @@ end
 local function getClearance(x: number, z: number): number
 	return math.min(
 		getDistance(x, z, HillLayout.BaseHalfWidth, 0, HillLayout.BaseLength),
-		getDistance(x, z, HillLayout.RampWidth / 2, CREST.Z, 0),
+		getDistance(x, z, HillLayout.getRampWidth() / 2, CREST.Z, 0),
 		getDistance(x, z, HillLayout.SummitWidth / 2, CREST.Z - HillLayout.SummitDepth, CREST.Z)
 	)
 end

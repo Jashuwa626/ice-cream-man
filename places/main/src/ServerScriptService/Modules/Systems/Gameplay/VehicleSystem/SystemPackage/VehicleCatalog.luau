@@ -24,7 +24,7 @@ export type VehicleStats = {
 export type Mouth = "Grin" | "BuckTeeth" | "Yawn" | "Grit"
 
 -- The shape of the coachwork, apart from size and color.
-export type BodyStyle = "Van" | "Buggy" | "Hauler" | "Tank" | "FireEngine"
+export type BodyStyle = "Van" | "Buggy" | "Hauler" | "Tank" | "FireEngine" | "Roadster"
 
 export type Face = {
 	Eyes: Eyes.EyeLook,
@@ -43,7 +43,7 @@ export type Vehicle = {
 	BodyColor: Color3,
 	TrimColor: Color3,
 	FenderColor: Color3?, -- the trim color unless told otherwise
-	Topper: "Cone" | "Scoops" | "Cherry" | "Turret" | "Hose",
+	Topper: "Cone" | "Scoops" | "Cherry" | "Turret" | "Hose" | "Wing",
 	Face: Face,
 	HasTreads: boolean?,
 	CannonReloadSeconds: number?, -- nil for a vehicle without a cannon
@@ -83,7 +83,7 @@ const VEHICLES: { Vehicle } = {
 			DownhillSpeed = 48,
 			UphillSpeed = 36,
 			ReverseSpeed = 28,
-			Acceleration = 18.5,
+			Acceleration = 21.5,
 			Braking = 60,
 			Grip = 3.1,
 			DriftGrip = 1.2,
@@ -113,7 +113,7 @@ const VEHICLES: { Vehicle } = {
 			DownhillSpeed = 44,
 			UphillSpeed = 37,
 			ReverseSpeed = 30,
-			Acceleration = 20.5,
+			Acceleration = 23.5,
 			Braking = 64,
 			Grip = 3.6,
 			DriftGrip = 1.4,
@@ -151,7 +151,7 @@ const VEHICLES: { Vehicle } = {
 			DownhillSpeed = 53,
 			UphillSpeed = 34,
 			ReverseSpeed = 25,
-			Acceleration = 16.5,
+			Acceleration = 19.5,
 			Braking = 54,
 			Grip = 2.8,
 			DriftGrip = 1,
@@ -163,7 +163,7 @@ const VEHICLES: { Vehicle } = {
 	{
 		Id = "SundaeTank",
 		Name = "Sundae Tank",
-		Price = { Coins = 25000, Robux = 349 },
+		Price = { Coins = 35000, Robux = 499 },
 		Tagline = "Slow, with a big shot every 30 seconds!",
 		Size = Vector3.new(8.2, 5, 12),
 		Body = "Tank",
@@ -188,12 +188,11 @@ const VEHICLES: { Vehicle } = {
 		},
 		HasTreads = true,
 		CannonReloadSeconds = 30,
-		-- Too slow for a one-hit knockout on a healthy runner.
 		Stats = {
 			DownhillSpeed = 40,
 			UphillSpeed = 38,
 			ReverseSpeed = 32,
-			Acceleration = 20,
+			Acceleration = 23,
 			Braking = 70,
 			Grip = 4,
 			DriftGrip = 1.8,
@@ -205,7 +204,7 @@ const VEHICLES: { Vehicle } = {
 	{
 		Id = "FireTruck",
 		Name = "Splash Engine",
-		Price = { Coins = 30000, Robux = 399 },
+		Price = { Coins = 40000, Robux = 549 },
 		Tagline = "A fire truck with one tank of water!",
 		Size = Vector3.new(8, 5.8, 14.5),
 		Body = "FireEngine",
@@ -235,13 +234,53 @@ const VEHICLES: { Vehicle } = {
 			DownhillSpeed = 44,
 			UphillSpeed = 34,
 			ReverseSpeed = 26,
-			Acceleration = 16.5,
+			Acceleration = 19.5,
 			Braking = 56,
 			Grip = 3,
 			DriftGrip = 1.2,
 			TurnRadius = 19,
 			TurnRate = 1.6,
 			HighSpeedTurnRate = 0.75,
+		},
+	},
+	{
+		Id = "LemonBolt",
+		Name = "Lemon Bolt",
+		Price = { Coins = 60000, Robux = 799 },
+		Tagline = "The fastest of all, and hard to steer",
+		-- Lower than every truck, so a well-timed jump clears it more easily.
+		Size = Vector3.new(7.6, 4.2, 13.5),
+		Body = "Roadster",
+		BodyColor = Color3.fromRGB(244, 200, 40),
+		TrimColor = Color3.fromRGB(48, 48, 54),
+		FenderColor = Color3.fromRGB(222, 172, 28),
+		Topper = "Wing",
+		Face = {
+			Eyes = {
+				Kind = "Open",
+				Width = 1.4,
+				Height = 0.8,
+				Iris = Color3.fromRGB(70, 150, 190),
+				Droop = 0.34,
+				Tilt = 0.34,
+				Lid = Color3.fromRGB(222, 172, 28),
+			},
+			EyeSize = 1.3,
+			EyeSpread = 0.3,
+			EyeHeight = -0.1,
+			Mouth = "Grin",
+		},
+		Stats = {
+			DownhillSpeed = 57,
+			UphillSpeed = 39,
+			ReverseSpeed = 28,
+			Acceleration = 25,
+			Braking = 60,
+			Grip = 2.9,
+			DriftGrip = 0.9,
+			TurnRadius = 18,
+			TurnRate = 1.7,
+			HighSpeedTurnRate = 0.64,
 		},
 	},
 }

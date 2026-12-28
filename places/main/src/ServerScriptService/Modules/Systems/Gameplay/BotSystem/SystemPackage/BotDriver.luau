@@ -133,7 +133,7 @@ local function getWaypoint(position: Vector3, goal: Vector3): Vector3
 		from,
 		HillCourse.getWaypoint(HillCourse.getCurrent(), from, HillLayout.toHill(roadGoal))
 	)
-	local lane = HillLayout.RampWidth / 2 - 7
+	local lane = HillLayout.getRampWidth() / 2 - 7
 	return HillLayout.toWorld(math.clamp(waypoint.X, -lane, lane), waypoint.Y, waypoint.Z)
 end
 

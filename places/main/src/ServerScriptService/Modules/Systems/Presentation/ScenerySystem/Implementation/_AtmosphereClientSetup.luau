@@ -18,7 +18,7 @@ type Look = {
 	Haze: number,
 	Glare: number,
 	Tint: Color3,
-	IsAshy: boolean?, -- swaps the blue sky for a dark red one
+	Sky: ("Ashy" | "Starry")?, -- swaps the plain blue sky for another
 }
 
 const DAY: Look = {
@@ -77,13 +77,30 @@ const ERUPTION: Look = {
 	Haze = 2.4,
 	Glare = 0.2,
 	Tint = Color3.fromRGB(255, 240, 230),
-	IsAshy = true,
+	Sky = "Ashy",
+}
+-- A clear night. The moon hangs over the sea, and the light on the ground is far
+-- brighter than a real night, so nobody loses the truck or a runner in the dark.
+const STARRY: Look = {
+	ClockTime = 0.6,
+	Latitude = 20,
+	Brightness = 2.4,
+	Ambient = Color3.fromRGB(128, 128, 160),
+	OutdoorAmbient = Color3.fromRGB(138, 144, 188),
+	AirColor = Color3.fromRGB(70, 112, 190),
+	AirDecay = Color3.fromRGB(34, 58, 130),
+	Density = 0.3,
+	Haze = 2,
+	Glare = 0,
+	Tint = Color3.fromRGB(246, 246, 255),
+	Sky = "Starry",
 }
 const MAP_LOOKS: { [string]: Look? } = {
 	StorybookForest = DAY,
 	SunnyPier = SUNSET,
 	SanFrancisco = MORNING,
 	MountKaboom = ERUPTION,
+	StarfallSteps = STARRY,
 }
 const CHECK_SECONDS = 0.2
 const HUB_REACH = 1500
@@ -108,6 +125,15 @@ do
 	ashSky.StarCount = 0
 end
 
+-- Roblox's own sky with as many stars as it can draw.
+local starrySky
+do
+	starrySky = Instance.new("Sky")
+	starrySky.Name = "StarrySky"
+	starrySky.StarCount = 5000
+	starrySky.MoonAngularSize = 16
+end
+
 local function getLook(): Look
 	local camera = workspace.CurrentCamera
 	if not camera or (camera.CFrame.Position - HubLayout.Center).Magnitude < HUB_REACH then
@@ -125,7 +151,12 @@ local function show(look: Look)
 	Lighting.Brightness = look.Brightness
 	Lighting.Ambient = look.Ambient
 	Lighting.OutdoorAmbient = look.OutdoorAmbient
-	ashSky.Parent = if look.IsAshy then Lighting else nil
+	ashSky.Parent = if look.Sky == "Ashy" then Lighting else nil
+	starrySky.Parent = if look.Sky == "Starry" then Lighting else nil
+	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
+	if clouds then
+		clouds.Enabled = look.Sky ~= "Starry"
+	end
 	local air = Lighting:FindFirstChildOfClass("Atmosphere")
 	if air then
 		air.Color = look.AirColor

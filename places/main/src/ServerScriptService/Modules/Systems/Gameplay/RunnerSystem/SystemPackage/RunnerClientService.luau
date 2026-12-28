@@ -6,6 +6,7 @@ const RunService = game:GetService("RunService")
 const UserInputService = game:GetService("UserInputService")
 
 const RunnerItems = require("./RunnerItems")
+const playLocalSound = require("@game/ServerScriptService/Modules/Utilities/playLocalSound")
 
 export type Action =
 	"Banana"
@@ -14,7 +15,7 @@ export type Action =
 	| "ChargeRay"
 	| "FireRay"
 	| "FireRocket"
-	| "Push"
+	| "Ultimate"
 
 -- One button does everything, so phones need only it and jump. These are extras
 -- for keyboards and gamepads.
@@ -45,20 +46,17 @@ const STEP_KEYS: { [Enum.KeyCode]: number? } = {
 }
 
 const AIM_DISTANCE = 600
-const MUSHROOM_BOUNCE = 62
-const MUSHROOM_COOLDOWN = 0.5
 
 local Module = {}
 
 local player = Players.LocalPlayer
-local lastBounceAt = 0
 local isTriggerHeld = false
 local lastRunner: Humanoid? = nil
 local holdHandlers: { [Action]: ((isHeld: boolean) -> ())? } = {}
 local heldAction: Action? = nil
 local selected: RunnerItems.ItemName? = nil
 local lastCounts: RunnerItems.Counts = {}
-local bouncedHandlers: { (mushroom: BasePart) -> () } = {}
+local order = RunnerItems.readOrder("")
 
 local function getRunnerHumanoid(): Humanoid?
 	local character = player.Character
@@ -94,31 +92,6 @@ local function onLaunch(velocity: Vector3, stunSeconds: number)
 	end)
 end
 
-local function bounceOffMushrooms()
-	local humanoid = getRunnerHumanoid()
-	local root = humanoid and humanoid.RootPart
-	local hill = workspace:FindFirstChild("Hill")
-	if not humanoid or not root or not hill or os.clock() - lastBounceAt < MUSHROOM_COOLDOWN then
-		return
-	end
-	for _, mushroom in hill:GetChildren() do
-		if not mushroom:IsA("BasePart") or not mushroom:HasTag("BounceMushroom") then
-			continue
-		end
-		local offset = mushroom.CFrame:PointToObjectSpace(root.Position)
-		local isOver = (offset * Vector3.new(1, 0, 1)).Magnitude < mushroom.Size.X / 2 + 0.5
-		if isOver and offset.Y > -3 and offset.Y < 5.5 then
-			lastBounceAt = os.clock()
-			local velocity = root.AssemblyLinearVelocity
-			root.AssemblyLinearVelocity = Vector3.new(velocity.X, MUSHROOM_BOUNCE, velocity.Z)
-			humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
-			for _, handler in bouncedHandlers do
-				handler(mushroom)
-			end
-		end
-	end
-end
-
 -- Runners arrive from the hub with the camera wherever it was, so it is turned
 -- uphill once.
 local function faceUphill()
@@ -133,6 +106,7 @@ end
 
 local function holdItem(item: RunnerItems.ItemName?)
 	if item and item ~= selected then
+		playLocalSound("Equip")
 		ReplicatedStorage.Remotes.ItemSelect:FireServer(item)
 	end
 	selected = item
@@ -159,6 +133,13 @@ function Module:GetItems(): (RunnerItems.ItemName?, RunnerItems.Counts)
 end
 
 --[[
+	Sets the order of the slots, which number keys and swapping follow.
+]]
+function Module:SetOrder(newOrder: { RunnerItems.ItemName })
+	order = newOrder
+end
+
+--[[
 	Swaps to an item the runner carries.
 ]]
 function Module:SelectItem(item: RunnerItems.ItemName)
@@ -170,11 +151,11 @@ end
 -- Slots are numbered as they show on screen, without the empty ones.
 local function selectSlot(slot: number)
 	local place = 0
-	for _, item in RunnerItems.Items do
-		if (lastCounts[item.Name] or 0) > 0 then
+	for _, name in order do
+		if (lastCounts[name] or 0) > 0 then
 			place += 1
 			if place == slot then
-				holdItem(item.Name)
+				holdItem(name :: RunnerItems.ItemName)
 				return
 			end
 		end
@@ -299,16 +280,11 @@ function Module:SetTriggerHeld(isHeld: boolean)
 	end
 end
 
-function Module:OnBounced(handler: (mushroom: BasePart) -> ())
-	table.insert(bouncedHandlers, handler)
-end
-
 function Module:Init()
 	ReplicatedStorage.Remotes.RunnerLaunch.OnClientEvent:Connect(onLaunch)
 	RunService.Heartbeat:Connect(function()
 		spectate()
 		faceUphill()
-		bounceOffMushrooms()
 		updateItems()
 	end)
 
@@ -327,7 +303,7 @@ function Module:Init()
 		if slot then
 			selectSlot(slot :: number)
 		elseif direction then
-			holdItem(RunnerItems.step(lastCounts, selected, direction :: number))
+			holdItem(RunnerItems.step(order, lastCounts, selected, direction :: number))
 		elseif isTrigger(input) then
 			Module:SetTriggerHeld(true)
 		elseif action and holdHandlers[action :: Action] then

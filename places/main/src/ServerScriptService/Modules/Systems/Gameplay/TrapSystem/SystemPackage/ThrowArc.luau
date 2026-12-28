@@ -22,13 +22,15 @@ local Module = {}
 Module.MaxRange = 35
 
 --[[
-	Pulls a target in until it is close enough to throw to.
+	Pulls a target in until it is close enough to throw to. The reach is a share
+	of MaxRange.
 ]]
-function Module.clampTarget(origin: Vector3, target: Vector3): Vector3
+function Module.clampTarget(origin: Vector3, target: Vector3, reach: number?): Vector3
+	local range = Module.MaxRange * (reach or 1)
 	local offset = target - origin
 	local flat = offset * Vector3.new(1, 0, 1)
-	if flat.Magnitude > Module.MaxRange then
-		offset *= Module.MaxRange / flat.Magnitude
+	if flat.Magnitude > range then
+		offset *= range / flat.Magnitude
 	end
 	return origin + offset
 end
@@ -46,14 +48,14 @@ end
 	Follows a throw through the air until it lands. The preview and the server
 	share it, so a peel lands exactly where the dots said.
 ]]
-function Module.trace(origin: Vector3, target: Vector3, map: Instance): Arc
+function Module.trace(origin: Vector3, target: Vector3, map: Instance, reach: number?): Arc
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { map }
 	params.RespectCanCollide = true
 
 	-- Aiming at the sky or over a wall still means the ground out there.
-	local goal = Module.clampTarget(origin, target)
+	local goal = Module.clampTarget(origin, target, reach)
 	local under = workspace:Raycast(goal + Vector3.yAxis, Vector3.yAxis * -GROUND_SEARCH, params)
 	local offset = (if under then under.Position else goal) - origin
 	local flat = offset * Vector3.new(1, 0, 1)

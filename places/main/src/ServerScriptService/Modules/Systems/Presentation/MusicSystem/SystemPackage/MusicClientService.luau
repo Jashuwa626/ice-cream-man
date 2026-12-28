@@ -60,8 +60,8 @@ local function shuffle(tracks: { Track }): { Track }
 	return order
 end
 
-local function playAsync(tracks: { Track }, isShuffled: boolean, playVersion: number)
-	local order = if isShuffled then shuffle(tracks) else tracks
+local function playAsync(tracks: { Track }, playVersion: number)
+	local order = shuffle(tracks)
 	local index = 1
 	while playVersion == version do
 		local track = order[index]
@@ -92,7 +92,7 @@ local function playAsync(tracks: { Track }, isShuffled: boolean, playVersion: nu
 		index += 1
 		if index > #order then
 			index = 1
-			order = if isShuffled then shuffle(tracks) else tracks
+			order = shuffle(tracks)
 		end
 		task.wait(REST_SECONDS)
 	end
@@ -110,21 +110,14 @@ function Module:Preload(tracks: { Track })
 	end
 end
 
-local function start(tracks: { Track }, isShuffled: boolean)
+local function start(tracks: { Track })
 	if tracks == playlist then
 		return
 	end
 	playlist = tracks
 	version += 1
 	stopCurrent()
-	task.spawn(playAsync, tracks, isShuffled, version)
-end
-
---[[
-	Fades over to a list of songs and keeps going through it in order.
-]]
-function Module:Play(tracks: { Track })
-	start(tracks, false)
+	task.spawn(playAsync, tracks, version)
 end
 
 --[[
@@ -132,7 +125,7 @@ end
 	a new one each time.
 ]]
 function Module:PlayShuffled(tracks: { Track })
-	start(tracks, true)
+	start(tracks)
 end
 
 local function refresh(seconds: number)

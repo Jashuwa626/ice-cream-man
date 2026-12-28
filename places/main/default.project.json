@@ -13,6 +13,9 @@
       "Packages": {
         "$path": "../../roblox_packages"
       },
+      "PetModels": {
+        "$path": { "optional": "assets/PetModels.rbxm" }
+      },
       "Remotes": {
         "$className": "Folder",
         "RunnerAction": { "$className": "RemoteEvent" },
@@ -23,6 +26,7 @@
         "VehicleHonk": { "$className": "RemoteEvent" },
         "RunnerKnockout": { "$className": "RemoteEvent" },
         "RunnerGrapple": { "$className": "RemoteEvent" },
+        "Elimination": { "$className": "RemoteEvent" },
         "Rocket": { "$className": "RemoteEvent" },
         "VehicleExit": { "$className": "RemoteEvent" },
         "HubAction": { "$className": "RemoteEvent" },
@@ -33,9 +37,13 @@
         "Equip": { "$className": "RemoteEvent" },
         "Shop": { "$className": "RemoteEvent" },
         "Settings": { "$className": "RemoteEvent" },
+        "Wheel": { "$className": "RemoteEvent" },
+        "ItemLevel": { "$className": "RemoteEvent" },
+        "HubToy": { "$className": "RemoteEvent" },
         "MysteryBox": { "$className": "RemoteEvent" },
         "SkillSpend": { "$className": "RemoteEvent" },
-        "Turbo": { "$className": "RemoteEvent" },
+        "DriverUltimate": { "$className": "RemoteEvent" },
+        "UltimateDenied": { "$className": "RemoteEvent" },
         "Cannon": { "$className": "RemoteEvent" },
         "CannonFire": { "$className": "RemoteEvent" },
         "HoseSpray": { "$className": "RemoteEvent" }

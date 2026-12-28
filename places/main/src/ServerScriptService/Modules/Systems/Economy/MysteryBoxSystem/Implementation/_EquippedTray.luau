@@ -2,183 +2,190 @@
 
 const GuiService = game:GetService("GuiService")
 const Players = game:GetService("Players")
+const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const TweenService = game:GetService("TweenService")
 
 const EquippedItems = require("./EquippedItems")
+const HudView = require(
+	"@game/ServerScriptService/Modules/Systems/Presentation/HudSystem/SystemPackage/HudView"
+)
 const ItemCard = require("./_ItemCard")
 
-type Row = {
+type Tile = {
 	Kind: string,
 	Frame: Frame,
-	Name: TextLabel,
 	Stroke: UIStroke,
 	Scale: UIScale,
-	Caption: TextLabel,
 	ShownId: string?,
-	Picture: ViewportFrame?,
+	Picture: GuiObject?,
+	Label: TextLabel,
 }
 
-const KINDS = { "Truck", "Pet", "Gadget", "Move" }
-const ROW_SIZE = Vector2.new(176, 44)
-const ROW_GAP = 4
-const TOP = 120
--- Shorter than this the full list would reach the thumbstick, so it becomes a
--- row of pictures.
-const LOW_SCREEN = 400
-const PICTURE_SIZE = 46
+-- The gadget has its own place in the hotbar.
+const KINDS = { "Suit", "Truck", "Pet", "Move" }
+const TILE_SIZE = 64
+-- From the middle of the screen, clear of a full hotbar.
+const OFFSET = 158
 const PANEL_COLOR = Color3.fromRGB(52, 36, 48)
 const GOLD = Color3.fromRGB(255, 205, 84)
-const FAINT = Color3.fromRGB(190, 176, 190)
 const CREAM = Color3.fromRGB(255, 250, 240)
+const EDGE_TRANSPARENCY = 0.65
 const GLOW_SECONDS = 3
 const PICTURE_RETRY_SECONDS = 1
+const OFF_TRANSPARENCY = 0.5
 
 local Module = {}
 
 local player = Players.LocalPlayer
 
-local function addRow(kind: string, order: number, parent: Instance): Row
+local function addTile(kind: string, order: number, parent: Instance): Tile
 	-- A plain frame lets a thumb on the left still steer.
 	local frame = Instance.new("Frame")
 	frame.Name = kind
 	frame.LayoutOrder = order
-	frame.Size = UDim2.fromOffset(ROW_SIZE.X, ROW_SIZE.Y)
+	frame.Size = UDim2.fromOffset(TILE_SIZE, TILE_SIZE)
 	frame.BackgroundColor3 = PANEL_COLOR
-	frame.BackgroundTransparency = 0.2
+	frame.BackgroundTransparency = 0.25
 	frame.BorderSizePixel = 0
-	ItemCard.addCorner(frame, 12)
+	ItemCard.addCorner(frame, 14)
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = GOLD
-	stroke.Thickness = 3
-	stroke.Transparency = 1
+	stroke.Color = CREAM
+	stroke.Thickness = 1.5
+	stroke.Transparency = EDGE_TRANSPARENCY
 	stroke.Parent = frame
 	local scale = Instance.new("UIScale")
 	scale.Parent = frame
-	local textArea = UDim2.new(1, -56, 0, 16)
-	local caption = ItemCard.addText(frame, kind, 13, UDim2.fromOffset(50, 5), textArea, FAINT)
-	caption.TextXAlignment = Enum.TextXAlignment.Left
-	local name = ItemCard.addText(frame, "", 17, UDim2.fromOffset(50, 21), UDim2.new(1, -56, 0, 18))
-	name.Name = "ItemName"
-	name.TextXAlignment = Enum.TextXAlignment.Left
-	-- A long name shrinks to fit.
-	name.TextScaled = true
-	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = 17
-	limit.Parent = name
+	local label = ItemCard.addText(frame, kind, 13, UDim2.new(0, 0, 1, -18), UDim2.new(1, 0, 0, 15))
+	label.ZIndex = 3
 	frame.Parent = parent
-	return {
-		Kind = kind,
-		Frame = frame,
-		Name = name,
-		Caption = caption,
-		Stroke = stroke,
-		Scale = scale,
-	}
+	return { Kind = kind, Frame = frame, Stroke = stroke, Scale = scale, Label = label }
 end
 
-local function celebrate(row: Row)
-	row.Stroke.Transparency = 0
+local function celebrate(tile: Tile)
+	tile.Stroke.Color = GOLD
+	tile.Stroke.Transparency = 0
 	TweenService:Create(
-		row.Stroke,
+		tile.Stroke,
 		TweenInfo.new(GLOW_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-		{ Transparency = 1 }
+		{ Transparency = EDGE_TRANSPARENCY, Color = CREAM }
 	):Play()
 	if not GuiService.ReducedMotionEnabled then
-		row.Scale.Scale = 1.15
-		TweenService:Create(row.Scale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 })
+		tile.Scale.Scale = 1.15
+		TweenService:Create(tile.Scale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 })
 			:Play()
 	end
 end
 
-local function drawPicture(row: Row, item: EquippedItems.Item)
-	if row.Picture then
-		row.Picture:Destroy()
+local function drawPicture(tile: Tile, item: EquippedItems.Item)
+	if tile.Picture then
+		tile.Picture:Destroy()
 	end
-	local picture = ItemCard.addPicture(item, row.Frame)
-	picture.Position = UDim2.fromOffset(4, 2)
-	picture.Size = UDim2.fromOffset(42, 40)
-	row.Picture = picture
+	local picture = ItemCard.addPicture(item, tile.Frame)
+	picture.Position = UDim2.fromOffset(8, 3)
+	picture.Size = UDim2.fromOffset(TILE_SIZE - 16, TILE_SIZE - 20)
+	tile.Picture = picture
 	if not picture.CurrentCamera then
 		-- Pictures of trucks copy the hub's displays, which can load later.
 		task.delay(PICTURE_RETRY_SECONDS, function()
-			if row.Picture == picture then
-				drawPicture(row, item)
+			if tile.Picture == picture then
+				drawPicture(tile, item)
 			end
 		end)
 	end
 end
 
-local function refresh(row: Row, canCelebrate: boolean, isLow: boolean)
-	local item = EquippedItems.getEquipped(player, row.Kind)
-	-- A move is bought once and stays on, so its row waits until then.
-	row.Frame.Visible = item ~= nil or (row.Kind ~= "Move" and not isLow)
-	row.Frame.Size = if isLow
-		then UDim2.fromOffset(PICTURE_SIZE + 4, ROW_SIZE.Y)
-		else UDim2.fromOffset(ROW_SIZE.X, ROW_SIZE.Y)
-	row.Name.Visible = not isLow
-	row.Caption.Visible = not isLow
-	row.Name.Text = if item then item.Name else "None"
-	row.Name.TextColor3 = if item then CREAM else FAINT
-	local id = if item then item.Id else nil
-	if id == row.ShownId then
+-- A suit comes off after every game, so its tile stays as the button that puts
+-- it back on.
+local function findOwnedSuit(): EquippedItems.Item?
+	for _, item in EquippedItems.Items do
+		if item.Kind == "Suit" and EquippedItems.isOwned(player, item) then
+			return item
+		end
+	end
+	return nil
+end
+
+local function addSuitButton(tile: Tile)
+	local button = Instance.new("TextButton")
+	button.Name = "Wear"
+	button.Text = ""
+	button.BackgroundTransparency = 1
+	button.Size = UDim2.fromScale(1, 1)
+	button.ZIndex = 4
+	button.Activated:Connect(function()
+		local suit = findOwnedSuit()
+		if suit then
+			ReplicatedStorage.Remotes.Equip:FireServer(suit.Id)
+		end
+	end)
+	button.Parent = tile.Frame
+end
+
+local function refreshSuit(tile: Tile)
+	local suit = findOwnedSuit()
+	tile.Frame.Visible = suit ~= nil
+	if not suit then
 		return
 	end
-	row.ShownId = id
+	if tile.ShownId ~= suit.Id then
+		tile.ShownId = suit.Id
+		drawPicture(tile, suit)
+	end
+	local isWorn = EquippedItems.isEquipped(player, suit)
+	local wasWorn = tile.Label.Text == "Suit on"
+	tile.Label.Text = if isWorn then "Suit on" else "Put on"
+	tile.Label.TextColor3 = if isWorn then CREAM else GOLD
+	local picture = tile.Picture
+	if picture and picture:IsA("ViewportFrame") then
+		picture.ImageTransparency = if isWorn then 0 else OFF_TRANSPARENCY
+	end
+	if isWorn and not wasWorn then
+		celebrate(tile)
+	end
+end
+
+local function refresh(tile: Tile, canCelebrate: boolean)
+	if tile.Kind == "Suit" then
+		refreshSuit(tile)
+		return
+	end
+	local item = EquippedItems.getEquipped(player, tile.Kind)
+	tile.Frame.Visible = item ~= nil
+	local id = if item then item.Id else nil
+	if id == tile.ShownId then
+		return
+	end
+	tile.ShownId = id
 	if item then
-		drawPicture(row, item)
+		drawPicture(tile, item)
 		if canCelebrate then
-			celebrate(row)
+			celebrate(tile)
 		end
-	elseif row.Picture then
-		row.Picture:Destroy()
-		row.Picture = nil
 	end
 end
 
 --[[
-	Lists what the player has equipped, under the "My stuff" button. A row glows
-	when its item changes, so a purchase shows up at once.
+	Shows the suit, truck, pet, and move the player has on, left of the hotbar. A tile
+	glows when its item changes, so a purchase shows up at once.
 ]]
 function Module.build(gui: ScreenGui): Frame
-	local tray = Instance.new("Frame")
-	tray.Name = "Equipped"
-	tray.BackgroundTransparency = 1
-	tray.Position = UDim2.fromOffset(12, TOP)
-	tray.AutomaticSize = Enum.AutomaticSize.XY
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, ROW_GAP)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = tray
-	local scale = Instance.new("UIScale")
-	scale.Parent = tray
-	tray.Parent = gui
-
-	const fullHeight = #KINDS * (ROW_SIZE.Y + ROW_GAP)
-	local rows: { Row } = {}
-	local isLow = false
-	local function fit()
-		isLow = gui.AbsoluteSize.Y < LOW_SCREEN
-		layout.FillDirection = if isLow
-			then Enum.FillDirection.Horizontal
-			else Enum.FillDirection.Vertical
-		for _, row in rows do
-			refresh(row, false, isLow)
-		end
-		if isLow then
-			scale.Scale = 1
-			return
-		end
-		scale.Scale = math.clamp((gui.AbsoluteSize.Y - TOP - 8) / fullHeight, 0.75, 1)
-	end
-	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	local tray = HudView.createRow("Equipped", gui)
+	tray.AnchorPoint = Vector2.new(1, 1)
+	HudView.fitTownBar(gui, tray, function(scale)
+		tray.Position = UDim2.new(0.5, -OFFSET * scale, 1, -HudView.DockHeight * scale)
+	end)
+	local tiles: { Tile } = {}
 	for order, kind in KINDS do
-		local row = addRow(kind, order, tray)
-		table.insert(rows, row)
+		local tile = addTile(kind, order, tray)
+		table.insert(tiles, tile)
+		if kind == "Suit" then
+			addSuitButton(tile)
+		end
+		refresh(tile, false)
 	end
-	fit()
 	player.AttributeChanged:Connect(function()
-		for _, row in rows do
-			refresh(row, true, isLow)
+		for _, tile in tiles do
+			refresh(tile, true)
 		end
 	end)
 	return tray

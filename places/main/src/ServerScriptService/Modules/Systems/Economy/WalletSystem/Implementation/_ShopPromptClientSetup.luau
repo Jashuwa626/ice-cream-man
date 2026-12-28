@@ -14,6 +14,7 @@ const MINT = Color3.fromRGB(146, 219, 205)
 const GOLD = Color3.fromRGB(255, 205, 84)
 const HELD_SHADE = Color3.fromRGB(150, 150, 150)
 const BUTTON_SIZE = UDim2.fromOffset(190, 60)
+const PANEL_BOTTOM = HudView.DockHeight + 104
 const TITLE_TEXT_SIZE = 24
 const LINE_TEXT_SIZE = 17
 
@@ -145,7 +146,11 @@ local function build()
 	gui.Name = "ShopPanel"
 	gui.ResetOnSpawn = false
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-	panel = HudView.createStack("Panel", UDim2.new(0.5, 0, 1, -12), Vector2.new(0.5, 1), gui)
+	panel = HudView.createStack("Panel", UDim2.new(), Vector2.new(0.5, 1), gui)
+	-- Above the menu and the hotbar.
+	HudView.fitTownBar(gui, panel, function(scale)
+		panel.Position = UDim2.new(0.5, 0, 1, -PANEL_BOTTOM * scale)
+	end)
 	panel.Visible = false
 	title = HudView.createLabel("Title", TITLE_TEXT_SIZE, panel)
 	title.LayoutOrder = 1

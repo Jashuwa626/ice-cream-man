@@ -15,6 +15,7 @@ export type Island = {
 }
 
 type Plan = {
+	Width: number, -- wall to wall
 	Cubbies: { Cubby },
 	Island: Island?,
 	Trails: { [number]: { { Vector3 } }? },
@@ -36,6 +37,7 @@ const BACK_EXITS: { [string]: { [number]: boolean? } } = {
 	SunnyPier = { [3] = true, [6] = true },
 	SanFrancisco = { [2] = true, [7] = true },
 	MountKaboom = { [3] = true, [7] = true },
+	StarfallSteps = { [4] = true, [7] = true },
 }
 
 -- The volcano breaks the left-right rhythm of the other maps. It starts on the
@@ -52,6 +54,22 @@ const VOLCANO_STOPS = {
 	{ Side = 1, Distance = 352 },
 	{ Side = -1, Distance = 395 },
 }
+-- The town climbs in terraces, and its havens open onto the level streets between
+-- them, one pair face to face. The two with a way out in back have a gap in the
+-- next terrace on their side for the trail to come out of.
+const TOWN_STOPS = {
+	{ Side = 1, Distance = 60 },
+	{ Side = -1, Distance = 121 },
+	{ Side = 1, Distance = 179 },
+	{ Side = -1, Distance = 179 },
+	{ Side = 1, Distance = 237 },
+	{ Side = -1, Distance = 295 },
+	{ Side = 1, Distance = 353 },
+	{ Side = -1, Distance = 418 },
+}
+const STREET_WIDTH = 60
+-- Room for a road that winds from wall to wall across the stairs in the middle.
+const TOWN_WIDTH = 84
 const VOLCANO_ISLAND: Island = { Distance = 254, Reach = 8 }
 
 -- Corners of the trails behind each haven: studs out from the middle of the road,
@@ -147,22 +165,22 @@ local function getZigzag(mapId: string): { Cubby }
 	return cubbies
 end
 
-local function getVolcanoCubbies(): { Cubby }
+local function getStops(mapId: string, stops: { { Side: number, Distance: number } }): { Cubby }
 	local cubbies: { Cubby } = {}
-	for index, stop in VOLCANO_STOPS do
+	for index, stop in stops do
 		table.insert(cubbies, {
 			Index = index,
 			Side = stop.Side,
 			Distance = stop.Distance,
 			HasSecretRoom = SECRET_ROOM_CUBBIES[index] == true,
-			HasBackExit = BACK_EXITS.MountKaboom[index] == true,
+			HasBackExit = BACK_EXITS[mapId][index] == true,
 		})
 	end
 	return cubbies
 end
 
 local function getZigzagPlan(mapId: string): Plan
-	return { Cubbies = getZigzag(mapId), Island = nil, Trails = {} }
+	return { Width = STREET_WIDTH, Cubbies = getZigzag(mapId), Island = nil, Trails = {} }
 end
 
 local forest = getZigzagPlan("StorybookForest")
@@ -170,7 +188,18 @@ local plans: { [string]: Plan? } = {
 	StorybookForest = forest,
 	SunnyPier = getZigzagPlan("SunnyPier"),
 	SanFrancisco = getZigzagPlan("SanFrancisco"),
-	MountKaboom = { Cubbies = getVolcanoCubbies(), Island = VOLCANO_ISLAND, Trails = {} },
+	MountKaboom = {
+		Width = STREET_WIDTH,
+		Cubbies = getStops("MountKaboom", VOLCANO_STOPS),
+		Island = VOLCANO_ISLAND,
+		Trails = {},
+	},
+	StarfallSteps = {
+		Width = TOWN_WIDTH,
+		Cubbies = getStops("StarfallSteps", TOWN_STOPS),
+		Island = nil,
+		Trails = {},
+	},
 }
 local chosenMapId: string? = nil
 
@@ -212,9 +241,8 @@ end
 
 Module.SlopeAngle = SLOPE_ANGLE
 Module.HillCFrame = HILL_CFRAME
--- Wall to wall: the road between the curbs, and a sidewalk on each side.
-Module.RampWidth = 60
-Module.RoadWidth = 46
+-- Wall to wall on the maps that are a plain street.
+Module.StreetWidth = STREET_WIDTH
 Module.SidewalkWidth = 7
 Module.CurbHeight = 0.7
 Module.RampLength = 460
@@ -246,7 +274,7 @@ Module.VehicleSpawn = HILL_CFRAME
 Module.BasePosition = Vector3.new(0, 0, 50)
 Module.BaseHalfWidth = 54
 Module.BaseLength = 104
--- Mushroom posts ring the spawn pad, and gaps between them fit only runners.
+-- Posts ring the spawn pad, and gaps between them fit only runners.
 Module.SafePadSize = Vector3.new(46, 0, 26)
 
 -- Where the truck comes back after the forest swallows it: the top, or behind
@@ -259,6 +287,20 @@ Module.VehicleReturn = CFrame.lookAlong(Vector3.new(0, 5, 90), -Vector3.zAxis)
 ]]
 function Module.usePlan(mapId: string?)
 	chosenMapId = mapId
+end
+
+--[[
+	Returns how wide the current map is from wall to wall, sidewalks included.
+]]
+function Module.getRampWidth(): number
+	return getPlan().Width
+end
+
+--[[
+	Returns how wide the current map's road is between the curbs.
+]]
+function Module.getRoadWidth(): number
+	return getPlan().Width - Module.SidewalkWidth * 2
 end
 
 --[[
@@ -303,7 +345,7 @@ end
 ]]
 function Module.getShopFront(cubby: Cubby): CFrame
 	local foot =
-		Module.toWorld(cubby.Side * Module.RampWidth / 2, Module.CurbHeight, cubby.Distance)
+		Module.toWorld(cubby.Side * Module.getRampWidth() / 2, Module.CurbHeight, cubby.Distance)
 	return CFrame.lookAlong(foot, Vector3.xAxis * -cubby.Side)
 end
 
@@ -327,7 +369,7 @@ end
 	behind its back wall.
 ]]
 function Module.getTrailAcross(cubby: Cubby): number
-	return Module.RampWidth / 2 + Module.getHavenDepth(cubby) + TRAIL_SETBACK
+	return Module.getRampWidth() / 2 + Module.getHavenDepth(cubby) + TRAIL_SETBACK
 end
 
 --[[
@@ -335,7 +377,7 @@ end
 	hidden door to where the trails set off up the hill.
 ]]
 function Module.getLanding(cubby: Cubby): { Vector3 }
-	local back = cubby.Side * (Module.RampWidth / 2 + Module.getHavenDepth(cubby))
+	local back = cubby.Side * (Module.getRampWidth() / 2 + Module.getHavenDepth(cubby))
 	local across = cubby.Side * Module.getTrailAcross(cubby)
 	local from = cubby.Distance - Module.BackExitOffset
 	return {
@@ -359,11 +401,16 @@ function Module.getTrails(cubby: Cubby): { { Vector3 } }
 		return known
 	end
 	local trails: { { Vector3 } } = {}
+	-- The routes are drawn for a plain street, so they move out with the wall.
+	local shift = (getPlan().Width - STREET_WIDTH) / 2
 	for _, route in TRAIL_ROUTES[(cubby.Index - 1) % #TRAIL_ROUTES + 1] do
 		local corners =
 			{ Vector3.new(cubby.Side * Module.getTrailAcross(cubby), 0, cubby.Distance) }
 		for _, corner in route do
-			table.insert(corners, Vector3.new(cubby.Side * corner.X, 0, cubby.Distance + corner.Y))
+			table.insert(
+				corners,
+				Vector3.new(cubby.Side * (corner.X + shift), 0, cubby.Distance + corner.Y)
+			)
 		end
 		table.insert(trails, getCurve(corners))
 	end
@@ -445,7 +492,7 @@ end
 
 function Module.isOnRamp(position: Vector3): boolean
 	local hillPosition = Module.toHill(position)
-	return math.abs(hillPosition.X) <= Module.RampWidth / 2
+	return math.abs(hillPosition.X) <= Module.getRampWidth() / 2
 		and hillPosition.Y > -3
 		and hillPosition.Z >= 0
 		and hillPosition.Z <= Module.RampLength
@@ -462,7 +509,7 @@ function Module.isSheltered(position: Vector3): boolean
 			and math.abs(offset.Z) < Module.SafePadSize.Z / 2
 	end
 	return Module.hasCrossed(position)
-		or math.abs(position.X) > Module.RampWidth / 2 + 1
+		or math.abs(position.X) > Module.getRampWidth() / 2 + 1
 		or Module.isOnIsland(position)
 end
 
@@ -474,7 +521,7 @@ function Module.isInForest(position: Vector3): boolean
 	if position.Z > 0 then
 		return across > Module.BaseHalfWidth or position.Z > Module.BaseLength + 2
 	elseif position.Z > Module.CrestPosition.Z then
-		return across > Module.RampWidth / 2 + 5
+		return across > Module.getRampWidth() / 2 + 5
 	end
 	return across > Module.SummitWidth / 2 + 3
 		or position.Z < Module.CrestPosition.Z - Module.SummitDepth - 3
@@ -486,13 +533,13 @@ end
 ]]
 function Module.findHaven(position: Vector3): number?
 	local hillPosition = Module.toHill(position)
-	if math.abs(hillPosition.X) <= Module.RampWidth / 2 + 1 then
+	if math.abs(hillPosition.X) <= Module.getRampWidth() / 2 + 1 then
 		return if Module.isOnIsland(position) then #Module.getCubbies() + 1 else nil
 	end
 	for _, haven in Module.getCubbies() do
 		if
 			math.sign(hillPosition.X) == haven.Side
-			and math.abs(hillPosition.X) <= Module.RampWidth / 2 + Module.getHavenDepth(haven)
+			and math.abs(hillPosition.X) <= Module.getRampWidth() / 2 + Module.getHavenDepth(haven)
 			and math.abs(hillPosition.Z - haven.Distance) <= Module.CubbyHalfLength
 		then
 			return haven.Index

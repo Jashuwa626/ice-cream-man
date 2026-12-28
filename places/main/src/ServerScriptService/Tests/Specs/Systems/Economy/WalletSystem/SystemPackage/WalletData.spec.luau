@@ -22,6 +22,24 @@ describe("WalletData", function()
 		expect(saved.Owned).toEqual({ Boingo = true, DodgeRoll = true })
 	end)
 
+	it("never moves a mark back when an older server saves late", function()
+		local saved = WalletData.read(nil)
+		WalletData.merge(saved, 0, {}, { FreeBox = 2000 } :: { [string]: number? })
+
+		WalletData.merge(saved, 0, {}, { FreeBox = 1000 } :: { [string]: number? })
+
+		expect(saved.Marks).toEqual({ FreeBox = 2000 })
+	end)
+
+	it("adds up boxes that were won and opened on different servers", function()
+		local saved = WalletData.read(nil)
+		WalletData.merge(saved, 0, {}, nil, 3)
+
+		WalletData.merge(saved, 0, {}, nil, -1)
+
+		expect(saved.Boxes).toBe(2)
+	end)
+
 	it("pays out a purchase once, however often its receipt comes back", function()
 		local saved: WalletData.Saved = { Coins = 500 }
 

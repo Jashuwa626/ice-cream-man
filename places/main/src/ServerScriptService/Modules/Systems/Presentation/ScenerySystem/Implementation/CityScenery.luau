@@ -336,7 +336,7 @@ end
 
 -- Lamps along both curbs, wires over the tracks, and paper lanterns on each wire.
 local function addStreetFurniture(group: Group)
-	local curb = HillLayout.RoadWidth / 2 + 1.7
+	local curb = HillLayout.getRoadWidth() / 2 + 1.7
 	for _, cubby in HillLayout.getCubbies() do
 		for _, offset in { -15, 15 } do
 			local lamp = HillLayout.toWorld(
@@ -346,7 +346,7 @@ local function addStreetFurniture(group: Group)
 			)
 			addStreetLamp(group, CFrame.new(lamp) * CFrame.Angles(0, math.pi / 2, 0))
 		end
-		local reach = HillLayout.RampWidth / 2 + 2
+		local reach = HillLayout.getRampWidth() / 2 + 2
 		local distance = cubby.Distance + 16
 		local lanterns = 8
 		for lantern = 0, lanterns do
@@ -385,7 +385,7 @@ end
 local function plantStreetTreesAsync(group: Group)
 	local spots: { Vector3 } = {}
 	for _, cubby in HillLayout.getCubbies() do
-		local across = -cubby.Side * (HillLayout.RoadWidth / 2 + 2)
+		local across = -cubby.Side * (HillLayout.getRoadWidth() / 2 + 2)
 		table.insert(
 			spots,
 			HillLayout.toWorld(across, HillLayout.CurbHeight - 0.4, cubby.Distance - 6)

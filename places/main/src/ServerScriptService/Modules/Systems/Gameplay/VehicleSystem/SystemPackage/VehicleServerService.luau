@@ -16,6 +16,8 @@ export type Driver = {
 	Character: Model?,
 	-- A bot's steering, read every physics frame.
 	GetInput: (() -> DriveInput)?,
+	-- Returns the stats with a bot's skills on top. A player's client has its own.
+	Tune: ((model: Model, stats: VehicleCatalog.VehicleStats) -> VehicleCatalog.VehicleStats)?,
 }
 
 export type Track = {
@@ -68,6 +70,7 @@ type ActiveVehicle = {
 local active: ActiveVehicle? = nil
 local activeTrack: Track? = nil
 local defeatedHandlers: { () -> () } = {}
+local ultimate: ((player: Player?) -> ())? = nil
 local driverPlayer: Player? = nil
 local canExit = false
 local isDefeated = false
@@ -147,6 +150,9 @@ local function onPreSimulation(deltaTime: number)
 	if getInput then
 		local input = table.clone(getInput())
 		input.IsDisabled = Module:IsDisabled()
+		const turboUntil = vehicle.Model:GetAttribute("TurboUntil")
+		input.IsBoosting = typeof(turboUntil) == "number"
+			and turboUntil > workspace:GetServerTimeNow()
 		vehicle.DriveModel:Step(input, deltaTime)
 	else
 		seatDriver(vehicle)
@@ -178,6 +184,7 @@ function Module:Spawn(definition: VehicleCatalog.Vehicle, driver: Driver)
 
 	local model = VehicleModelBuilder.build(definition, track.Home)
 	local chassis = model.PrimaryPart :: Part
+	const stats = if driver.Tune then driver.Tune(model, definition.Stats) else definition.Stats
 	local vehicle: ActiveVehicle = {
 		Model = model,
 		Definition = definition,
@@ -186,7 +193,7 @@ function Module:Spawn(definition: VehicleCatalog.Vehicle, driver: Driver)
 		Chassis = chassis,
 		Seat = model:FindFirstChildOfClass("Seat") :: Seat,
 		Driver = driver,
-		DriveModel = VehicleDriveModel.new(chassis, definition.Stats, track.Ground),
+		DriveModel = VehicleDriveModel.new(chassis, stats, track.Ground),
 		LastResetAt = 0,
 		LastHonkAt = 0,
 		LostSince = nil,
@@ -426,6 +433,20 @@ function Module:GetChassis(): Part?
 	return if active then active.Chassis else nil
 end
 
+--[[
+	Returns the fastest the truck goes on the slope it is facing, or nil without
+	a truck.
+]]
+function Module:GetTopSpeed(): number?
+	local vehicle = active
+	return if vehicle
+		then VehicleDriveModel.getTopSpeed(
+			vehicle.Definition.Stats,
+			vehicle.Chassis.CFrame.LookVector
+		)
+		else nil
+end
+
 function Module:IsLive(): boolean
 	return active ~= nil and active.IsLive
 end
@@ -446,8 +467,9 @@ local function showCannonLoad(model: Model, isLoaded: boolean)
 	end
 end
 
--- The truck, when this player is driving it and may use its weapon.
-local function getArmed(player: Player): ActiveVehicle?
+-- The truck, when this player is driving it and may use its weapon. No player
+-- stands for a bot.
+local function getArmed(player: Player?): ActiveVehicle?
 	local vehicle = active
 	if
 		not vehicle
@@ -483,18 +505,45 @@ function Module:UseCannonShot(player: Player): boolean
 end
 
 --[[
-	Starts the driver's turbo. Returns false when it cannot start yet.
+	Whether this player, or a bot without one, drives a truck that can use its
+	ultimate now.
 ]]
-function Module:UseTurbo(player: Player, seconds: number, reloadSeconds: number): boolean
+function Module:IsUltimateReady(player: Player?): boolean
 	local vehicle = getArmed(player)
-	local now = workspace:GetServerTimeNow()
-	local readyAt = vehicle and vehicle.Model:GetAttribute("TurboReadyAt")
-	if not vehicle or (typeof(readyAt) == "number" and now < readyAt) then
-		return false
+	local readyAt = vehicle and vehicle.Model:GetAttribute("UltimateReadyAt")
+	return vehicle ~= nil
+		and (typeof(readyAt) ~= "number" or workspace:GetServerTimeNow() >= readyAt)
+end
+
+--[[
+	Sets what using a driver's ultimate does.
+]]
+function Module:SetUltimate(handler: (player: Player?) -> ())
+	ultimate = handler
+end
+
+--[[
+	Uses the ultimate of a bot at the wheel.
+]]
+function Module:UseBotUltimate()
+	if ultimate then
+		ultimate(nil)
 	end
-	vehicle.Model:SetAttribute("TurboUntil", now + seconds)
-	vehicle.Model:SetAttribute("TurboReadyAt", now + reloadSeconds)
-	return true
+end
+
+--[[
+	Starts the wait until the next ultimate, which the driver's screen counts down.
+]]
+function Module:StartUltimateReload(seconds: number)
+	if active then
+		active.Model:SetAttribute("UltimateReadyAt", workspace:GetServerTimeNow() + seconds)
+	end
+end
+
+function Module:StartTurbo(seconds: number)
+	if active then
+		active.Model:SetAttribute("TurboUntil", workspace:GetServerTimeNow() + seconds)
+	end
 end
 
 function Module:HasWater(player: Player): boolean

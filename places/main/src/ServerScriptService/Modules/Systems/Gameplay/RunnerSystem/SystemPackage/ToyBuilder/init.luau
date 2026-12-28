@@ -29,6 +29,9 @@ const BANANA_CURVE: { { At: Vector3, Width: number } } = {
 
 local Module = {}
 
+-- Where to look at a display from.
+Module.BestView = Vector3.new(-1, 0.3, -0.35).Unit
+
 type Adder = {
 	Block: (size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?) -> Part,
 	Wedge: (size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?) -> BasePart,
@@ -278,6 +281,13 @@ end
 ]]
 function Module.givePlungerBlaster(torso: BasePart): Model
 	return attach(buildPlungerBlaster(torso.CFrame * CFrame.new(0, 0.2, 0.6)), torso)
+end
+
+function Module.buildBananaDisplay(): Model
+	local toy = buildBanana(CFrame.identity)
+	local root = toy.PrimaryPart :: Part
+	root.Anchored = true
+	return toy
 end
 
 --[[
