@@ -20,6 +20,7 @@ Module.TruckStands = {
 	CENTER + Vector3.new(-44, 0, -34),
 	CENTER + Vector3.new(-73, 0, 12),
 	CENTER + Vector3.new(-73, 0, -20),
+	CENTER + Vector3.new(-64, 0, 42),
 }
 Module.PetStands = {
 	CENTER + Vector3.new(40, 0, 30),

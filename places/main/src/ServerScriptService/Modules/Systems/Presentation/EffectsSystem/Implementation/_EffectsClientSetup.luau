@@ -45,6 +45,7 @@ const HONKS: { [string]: string? } = {
 	BigDipper = "HonkHauler",
 	SundaeTank = "HonkTank",
 	FireTruck = "HonkFire",
+	LemonBolt = "HonkRoadster",
 }
 const TURBO_PUFFS = 7
 const TURBO_PUFF_SECONDS = 0.08

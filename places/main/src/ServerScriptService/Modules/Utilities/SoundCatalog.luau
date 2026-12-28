@@ -178,6 +178,14 @@ const SOUNDS = {
 		RollOffMinDistance = 20,
 		RollOffMaxDistance = 240,
 	},
+	EngineRoadster = {
+		Id = "rbxassetid://9112787430",
+		Volume = 0.26,
+		LowestSpeed = 1.05,
+		HighestSpeed = 1.05,
+		RollOffMinDistance = 20,
+		RollOffMaxDistance = 260,
+	},
 	Skid = {
 		Id = "rbxassetid://9120399077",
 		Volume = 0.35,
@@ -228,6 +236,13 @@ const SOUNDS = {
 		Volume = 0.65,
 		LowestSpeed = 2.1,
 		HighestSpeed = 2.2,
+		RollOffMaxDistance = 500,
+	},
+	HonkRoadster = {
+		Id = "rbxassetid://9119663310",
+		Volume = 0.7,
+		LowestSpeed = 1.5,
+		HighestSpeed = 1.6,
 		RollOffMaxDistance = 500,
 	},
 	Crash = {
