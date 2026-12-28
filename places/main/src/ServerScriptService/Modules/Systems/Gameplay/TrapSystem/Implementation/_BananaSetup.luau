@@ -16,12 +16,17 @@ const VehicleServerService = require(
 
 type Runner = RunnerServerService.Runner
 
-const BANANAS_EACH = 5
+const BANANAS_EACH = 3
 const BOT_TOSS_DISTANCE = 13
 const TOSS_COOLDOWN = 0.7
 const FARTHEST_TARGET = 5000
 
 local Module = {}
+
+-- The skill's id is from when it gave more bananas, and saves still use it.
+local function getReach(runner: Runner): number
+	return 1 + SkillServerService:GetAmount(runner.Player, "BananaBag") / 100
+end
 
 local function throw(runner: Runner, target: Vector3)
 	local hill = workspace:FindFirstChild("Hill")
@@ -34,7 +39,8 @@ local function throw(runner: Runner, target: Vector3)
 		return
 	end
 	local origin = runner.Root.Position + Vector3.yAxis * 2
-	local arc = ThrowArc.trace(origin, target, hill)
+	local reach = getReach(runner)
+	local arc = ThrowArc.trace(origin, target, hill, reach)
 	local landing = arc.Landing
 	if not landing then
 		return
@@ -42,7 +48,7 @@ local function throw(runner: Runner, target: Vector3)
 	runner.LastAttackAt = os.clock()
 	RunnerServerService:SetBananas(runner, runner.Bananas - 1)
 	RunnerServerService:PlaySwing(runner)
-	ReplicatedStorage.Remotes.BananaThrow:FireAllClients(origin, target)
+	ReplicatedStorage.Remotes.BananaThrow:FireAllClients(origin, target, reach)
 	task.delay(arc.Seconds, function()
 		-- The round can end while a peel is in the air.
 		if hill:IsDescendantOf(workspace) and runner.Character.Parent then
@@ -73,8 +79,7 @@ function Module:Init()
 		return hasSlipped
 	end)
 	RunnerServerService:OnAdded(function(runner)
-		local extra = SkillServerService:GetAmount(runner.Player, "BananaBag")
-		RunnerServerService:SetBananas(runner, BANANAS_EACH + extra)
+		RunnerServerService:SetBananas(runner, BANANAS_EACH)
 	end)
 	-- Bots pick only a direction.
 	RunnerServerService:RegisterAction("Banana", function(runner, direction)

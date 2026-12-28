@@ -6,6 +6,7 @@ export type Impact = {
 	-- The truck's velocity in its own space.
 	LocalVelocity: Vector3,
 	TruckSize: Vector3,
+	TopSpeed: number, -- the fastest the truck can go where it is heading
 	IsAirborne: boolean,
 }
 
@@ -15,9 +16,13 @@ const RUNNER_REACH = 1.7
 -- Feet this far below the roof still count as landing on it.
 const ROOF_FORGIVENESS = 1
 
-const HARMLESS_SPEED = 20
-const LETHAL_SPEED = 48
-const MAX_DAMAGE = 110
+-- Shares of the truck's top speed. Full speed starts a little early, since
+-- steering always costs some.
+const HARMLESS_SHARE = 0.25
+const FULL_SHARE = 0.95
+const LETHAL_DAMAGE = 1000
+-- Just under full speed, out of a runner's 100.
+const MOST_DAMAGE = 90
 const GRAZE_DAMAGE = 15
 const AIRBORNE_SHARE = 0.45
 
@@ -33,8 +38,9 @@ function Module.isTouching(impact: Impact): boolean
 end
 
 --[[
-	Returns the damage a touching truck deals: lethal head-on at speed, a graze
-	along its side, and under half for a runner who jumped in time.
+	Returns the damage a touching truck deals. A hit at full speed is always
+	lethal. Below that it grows with the speed, and a jump takes away over half.
+	Sliding past only grazes.
 ]]
 function Module.getDamage(impact: Impact): number
 	local position = impact.LocalPosition
@@ -46,10 +52,13 @@ function Module.getDamage(impact: Impact): number
 		then velocity.X * math.sign(position.X)
 		else velocity.Z * math.sign(position.Z)
 
-	local strength =
-		math.clamp((closingSpeed - HARMLESS_SPEED) / (LETHAL_SPEED - HARMLESS_SPEED), 0, 1)
-	local damage = strength * MAX_DAMAGE
-	if isAtSide and velocity.Magnitude > HARMLESS_SPEED then
+	local share = closingSpeed / impact.TopSpeed
+	if share >= FULL_SHARE then
+		return LETHAL_DAMAGE
+	end
+	local strength = math.max((share - HARMLESS_SHARE) / (FULL_SHARE - HARMLESS_SHARE), 0)
+	local damage = strength * MOST_DAMAGE
+	if isAtSide and velocity.Magnitude > HARMLESS_SHARE * impact.TopSpeed then
 		damage = math.max(damage, GRAZE_DAMAGE)
 	end
 	return if impact.IsAirborne then damage * AIRBORNE_SHARE else damage

@@ -16,6 +16,9 @@ const LeaderboardServerService = require(
 const MysteryBoxServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/MysteryBoxSystem/SystemPackage/MysteryBoxServerService"
 )
+const QuestServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/QuestSystem/SystemPackage/QuestServerService"
+)
 const RunnerServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/RunnerServerService"
 )
@@ -83,6 +86,7 @@ local function collectCoins(player: Player, position: Vector3, current: Progress
 		if not current.Coins[index] and (spot - position).Magnitude <= COLLECT_RANGE then
 			current.Coins[index] = true
 			WalletServerService:Award(player, COIN_VALUE, "", index)
+			QuestServerService:Count(player, "Coin")
 		end
 	end
 end
@@ -95,10 +99,23 @@ local function checkRunner(player: Player, runner: Runner, current: Progress)
 		current.Havens[haven] = true
 		current.HasHiddenOnce = true
 		WalletServerService:Award(player, HAVEN_REWARD, "Safe haven!")
+		QuestServerService:Count(player, "Haven")
 	end
 	if not current.HasReachedTop and HillLayout.hasCrossed(position) then
 		current.HasReachedTop = true
 		WalletServerService:Award(player, TOP_REWARD, "You reached the top!")
+		QuestServerService:Count(player, "Top")
+	end
+end
+
+local function countGame()
+	for player in progress do
+		if player.Parent then
+			QuestServerService:Count(player, "Game")
+		end
+	end
+	if driver and driver.Parent then
+		QuestServerService:Count(driver, "Game")
 	end
 end
 
@@ -110,12 +127,14 @@ local function payWinners(outcome: string)
 			if player.Parent and hasTried then
 				WalletServerService:Award(player, WIN_REWARD, "Your team won!")
 				LeaderboardServerService:AddOne(player, "RunnerWins")
+				QuestServerService:Count(player, "Win")
 				MysteryBoxServerService:Award(player)
 			end
 		end
 	elseif driver and driver.Parent then
 		WalletServerService:Award(driver, WIN_REWARD, "You won!")
 		LeaderboardServerService:AddOne(driver, "DriverWins")
+		QuestServerService:Count(driver, "Win")
 		MysteryBoxServerService:Award(driver)
 	end
 	table.clear(progress)
@@ -137,6 +156,7 @@ function Module:Init()
 		if byPlayer then
 			WalletServerService:Award(byPlayer, LAUNCH_REWARD, "Scooped!")
 			LeaderboardServerService:AddOne(byPlayer, "Knockouts")
+			QuestServerService:Count(byPlayer, "Knockout")
 		end
 	end)
 
@@ -154,6 +174,7 @@ function Module:Init()
 	state:GetAttributeChangedSignal("Outcome"):Connect(function()
 		local outcome = state:GetAttribute("Outcome")
 		if typeof(outcome) == "string" then
+			countGame()
 			payWinners(outcome)
 		end
 	end)

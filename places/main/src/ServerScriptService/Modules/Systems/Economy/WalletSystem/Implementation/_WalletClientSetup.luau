@@ -26,19 +26,25 @@ local shownCoins: number? = nil
 local streak = 0
 local lastCoinAt = 0
 local ring: Sound
+local popupOrder = 2
 
 local function build(): (Frame, TextLabel, UIScale)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Wallet"
 	gui.ResetOnSpawn = false
-	-- Its messages pass over the My stuff button.
 	gui.DisplayOrder = 5
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-	local stack = HudView.createStack("Coins", UDim2.fromOffset(68, 8), Vector2.zero, gui)
+	local stack = HudView.createStack("Coins", UDim2.new(), Vector2.zero, gui)
 	local layout = stack:FindFirstChildOfClass("UIListLayout")
 	if layout then
 		layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
 	end
+	-- Beside the mute button, with messages on the side toward the middle.
+	HudView.observeTouch(function(hasTouch)
+		stack.AnchorPoint = Vector2.new(0, if hasTouch then 0 else 1)
+		stack.Position = if hasTouch then UDim2.fromOffset(68, 8) else UDim2.new(0, 68, 1, -12)
+		popupOrder = if hasTouch then 2 else -1
+	end)
 	local count = HudView.createLabel("Count", 24, stack)
 	local padding = count:FindFirstChildOfClass("UIPadding")
 	if padding then
@@ -84,7 +90,7 @@ end
 
 local function showPopup(stack: Frame, text: string)
 	local popup = HudView.createLabel("Popup", 18, stack)
-	popup.LayoutOrder = 2
+	popup.LayoutOrder = popupOrder
 	popup.Text = text
 	popup.TextColor3 = GOLD
 	task.delay(POPUP_SECONDS, function()

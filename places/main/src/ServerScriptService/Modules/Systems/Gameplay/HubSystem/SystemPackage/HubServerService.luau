@@ -18,6 +18,7 @@ const RESPAWN_SECONDS = 1.5
 local Module = {}
 
 local hub: Folder? = nil
+local leavingHandlers: { (player: Player) -> () } = {}
 
 local function getRoot(player: Player): BasePart?
 	local character = player.Character
@@ -60,6 +61,9 @@ end
 
 local function onHubAction(player: Player, action: unknown)
 	local activity = player:GetAttribute("Activity")
+	if player:GetAttribute("IsOpeningBox") then
+		return
+	end
 	if action == "PlayNext" and (activity == "Watching" or activity == "Round") then
 		player:SetAttribute("PlaysNext", not player:GetAttribute("PlaysNext"))
 	elseif action == "PlayNext" and activity == "Hub" then
@@ -104,7 +108,20 @@ function Module:SendToHubAsync(player: Player)
 end
 
 function Module:SetActivity(player: Player, activity: Activity)
+	if isInHub(player) and activity ~= "Hub" and activity ~= "Queued" then
+		for _, handler in leavingHandlers do
+			handler(player)
+		end
+	end
 	player:SetAttribute("Activity", activity)
+end
+
+--[[
+	Calls a handler right before a player leaves the hub for a game, while their
+	character still stands there.
+]]
+function Module:OnLeaving(handler: (player: Player) -> ())
+	table.insert(leavingHandlers, handler)
 end
 
 function Module:GetQueued(): { Player }

@@ -163,7 +163,7 @@ const VEHICLES: { Vehicle } = {
 	{
 		Id = "SundaeTank",
 		Name = "Sundae Tank",
-		Price = { Coins = 25000, Robux = 349 },
+		Price = { Coins = 35000, Robux = 499 },
 		Tagline = "Slow, with a big shot every 30 seconds!",
 		Size = Vector3.new(8.2, 5, 12),
 		Body = "Tank",
@@ -188,7 +188,6 @@ const VEHICLES: { Vehicle } = {
 		},
 		HasTreads = true,
 		CannonReloadSeconds = 30,
-		-- Too slow for a one-hit knockout on a healthy runner.
 		Stats = {
 			DownhillSpeed = 40,
 			UphillSpeed = 38,
@@ -205,7 +204,7 @@ const VEHICLES: { Vehicle } = {
 	{
 		Id = "FireTruck",
 		Name = "Splash Engine",
-		Price = { Coins = 30000, Robux = 399 },
+		Price = { Coins = 40000, Robux = 549 },
 		Tagline = "A fire truck with one tank of water!",
 		Size = Vector3.new(8, 5.8, 14.5),
 		Body = "FireEngine",

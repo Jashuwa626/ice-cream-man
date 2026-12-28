@@ -426,6 +426,20 @@ function Module:GetChassis(): Part?
 	return if active then active.Chassis else nil
 end
 
+--[[
+	Returns the fastest the truck goes on the slope it is facing, or nil without
+	a truck.
+]]
+function Module:GetTopSpeed(): number?
+	local vehicle = active
+	return if vehicle
+		then VehicleDriveModel.getTopSpeed(
+			vehicle.Definition.Stats,
+			vehicle.Chassis.CFrame.LookVector
+		)
+		else nil
+end
+
 function Module:IsLive(): boolean
 	return active ~= nil and active.IsLive
 end

@@ -4,9 +4,12 @@ const GuiService = game:GetService("GuiService")
 const Players = game:GetService("Players")
 const UserInputService = game:GetService("UserInputService")
 
+const HudView = require("./HudView")
+
 const PANEL_COLOR = Color3.fromRGB(52, 36, 48)
 const GOLD = Color3.fromRGB(255, 205, 84)
 const PINK = Color3.fromRGB(255, 160, 185)
+const EDGE_COLOR = Color3.fromRGB(236, 206, 214)
 const MARGIN = 24
 -- A low screen gets a lower panel rather than a tiny one.
 const LEAST_HEIGHT = 250
@@ -33,8 +36,11 @@ function Module.close()
 	end
 end
 
-function Module.isOpen(name: string): boolean
-	return current ~= nil and current.Name == name
+--[[
+	Whether a panel is open, or any panel without a name.
+]]
+function Module.isOpen(name: string?): boolean
+	return current ~= nil and (name == nil or current.Name == name)
 end
 
 local function fitToScreen(gui: ScreenGui, panel: Frame, size: Vector2)
@@ -79,6 +85,10 @@ function Module.open(name: string, title: string, size: Vector2): Frame
 	panel.BackgroundColor3 = PANEL_COLOR
 	panel.BorderSizePixel = 0
 	addCorner(panel, 20)
+	local edge = Instance.new("UIStroke")
+	edge.Color = EDGE_COLOR
+	edge.Thickness = 3
+	edge.Parent = panel
 	panel.Parent = gui
 
 	local heading = Instance.new("TextLabel")
@@ -90,7 +100,7 @@ function Module.open(name: string, title: string, size: Vector2): Frame
 	heading.TextColor3 = GOLD
 	heading.TextXAlignment = Enum.TextXAlignment.Left
 	heading.Position = UDim2.fromOffset(24, 10)
-	heading.Size = UDim2.fromOffset(150, 38)
+	heading.Size = UDim2.fromOffset(200, 38)
 	heading.Parent = panel
 
 	local exit = Instance.new("TextButton")
@@ -105,6 +115,7 @@ function Module.open(name: string, title: string, size: Vector2): Frame
 	exit.Position = UDim2.new(1, -12, 0, 8)
 	exit.Size = UDim2.fromOffset(52, 46)
 	addCorner(exit, 12)
+	HudView.addRim(exit, PINK, 12)
 	exit.Activated:Connect(Module.close)
 	exit.Parent = panel
 

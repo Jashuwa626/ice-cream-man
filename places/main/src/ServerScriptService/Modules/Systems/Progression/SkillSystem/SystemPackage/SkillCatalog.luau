@@ -43,10 +43,10 @@ local TREES: { Tree } = {
 			},
 			{
 				Id = "BananaBag",
-				Name = "Banana Bag",
-				Description = "You start every game with more banana peels.",
-				Effect = "+%g bananas",
-				Amounts = { 1, 2, 3 },
+				Name = "Long Throw",
+				Description = "You throw banana peels farther.",
+				Effect = "+%g%% throwing distance",
+				Amounts = { 10, 20, 30 },
 				Tier = 2,
 			},
 			{

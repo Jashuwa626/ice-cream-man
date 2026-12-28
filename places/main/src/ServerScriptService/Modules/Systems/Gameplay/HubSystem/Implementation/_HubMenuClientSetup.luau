@@ -4,11 +4,21 @@ const Players = game:GetService("Players")
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 
+const CollectionPanel = require(
+	"@game/ServerScriptService/Modules/Systems/Economy/MysteryBoxSystem/Implementation/CollectionPanel"
+)
+const FreeBoxRules = require(
+	"@game/ServerScriptService/Modules/Systems/Economy/MysteryBoxSystem/SystemPackage/FreeBoxRules"
+)
 const HudView = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/HudSystem/SystemPackage/HudView"
 )
+const MenuIcons = require("./MenuIcons")
 const ModalPanel = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/HudSystem/SystemPackage/ModalPanel"
+)
+const QuestPanel = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/QuestSystem/Implementation/QuestPanel"
 )
 const SettingsPanel = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/SettingsSystem/SystemPackage/SettingsPanel"
@@ -30,11 +40,11 @@ const LILAC = Color3.fromRGB(200, 176, 250)
 const SKY = Color3.fromRGB(150, 200, 250)
 const RED = Color3.fromRGB(226, 60, 74)
 const PINK = Color3.fromRGB(255, 160, 185)
+const PEACH = Color3.fromRGB(255, 190, 150)
+const CREAM = Color3.fromRGB(250, 232, 206)
 
--- The mute button and the coins take this much of the left side.
-const COINS_WIDTH = 206
-const MENU_WIDTH = 516
-const EDGE = 8
+const BUTTON_WIDTH = 74
+const PLAY_WIDTH = 116
 
 local Module = {}
 
@@ -53,18 +63,18 @@ local function toggle(name: string, open: () -> ())
 	end
 end
 
--- A red dot with the number of skill points that wait to be spent.
-local function addBadge(button: TextButton): TextLabel
+-- A red dot for something that waits: skill points to spend, or boxes to open.
+local function addBadge(button: TextButton, width: number): TextLabel
 	local badge = Instance.new("TextLabel")
 	badge.Name = "Badge"
 	badge.AnchorPoint = Vector2.new(0.5, 0.5)
 	badge.Position = UDim2.new(1, -5, 0, 5)
-	badge.Size = UDim2.fromOffset(26, 26)
+	badge.Size = UDim2.fromOffset(width, 24)
 	badge.BackgroundColor3 = RED
 	badge.BorderSizePixel = 0
 	badge.Font = Enum.Font.FredokaOne
 	badge.TextColor3 = Color3.new(1, 1, 1)
-	badge.TextSize = 16
+	badge.TextSize = 15
 	badge.ZIndex = 3
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(1, 0)
@@ -73,20 +83,14 @@ local function addBadge(button: TextButton): TextLabel
 	return badge
 end
 
--- On a phone the middle of the screen starts under the coins, so there the menu
--- moves to the right edge, and shrinks if it still does not fit.
-local function keepClearOfCoins(gui: ScreenGui, stack: Frame)
-	local scale = Instance.new("UIScale")
-	scale.Parent = stack
-	local function fit()
-		local width = gui.AbsoluteSize.X
-		local isNarrow = (width - MENU_WIDTH) / 2 < COINS_WIDTH
-		scale.Scale = math.clamp((width - COINS_WIDTH - EDGE) / MENU_WIDTH, 0.6, 1)
-		stack.AnchorPoint = Vector2.new(if isNarrow then 1 else 0.5, 0)
-		stack.Position = if isNarrow then UDim2.new(1, -EDGE, 0, 6) else UDim2.new(0.5, 0, 0, 6)
-	end
-	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-	fit()
+local function hasFreeBox(): boolean
+	local openedAt = player:GetAttribute("Mark_" .. FreeBoxRules.Mark)
+	return player:GetAttribute("IsWalletLoaded") == true
+		and FreeBoxRules.getWait(
+				if typeof(openedAt) == "number" then openedAt else nil,
+				workspace:GetServerTimeNow()
+			)
+			<= 0
 end
 
 local function build()
@@ -94,59 +98,87 @@ local function build()
 	gui.Name = "HubMenu"
 	gui.ResetOnSpawn = false
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-	local stack = HudView.createStack("Menu", UDim2.new(0.5, 0, 0, 6), Vector2.new(0.5, 0), gui)
-	local row = HudView.createRow("Buttons", stack)
-	local function add(name: string, width: number, color: Color3, order: number): TextButton
-		local button = HudView.createButton({
+	local row = HudView.createRow("Menu", gui)
+	row.AnchorPoint = Vector2.new(0.5, 1)
+	row.Position = UDim2.new(0.5, 0, 1, -10)
+	HudView.fitTownBar(gui, row)
+
+	local order = 0
+	local function add(
+		name: MenuIcons.IconName,
+		text: string,
+		color: Color3,
+		onPressed: () -> ()
+	): (TextButton, TextLabel)
+		order += 1
+		local width = if name == "Play" then PLAY_WIDTH else BUTTON_WIDTH
+		local button, word = HudView.createDockButton({
 			Name = name,
-			Text = name,
-			Size = UDim2.fromOffset(width, 50),
+			Text = text,
+			Size = UDim2.fromOffset(width, 0),
 			Color = color,
 			LayoutOrder = order,
-		}, row)
-		button.Visible = true
-		return button
+		}, function(parent)
+			return MenuIcons.add(name, parent)
+		end)
+		button.Activated:Connect(onPressed)
+		button.Parent = row
+		return button, word
 	end
-	local play = add("Play", 128, GOLD, 1)
-	play.TextSize = 26
-	play.Activated:Connect(function()
+	add("Shop", "Shop", MINT, function()
+		toggle("Shop", function()
+			ShopPanel.open("Trucks")
+		end)
+	end)
+	local boxes = add("Boxes", "Boxes", LILAC, function()
+		toggle("Shop", function()
+			ShopPanel.open("Boxes")
+		end)
+	end)
+	add("MyStuff", "My stuff", CREAM, CollectionPanel.toggle)
+	local play, playWord = add("Play", "Play", GOLD, function()
 		ModalPanel.close()
 		if player:GetAttribute("Activity") == "Hub" then
 			ReplicatedStorage.Remotes.HubAction:FireServer("PlayNext")
 		end
 	end)
-	add("Shop", 84, MINT, 2).Activated:Connect(function()
-		toggle("Shop", function()
-			ShopPanel.open("Trucks")
-		end)
+	playWord.TextSize = 19
+	local quests = add("Quests", "Quests", PEACH, function()
+		toggle("Quests", QuestPanel.open)
 	end)
-	local skills = add("Skills", 84, SKY, 3)
-	skills.Activated:Connect(function()
+	local skills = add("Skills", "Skills", SKY, function()
 		toggle("Skills", SkillPanel.open)
 	end)
-	local badge = addBadge(skills)
-	add("Boxes", 84, LILAC, 4).Activated:Connect(function()
-		toggle("Shop", function()
-			ShopPanel.open("Boxes")
-		end)
-	end)
-	add("Settings", 96, PINK, 5).Activated:Connect(function()
+	add("Settings", "Settings", PINK, function()
 		toggle("Settings", SettingsPanel.open)
 	end)
+	local skillBadge = addBadge(skills, 24)
+	local questBadge = addBadge(quests, 24)
+	local boxBadge = addBadge(boxes, 44)
 	gui.Parent = player:WaitForChild("PlayerGui")
-	keepClearOfCoins(gui, stack)
 
 	RunService.Heartbeat:Connect(function()
-		gui.Enabled = isInHub() and not SpectateClientService:IsWatching()
+		gui.Enabled = isInHub()
+			and not SpectateClientService:IsWatching()
+			and not ModalPanel.isOpen()
+			and not player:GetAttribute("IsOpeningBox")
 		local isQueued = player:GetAttribute("Activity") == "Queued"
-		play.Text = if isQueued then "You're in!" else "Play"
-		play.TextSize = if isQueued then 21 else 26
+		playWord.Text = if isQueued then "You're in!" else "Play"
 		play.BackgroundColor3 = if isQueued then GREEN else GOLD
+		local savedBoxes = player:GetAttribute("Boxes")
+		local boxCount = if typeof(savedBoxes) == "number" then savedBoxes else 0
+		local isFree = hasFreeBox()
+		boxBadge.Visible = isFree or boxCount > 0
+		boxBadge.Text = if isFree then "Free!" else tostring(boxCount)
+		boxBadge.Size = UDim2.fromOffset(if isFree or boxCount > 9 then 44 else 24, 24)
 	end)
 	local function refreshBadge()
 		local unspent = SkillPanel.countUnspent()
-		badge.Text = tostring(unspent)
-		badge.Visible = unspent > 0
+		skillBadge.Text = tostring(unspent)
+		skillBadge.Visible = unspent > 0
+		local open = QuestPanel.countOpen()
+		questBadge.Text = tostring(open)
+		questBadge.Visible = open > 0
 	end
 	player.AttributeChanged:Connect(refreshBadge)
 	refreshBadge()

@@ -10,7 +10,12 @@ local function getPrizes(): { BoxRules.Prize }
 	for _, item in LoadoutCatalog.Items do
 		local rarity = item.Rarity
 		if rarity then
-			table.insert(prizes, { Id = item.Id, Rarity = rarity :: string })
+			table.insert(prizes, {
+				Id = item.Id,
+				Rarity = rarity :: string,
+				-- Twice the price is half the chance.
+				Weight = if item.Price then 1 / item.Price.Coins else 1,
+			})
 		end
 	end
 	return prizes

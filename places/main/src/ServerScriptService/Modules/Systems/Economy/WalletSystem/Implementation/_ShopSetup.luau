@@ -7,6 +7,9 @@ const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const BoxRules = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/MysteryBoxSystem/SystemPackage/BoxRules"
 )
+const FreeBoxRules = require(
+	"@game/ServerScriptService/Modules/Systems/Economy/MysteryBoxSystem/SystemPackage/FreeBoxRules"
+)
 const LoadoutCatalog = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/LoadoutSystem/SystemPackage/LoadoutCatalog"
 )
@@ -59,6 +62,20 @@ local function buyBox(player: Player)
 	end
 end
 
+local function takeFreeBox(player: Player)
+	-- Before the save arrives, nobody knows when the last one was.
+	if not WalletServerService:IsLoaded(player) then
+		return
+	end
+	local openedAt = WalletServerService:GetMark(player, FreeBoxRules.Mark)
+	if FreeBoxRules.getWait(openedAt, os.time()) > 0 then
+		return
+	end
+	MysteryBoxServerService:Award(player)
+	WalletServerService:SetMark(player, FreeBoxRules.Mark, os.time())
+	WalletServerService:Save(player)
+end
+
 local function onShopAction(player: Player, action: unknown, id: unknown)
 	local activity = player:GetAttribute("Activity")
 	if activity ~= "Hub" and activity ~= "Queued" then
@@ -66,6 +83,10 @@ local function onShopAction(player: Player, action: unknown, id: unknown)
 	end
 	if action == "BuyBox" then
 		buyBox(player)
+	elseif action == "FreeBox" then
+		takeFreeBox(player)
+	elseif action == "OpenBox" then
+		MysteryBoxServerService:Open(player)
 	elseif typeof(id) ~= "string" then
 		return
 	elseif action == "Coins" then

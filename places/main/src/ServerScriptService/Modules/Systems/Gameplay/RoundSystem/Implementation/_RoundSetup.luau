@@ -38,13 +38,13 @@ const VehicleServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleServerService"
 )
 
--- Runners need 7 to 9 seconds to reach the first haven, and the fastest truck needs
+-- Runners need 8 to 10 seconds to reach the first haven, and the fastest truck needs
 -- about 5 to come down to it, so a shorter head start than this would be unfair.
 const HEAD_START_SECONDS = 5
 -- Keep in step with the shots in _IntroClientSetup.
 const INTRO_SECONDS = 8
--- Eight crossings take about a minute of running, so this allows roughly 15
--- seconds of hiding at each stop.
+-- Eight crossings take a bit over a minute of running, so this allows roughly
+-- 13 seconds of hiding at each stop.
 const ROUND_SECONDS = 180
 -- The clock after somebody reaches the top: enough to hunt the driver down, and
 -- short enough for the driver to try and wait it out.
@@ -352,7 +352,26 @@ local function runRoundsAsync()
 	end
 end
 
+local function getName(runner: RunnerServerService.Runner): string
+	return if runner.Player then runner.Player.DisplayName else runner.Character.Name
+end
+
+local function announceElimination(runner: RunnerServerService.Runner)
+	local phase = ReplicatedStorage.RoundState:GetAttribute("Phase")
+	if RoundServerService:GetOutcome() or (phase ~= "HeadStart" and phase ~= "Live") then
+		return
+	end
+	local alive = RunnerServerService:GetAlive()
+	local last = if #alive == 1 then alive[1] else nil
+	ReplicatedStorage.Remotes.Elimination:FireAllClients(
+		getName(runner),
+		if last then getName(last) else nil,
+		if last then last.Player else nil
+	)
+end
+
 local function onDowned(runner: RunnerServerService.Runner)
+	announceElimination(runner)
 	local player = runner.Player
 	if not player then
 		return

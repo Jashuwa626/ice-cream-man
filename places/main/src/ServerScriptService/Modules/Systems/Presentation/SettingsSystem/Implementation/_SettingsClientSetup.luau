@@ -58,7 +58,10 @@ local function buildMuteButton()
 		Size = UDim2.fromOffset(46, 46),
 		Color = MINT,
 	}, gui)
-	button.Position = UDim2.fromOffset(12, 6)
+	HudView.observeTouch(function(hasTouch)
+		button.AnchorPoint = Vector2.new(0, if hasTouch then 0 else 1)
+		button.Position = if hasTouch then UDim2.fromOffset(12, 6) else UDim2.new(0, 12, 1, -10)
+	end)
 	button.TextSize = 28
 	button.Visible = true
 	button.Activated:Connect(toggleMute)

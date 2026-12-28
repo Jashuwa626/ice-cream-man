@@ -1,6 +1,6 @@
 --!strict
 
-const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
+const IconKit = require("@game/ServerScriptService/Modules/Utilities/IconKit")
 
 const CREAM = Color3.fromRGB(255, 248, 230)
 const WHITE = Color3.fromRGB(255, 255, 255)
@@ -10,76 +10,18 @@ const RED = Color3.fromRGB(232, 66, 74)
 const GOLD = Color3.fromRGB(255, 208, 70)
 const ORANGE = Color3.fromRGB(255, 142, 50)
 const BLUE = Color3.fromRGB(94, 170, 240)
-const PINK = Color3.fromRGB(255, 176, 190)
 const BROWN = Color3.fromRGB(110, 70, 46)
 const TAN = Color3.fromRGB(240, 190, 140)
 
-const FIELD_OF_VIEW = 20
-const VIEW_DIRECTION = Vector3.new(0.22, 0.18, 1).Unit
+const arc = IconKit.arc
+const at = IconKit.at
+const block = IconKit.block
+const chevron = IconKit.chevron
+const disc = IconKit.disc
+const puff = IconKit.puff
+const triangle = IconKit.triangle
 
 local Module = {}
-
-local function at(x: number, y: number, z: number?, turn: number?): CFrame
-	return CFrame.new(x, y, z or 0) * CFrame.Angles(0, 0, math.rad(turn or 0))
-end
-
-local function block(model: Model, size: Vector3, cframe: CFrame, color: Color3)
-	Shapes.block("Piece", size, cframe, color).Parent = model
-end
-
-local function puff(model: Model, size: Vector3, cframe: CFrame, color: Color3)
-	Shapes.puff("Piece", size, cframe, color).Parent = model
-end
-
--- A coin that faces the camera.
-local function disc(model: Model, diameter: number, depth: number, cframe: CFrame, color: Color3)
-	Shapes.column("Piece", diameter, depth, cframe * CFrame.Angles(math.rad(90), 0, 0), color).Parent =
-		model
-end
-
--- Part of a circle made of short blocks, from one angle to another in degrees.
-local function arc(
-	model: Model,
-	radius: number,
-	thickness: Vector2,
-	from: number,
-	to: number,
-	center: CFrame,
-	color: Color3
-)
-	local count = math.max(math.ceil(math.abs(to - from) / 18), 2)
-	local step = (to - from) / count
-	local length = 2 * math.pi * radius * math.abs(step) / 360 * 1.14
-	for index = 1, count do
-		local angle = math.rad(from + step * (index - 0.5))
-		local spot = center * CFrame.Angles(0, 0, angle) * CFrame.new(radius, 0, 0)
-		block(model, Vector3.new(thickness.X, length, thickness.Y), spot, color)
-	end
-end
-
--- A triangle that points up before its own turn, made of two wedges.
-local function triangle(model: Model, width: number, height: number, cframe: CFrame, color: Color3)
-	for _, side in { -1, 1 } do
-		local wedge = Shapes.wedge(
-			"Piece",
-			Vector3.new(0.7, height, width / 2),
-			cframe * CFrame.new(side * width / 4, 0, 0) * CFrame.Angles(0, math.rad(-90 * side), 0),
-			color
-		)
-		wedge.Parent = model
-	end
-end
-
-local function chevron(model: Model, y: number, width: number, color: Color3)
-	for _, side in { -1, 1 } do
-		block(
-			model,
-			Vector3.new(width, 0.75, 0.8),
-			at(side * width * 0.34, y, 0, side * -38),
-			color
-		)
-	end
-end
 
 local function shoe(model: Model, base: CFrame, color: Color3)
 	block(model, Vector3.new(3, 0.45, 1.4), base * at(0, -1), CREAM)
@@ -247,27 +189,7 @@ local builders: { [string]: (model: Model) -> () } = {
 	place.
 ]]
 function Module.addIcon(id: string, parent: Instance): ViewportFrame
-	local view = Instance.new("ViewportFrame")
-	view.Name = "Icon"
-	view.BackgroundTransparency = 1
-	view.Ambient = Color3.fromRGB(205, 200, 212)
-	view.LightColor = PINK:Lerp(WHITE, 0.8)
-	view.LightDirection = Vector3.new(0.4, -1, -0.8)
-	local model = Instance.new("Model")
-	local build = builders[id]
-	if build then
-		build(model)
-	end
-	model.Parent = view
-	local center, size = model:GetBoundingBox()
-	local reach = math.max(size.X, size.Y) / 2 / math.tan(math.rad(FIELD_OF_VIEW / 2))
-	local camera = Instance.new("Camera")
-	camera.FieldOfView = FIELD_OF_VIEW
-	camera.CFrame = CFrame.lookAt(center.Position + VIEW_DIRECTION * reach * 1.12, center.Position)
-	camera.Parent = view
-	view.CurrentCamera = camera
-	view.Parent = parent
-	return view
+	return IconKit.addIcon(builders[id] or function() end, parent)
 end
 
 return Module

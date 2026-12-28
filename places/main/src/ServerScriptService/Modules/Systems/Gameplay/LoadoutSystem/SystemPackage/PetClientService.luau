@@ -4,6 +4,7 @@ const Players = game:GetService("Players")
 const RunService = game:GetService("RunService")
 
 const PetModelBuilder = require("./PetModelBuilder")
+const PetPieces = require("./PetPieces")
 
 type Pet = PetModelBuilder.Pet
 
@@ -50,6 +51,10 @@ const LOUDEST_SECONDS = 20
 const SNORE_SECONDS = 3.2
 const BLINK_EVERY_SECONDS = 3.6
 const BLINK_SECONDS = 0.13
+const STEP_ANGLE = 0.6
+const ARM_ANGLE = 0.16
+const WING_ANGLE = 0.5
+const NAP_WING_ANGLE = 0.35
 -- Pets farther from the camera than this hold still, to save the work.
 const FARTHEST_POSE = 160
 
@@ -75,6 +80,29 @@ local function getBlink(phase: number): number
 	return if time < BLINK_SECONDS then 1 else 0
 end
 
+-- Turns a limb about the joint it grows from.
+local function getLimbTurn(
+	limb: PetPieces.Limb,
+	stride: number,
+	walkShare: number,
+	napShare: number
+): CFrame
+	local turn: CFrame
+	local awake = 1 - napShare
+	if limb.Kind == "Leg" then
+		local step = math.sin(stride) * limb.Side * STEP_ANGLE
+		turn = CFrame.Angles(step * walkShare * awake, 0, 0)
+	elseif limb.Kind == "Arm" then
+		-- Standing pets still sway a little, or they look like statues.
+		local sway = math.sin(stride) * -limb.Side * ARM_ANGLE
+		turn = CFrame.Angles(sway * (0.35 + walkShare) * awake, 0, 0)
+	else
+		local beat = math.sin(os.clock() * FLAP_SPEED * 0.6) * WING_ANGLE * awake
+		turn = CFrame.Angles(0, 0, limb.Side * (beat - NAP_WING_ANGLE * napShare))
+	end
+	return CFrame.new(limb.Pivot) * turn * CFrame.new(-limb.Pivot)
+end
+
 local function pose(
 	pet: Pet,
 	base: CFrame,
@@ -82,7 +110,8 @@ local function pose(
 	parts: { BasePart },
 	cframes: { CFrame },
 	napShare: number,
-	blinkShare: number
+	blinkShare: number,
+	walkShare: number
 )
 	local hop = math.abs(math.sin(stride)) * pet.Bounce * (1 - napShare)
 	-- Squashing at the bottom of each hop is most of the jelly feeling.
@@ -114,6 +143,15 @@ local function pose(
 				* CFrame.Angles(0, 0, piece.Flap * flap * (1 - napShare))
 				* CFrame.new(0, -1.7, 0)
 				* posed
+		end
+		if piece.Limb then
+			posed = getLimbTurn(piece.Limb, stride, walkShare, napShare) * posed
+		end
+		if piece.IsClosedLid then
+			local transparency = if blinkShare > 0.5 then 0 else 1
+			if piece.Part.Transparency ~= transparency then
+				piece.Part.Transparency = transparency
+			end
 		end
 		table.insert(parts, piece.Part)
 		table.insert(cframes, lift * posed)
@@ -261,7 +299,8 @@ local function updateFollower(
 		parts,
 		cframes,
 		napShare,
-		if isNapping then 1 else getBlink(current.Phase)
+		if isNapping then 1 else getBlink(current.Phase),
+		speed / 4
 	)
 end
 
@@ -316,7 +355,8 @@ local function update(deltaTime: number)
 			parts,
 			cframes,
 			0,
-			getBlink(index)
+			getBlink(index),
+			0
 		)
 	end
 	workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)

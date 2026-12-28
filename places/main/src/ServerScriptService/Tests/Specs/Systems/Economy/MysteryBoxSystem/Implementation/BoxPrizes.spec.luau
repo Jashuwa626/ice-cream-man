@@ -15,6 +15,11 @@ const LoadoutCatalog = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/LoadoutSystem/SystemPackage/LoadoutCatalog"
 )
 
+local function getCoins(id: string): number
+	local item = LoadoutCatalog.find(id)
+	return if item and item.Price then item.Price.Coins else 0
+end
+
 describe("BoxPrizes", function()
 	it("has a prize in every tier", function()
 		local empty = {}
@@ -40,5 +45,25 @@ describe("BoxPrizes", function()
 		end
 
 		expect(missing).toEqual({})
+	end)
+
+	it("makes a helpful item rarer the more it costs", function()
+		local offenders = {}
+		for _, cheap in BoxPrizes do
+			for _, costly in BoxPrizes do
+				local isHelpful = BoxRules.getTier(cheap.Rarity).Chance < 1
+					and BoxRules.getTier(costly.Rarity).Chance < 1
+				if
+					isHelpful
+					and getCoins(costly.Id) > getCoins(cheap.Id)
+					and BoxRules.getChance(BoxPrizes, costly)
+						>= BoxRules.getChance(BoxPrizes, cheap)
+				then
+					table.insert(offenders, `{costly.Id} next to {cheap.Id}`)
+				end
+			end
+		end
+
+		expect(offenders).toEqual({})
 	end)
 end)

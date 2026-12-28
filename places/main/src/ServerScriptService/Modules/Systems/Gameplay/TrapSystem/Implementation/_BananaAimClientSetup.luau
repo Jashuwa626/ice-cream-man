@@ -9,6 +9,9 @@ const RunnerClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/RunnerClientService"
 )
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
+const SkillCatalog = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/SkillSystem/SystemPackage/SkillCatalog"
+)
 const ThrowArc = require("../SystemPackage/ThrowArc")
 
 const DOTS = 16
@@ -57,6 +60,13 @@ local function buildPreview()
 	target = disc
 end
 
+local function getReach(): number
+	local points = Players.LocalPlayer:GetAttribute("Skill_BananaBag")
+	return 1
+		+ SkillCatalog.getAmount("BananaBag", if typeof(points) == "number" then points else 0)
+			/ 100
+end
+
 local function updatePreview()
 	local character = Players.LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -66,7 +76,7 @@ local function updatePreview()
 		hidePreview()
 		return
 	end
-	local arc = ThrowArc.trace(root.Position + Vector3.yAxis * 2, aimPoint, hill)
+	local arc = ThrowArc.trace(root.Position + Vector3.yAxis * 2, aimPoint, hill, getReach())
 	local flow = os.clock() * FLOW_SPEED % 1
 	for index, dot in dots do
 		dot.CFrame = CFrame.new(
@@ -107,12 +117,12 @@ local function addTrail(peel: Model)
 end
 
 -- Every client flies its own copy, so the throw is smooth for everybody.
-local function flyPeel(origin: Vector3, aimedAt: Vector3)
+local function flyPeel(origin: Vector3, aimedAt: Vector3, reach: number)
 	local hill = workspace:FindFirstChild("Hill")
 	if not hill then
 		return
 	end
-	local arc = ThrowArc.trace(origin, aimedAt, hill)
+	local arc = ThrowArc.trace(origin, aimedAt, hill, reach)
 	local peel = PeelBuilder.build(CFrame.new(origin))
 	peel.Name = "FlyingBanana"
 	addTrail(peel)

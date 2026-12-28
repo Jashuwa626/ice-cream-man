@@ -1,5 +1,7 @@
 --!strict
 
+const UserInputService = game:GetService("UserInputService")
+
 export type ButtonSpec = {
 	Name: string,
 	Text: string,
@@ -11,8 +13,16 @@ export type ButtonSpec = {
 const FONT = Enum.Font.FredokaOne
 const PANEL_COLOR = Color3.fromRGB(52, 36, 48)
 const TEXT_COLOR = Color3.fromRGB(255, 250, 240)
-const SLOT_SIZE = UDim2.fromOffset(92, 52)
-const SLOT_COLOR = Color3.fromRGB(255, 205, 84)
+const SLOT_SIZE = UDim2.fromOffset(64, 64)
+const SLOT_COLOR = Color3.fromRGB(255, 226, 158)
+const DOCK_BUTTON_HEIGHT = 64
+-- A screen this big shows the bottom bars at full size.
+const FULL_SCREEN = Vector2.new(700, 560)
+const LEAST_SCALE = 0.55
+const TOWN_BAR_WIDTH = 640
+-- The coins and the mute button left of the bar, and as much on its right.
+const CORNERS_WIDTH = 440
+const LIT_EDGE_COLOR = Color3.fromRGB(240, 162, 62)
 const GAUGE_SWEEP = 58 -- degrees either side of straight up
 const GAUGE_LOW_COLOR = Color3.fromRGB(244, 96, 88)
 const GAUGE_WATER_COLOR = Color3.fromRGB(126, 204, 246)
@@ -20,11 +30,73 @@ const GAUGE_WATER_COLOR = Color3.fromRGB(126, 204, 246)
 local Module = {}
 
 Module.GaugeSweep = GAUGE_SWEEP
+Module.DockHeight = DOCK_BUTTON_HEIGHT + 18 -- with the gap around it
 
 local function addCorner(parent: GuiObject, radius: number)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, radius)
 	corner.Parent = parent
+end
+
+--[[
+	Gives a button a darker line around the outside and a pale one just inside it,
+	like the icing on a cookie.
+]]
+function Module.addRim(target: GuiObject, color: Color3, radius: number)
+	local edge = Instance.new("UIStroke")
+	edge.Name = "Edge"
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Color = color:Lerp(PANEL_COLOR, 0.45)
+	edge.Thickness = 2
+	edge.Parent = target
+	local icing = Instance.new("Frame")
+	icing.Name = "Icing"
+	icing.BackgroundTransparency = 1
+	icing.AnchorPoint = Vector2.new(0.5, 0.5)
+	icing.Position = UDim2.fromScale(0.5, 0.5)
+	icing.Size = UDim2.new(1, -8, 1, -8)
+	addCorner(icing, radius - 4)
+	local line = Instance.new("UIStroke")
+	line.Color = TEXT_COLOR
+	line.Transparency = 0.45
+	line.Thickness = 1.5
+	line.Parent = icing
+	icing.Parent = target
+end
+
+--[[
+	Calls a handler now and whenever the player switches to or from touch.
+]]
+function Module.observeTouch(handler: (hasTouch: boolean) -> ())
+	local function run()
+		handler(UserInputService.PreferredInput == Enum.PreferredInput.Touch)
+	end
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(run)
+	run()
+end
+
+--[[
+	Keeps one of the town's bottom bars at the size the screen has room for. They
+	share this size, so they stay lined up.
+]]
+function Module.fitTownBar(gui: ScreenGui, bar: GuiObject, onScale: ((scale: number) -> ())?)
+	local scale = Instance.new("UIScale")
+	scale.Parent = bar
+	local function fit()
+		local share = gui.AbsoluteSize / FULL_SCREEN
+		local across = share.X
+		-- On touch screens the coins are at the top.
+		if UserInputService.PreferredInput ~= Enum.PreferredInput.Touch then
+			across = math.min(across, (gui.AbsoluteSize.X - CORNERS_WIDTH) / TOWN_BAR_WIDTH)
+		end
+		scale.Scale = math.clamp(math.min(across, share.Y), LEAST_SCALE, 1)
+		if onScale then
+			onScale(scale.Scale)
+		end
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(fit)
+	fit()
 end
 
 function Module.createLabel(name: string, textSize: number, parent: Instance): TextLabel
@@ -45,11 +117,17 @@ function Module.createLabel(name: string, textSize: number, parent: Instance): T
 	padding.PaddingBottom = UDim.new(0, 6)
 	padding.Parent = label
 	addCorner(label, 12)
+	local edge = Instance.new("UIStroke")
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Color = TEXT_COLOR
+	edge.Transparency = 0.65
+	edge.Thickness = 1.5
+	edge.Parent = label
 	label.Parent = parent
 	return label
 end
 
-function Module.createButton(spec: ButtonSpec, parent: Instance): TextButton
+function Module.createButton(spec: ButtonSpec, parent: Instance?): TextButton
 	local button = Instance.new("TextButton")
 	button.Name = spec.Name
 	button.Text = spec.Text
@@ -63,8 +141,43 @@ function Module.createButton(spec: ButtonSpec, parent: Instance): TextButton
 	button.LayoutOrder = spec.LayoutOrder or 0
 	button.Visible = false
 	addCorner(button, 14)
+	Module.addRim(button, spec.Color, 14)
 	button.Parent = parent
 	return button
+end
+
+--[[
+	Creates a button for the town's menu: an icon over a short word. Returns the
+	button with the label for its word.
+]]
+function Module.createDockButton(
+	spec: ButtonSpec,
+	addIcon: (parent: Instance) -> GuiObject
+): (TextButton, TextLabel)
+	local button = Module.createButton({
+		Name = spec.Name,
+		Text = "",
+		Size = UDim2.new(spec.Size.X, UDim.new(0, DOCK_BUTTON_HEIGHT)),
+		Color = spec.Color,
+		LayoutOrder = spec.LayoutOrder,
+	})
+	button.Visible = true
+	local icon = addIcon(button)
+	icon.AnchorPoint = Vector2.new(0.5, 0)
+	icon.Position = UDim2.new(0.5, 0, 0, 5)
+	icon.Size = UDim2.fromOffset(40, 38)
+	local word = Instance.new("TextLabel")
+	word.Name = "Word"
+	word.BackgroundTransparency = 1
+	word.AnchorPoint = Vector2.new(0.5, 1)
+	word.Position = UDim2.new(0.5, 0, 1, -5)
+	word.Size = UDim2.new(1, -4, 0, 17)
+	word.Font = FONT
+	word.TextColor3 = PANEL_COLOR
+	word.TextSize = 15
+	word.Text = spec.Text
+	word.Parent = button
+	return button, word
 end
 
 function Module.createStack(name: string, position: UDim2, anchor: Vector2, parent: Instance): Frame
@@ -100,7 +213,7 @@ function Module.createRow(name: string, parent: Instance): Frame
 end
 
 --[[
-	Creates a slot for one item. lightSlot shows whether it is the one in hand.
+	Creates a slot for one item, with labels named Key and Count. lightSlot shows whether it is the one in hand.
 ]]
 function Module.createSlot(name: string, order: number, parent: Instance): TextButton
 	local slot = Module.createButton({
@@ -110,22 +223,39 @@ function Module.createSlot(name: string, order: number, parent: Instance): TextB
 		Color = PANEL_COLOR,
 		LayoutOrder = order,
 	}, parent)
-	slot.TextSize = 16
-	local stroke = Instance.new("UIStroke")
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Color = TEXT_COLOR
-	stroke.Thickness = 3
-	stroke.Parent = slot
+	local function addTag(tag: string, corner: Vector2, size: number): TextLabel
+		local label = Instance.new("TextLabel")
+		label.Name = tag
+		label.BackgroundTransparency = 1
+		label.AnchorPoint = corner
+		label.Position = UDim2.new(corner.X, 7 - corner.X * 14, corner.Y, 4 - corner.Y * 8)
+		label.Size = UDim2.fromOffset(34, size)
+		label.Font = FONT
+		label.TextSize = size
+		label.TextXAlignment = if corner.X == 0
+			then Enum.TextXAlignment.Left
+			else Enum.TextXAlignment.Right
+		label.Text = ""
+		label.ZIndex = 3
+		label.Parent = slot
+		return label
+	end
+	addTag("Key", Vector2.zero, 14)
+	addTag("Count", Vector2.one, 18)
 	return slot
 end
 
 function Module.lightSlot(slot: TextButton, isLit: boolean)
 	slot.BackgroundColor3 = if isLit then SLOT_COLOR else PANEL_COLOR
 	slot.BackgroundTransparency = if isLit then 0 else 0.25
-	slot.TextColor3 = if isLit then PANEL_COLOR else TEXT_COLOR
-	local stroke = slot:FindFirstChildOfClass("UIStroke")
-	if stroke then
-		stroke.Enabled = isLit
+	for _, child in slot:GetChildren() do
+		if child:IsA("TextLabel") then
+			child.TextColor3 = if isLit then PANEL_COLOR else TEXT_COLOR
+		elseif child:IsA("UIStroke") then
+			child.Color = if isLit then LIT_EDGE_COLOR else TEXT_COLOR
+			child.Transparency = if isLit then 0 else 0.65
+			child.Thickness = if isLit then 3 else 1.5
+		end
 	end
 end
 
@@ -173,6 +303,7 @@ function Module.createWaterGauge(parent: Instance): (Frame, Frame)
 	dial.BackgroundTransparency = 0.1
 	dial.BorderSizePixel = 0
 	addCorner(dial, 12)
+	Module.addRim(dial, TEXT_COLOR, 12)
 
 	-- An arm pivots at the middle of the dial's foot, since a frame can only turn
 	-- around its own center.

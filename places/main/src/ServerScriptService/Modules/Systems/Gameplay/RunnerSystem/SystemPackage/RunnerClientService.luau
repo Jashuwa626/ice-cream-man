@@ -58,6 +58,7 @@ local holdHandlers: { [Action]: ((isHeld: boolean) -> ())? } = {}
 local heldAction: Action? = nil
 local selected: RunnerItems.ItemName? = nil
 local lastCounts: RunnerItems.Counts = {}
+local order = RunnerItems.readOrder("")
 local bouncedHandlers: { (mushroom: BasePart) -> () } = {}
 
 local function getRunnerHumanoid(): Humanoid?
@@ -159,6 +160,13 @@ function Module:GetItems(): (RunnerItems.ItemName?, RunnerItems.Counts)
 end
 
 --[[
+	Sets the order of the slots, which number keys and swapping follow.
+]]
+function Module:SetOrder(newOrder: { RunnerItems.ItemName })
+	order = newOrder
+end
+
+--[[
 	Swaps to an item the runner carries.
 ]]
 function Module:SelectItem(item: RunnerItems.ItemName)
@@ -170,11 +178,11 @@ end
 -- Slots are numbered as they show on screen, without the empty ones.
 local function selectSlot(slot: number)
 	local place = 0
-	for _, item in RunnerItems.Items do
-		if (lastCounts[item.Name] or 0) > 0 then
+	for _, name in order do
+		if (lastCounts[name] or 0) > 0 then
 			place += 1
 			if place == slot then
-				holdItem(item.Name)
+				holdItem(name :: RunnerItems.ItemName)
 				return
 			end
 		end
@@ -327,7 +335,7 @@ function Module:Init()
 		if slot then
 			selectSlot(slot :: number)
 		elseif direction then
-			holdItem(RunnerItems.step(lastCounts, selected, direction :: number))
+			holdItem(RunnerItems.step(order, lastCounts, selected, direction :: number))
 		elseif isTrigger(input) then
 			Module:SetTriggerHeld(true)
 		elseif action and holdHandlers[action :: Action] then

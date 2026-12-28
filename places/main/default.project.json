@@ -13,6 +13,9 @@
       "Packages": {
         "$path": "../../roblox_packages"
       },
+      "PetModels": {
+        "$path": { "optional": "assets/PetModels.rbxm" }
+      },
       "Remotes": {
         "$className": "Folder",
         "RunnerAction": { "$className": "RemoteEvent" },
@@ -23,6 +26,7 @@
         "VehicleHonk": { "$className": "RemoteEvent" },
         "RunnerKnockout": { "$className": "RemoteEvent" },
         "RunnerGrapple": { "$className": "RemoteEvent" },
+        "Elimination": { "$className": "RemoteEvent" },
         "Rocket": { "$className": "RemoteEvent" },
         "VehicleExit": { "$className": "RemoteEvent" },
         "HubAction": { "$className": "RemoteEvent" },

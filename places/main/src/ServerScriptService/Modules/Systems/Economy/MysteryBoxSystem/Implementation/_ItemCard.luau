@@ -5,6 +5,7 @@ const BoxRules = require("../SystemPackage/BoxRules")
 const LoadoutCatalog = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/LoadoutSystem/SystemPackage/LoadoutCatalog"
 )
+const ModelPicture = require("@game/ServerScriptService/Modules/Utilities/ModelPicture")
 const PetModelBuilder = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/LoadoutSystem/SystemPackage/PetModelBuilder"
 )
@@ -17,7 +18,6 @@ type Item = LoadoutCatalog.Item
 const FREE_COLOR = Color3.fromRGB(226, 214, 200)
 const CARD_COLOR = Color3.fromRGB(70, 52, 72)
 const CREAM = Color3.fromRGB(255, 250, 240)
-const FIELD_OF_VIEW = 30
 const VIEW_DIRECTION = Vector3.new(-0.45, 0.32, -1).Unit
 
 local Module = {}
@@ -65,13 +65,13 @@ end
 --[[
 	Returns the chance of an item in a box as text, or nil for one no box holds.
 ]]
-function Module.getChanceText(item: Item): string?
-	local rarity = item.Rarity
-	if not rarity then
-		return nil
+function Module.getChanceText(item: Item, isLucky: boolean?): string?
+	for _, prize in BoxPrizes do
+		if prize.Id == item.Id then
+			return string.format("%.2g%%", BoxRules.getChance(BoxPrizes, prize, isLucky))
+		end
 	end
-	local chance = BoxRules.getChance(BoxPrizes, { Id = item.Id, Rarity = rarity :: string })
-	return string.format("%.3g%%", chance)
+	return nil
 end
 
 function Module.addCorner(parent: GuiObject, radius: number)
@@ -120,29 +120,17 @@ end
 	Draws an item in 3D. Returns the view for the caller to place.
 ]]
 function Module.addPicture(item: Item, parent: Instance): ViewportFrame
-	local view = Instance.new("ViewportFrame")
-	view.Name = "Picture"
-	view.BackgroundTransparency = 1
-	view.Ambient = Color3.fromRGB(200, 196, 210)
-	view.LightColor = Color3.fromRGB(255, 250, 235)
-	view.LightDirection = Vector3.new(0.4, -1, 0.8)
-	view.Parent = parent
 	local model = buildModel(item)
-	if model then
-		model.Parent = view
-		local center, size = model:GetBoundingBox()
-		local camera = Instance.new("Camera")
-		camera.FieldOfView = FIELD_OF_VIEW
-		local reach = size.Magnitude / 2 / math.sin(math.rad(FIELD_OF_VIEW / 2))
-		-- Displays of gadgets lie along Z, and look best from the side.
-		local direction = if item.Kind == "Gadget"
-			then Vector3.new(-1, 0.3, -0.35).Unit
-			else VIEW_DIRECTION
-		camera.CFrame = CFrame.lookAt(center.Position + direction * reach * 0.86, center.Position)
-		camera.Parent = view
-		view.CurrentCamera = camera
+	if not model then
+		local empty = Instance.new("ViewportFrame")
+		empty.Name = "Picture"
+		empty.BackgroundTransparency = 1
+		empty.Parent = parent
+		return empty
 	end
-	return view
+	-- Displays of gadgets lie along Z, and look best from the side.
+	local direction = if item.Kind == "Gadget" then ToyBuilder.BestView else VIEW_DIRECTION
+	return ModelPicture.add(model, direction, 1.08, parent)
 end
 
 --[[

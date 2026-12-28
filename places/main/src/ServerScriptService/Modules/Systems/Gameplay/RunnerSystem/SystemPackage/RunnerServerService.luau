@@ -41,7 +41,7 @@ export type Training = {
 
 export type ActionHandler = (runner: Runner, direction: Vector3) -> ()
 
-const WALK_SPEED = 14
+const WALK_SPEED = 12.5
 const POWER_SPEED_SHARE = 1.5
 const POWER_JUMP_SHARE = 1.3
 const BOOST_SPEED_SHARE = 1.6
@@ -157,7 +157,7 @@ end
 
 local function onItemSelected(player: Player, itemName: unknown)
 	local runner = getRunner(player)
-	if runner and RunnerItems.isItem(itemName) then
+	if runner and RunnerItems.find(itemName) then
 		runner.HeldItem = itemName :: RunnerItems.ItemName
 		holdToy(runner)
 	end

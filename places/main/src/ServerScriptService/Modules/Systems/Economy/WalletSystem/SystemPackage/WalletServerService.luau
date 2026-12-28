@@ -12,7 +12,10 @@ type Wallet = {
 	-- Earned minus spent since the last save.
 	Unsaved: number,
 	Owned: { [string]: boolean? },
-	HasUnsavedItems: boolean,
+	Marks: { [string]: number? },
+	Boxes: number,
+	UnsavedBoxes: number, -- got minus opened since the last save
+	HasUnsavedItems: boolean, -- or marks
 	IsLoaded: boolean,
 	CanSave: boolean,
 }
@@ -42,17 +45,31 @@ end
 
 local function publish(player: Player, wallet: Wallet)
 	player:SetAttribute("Coins", wallet.Coins)
+	player:SetAttribute("Boxes", wallet.Boxes)
 	for id in wallet.Owned do
 		player:SetAttribute("Owns_" .. id, true)
 	end
+	for id, time in wallet.Marks do
+		player:SetAttribute("Mark_" .. id, time)
+	end
+	player:SetAttribute("IsWalletLoaded", wallet.IsLoaded)
+end
+
+local function hasChanges(wallet: Wallet): boolean
+	return wallet.Unsaved ~= 0 or wallet.UnsavedBoxes ~= 0 or wallet.HasUnsavedItems
 end
 
 local function applySaved(wallet: Wallet, saved: unknown)
 	local data = WalletData.read(saved)
 	wallet.Coins += data.Coins or 0
+	wallet.Boxes += data.Boxes or 0
 	local owned: { [string]: boolean? } = data.Owned or {}
 	for id in owned do
 		wallet.Owned[id] = true
+	end
+	local marks: { [string]: number? } = data.Marks or {}
+	for id, time in marks do
+		wallet.Marks[id] = time
 	end
 end
 
@@ -89,24 +106,28 @@ local function saveAsync(player: Player, wallet: Wallet)
 	if not wallet.CanSave or isSaving[player] then
 		return
 	end
-	if wallet.Unsaved == 0 and not wallet.HasUnsavedItems then
+	if not hasChanges(wallet) then
 		return
 	end
 	isSaving[player] = true
 	local change = wallet.Unsaved
+	local boxes = wallet.UnsavedBoxes
 	local owned = table.clone(wallet.Owned)
+	local marks = table.clone(wallet.Marks)
 	wallet.Unsaved = 0
+	wallet.UnsavedBoxes = 0
 	wallet.HasUnsavedItems = false
 	-- Writing throws when Roblox's data service is busy or down.
 	local hasSaved = pcall(function()
 		getStore():UpdateAsync(tostring(player.UserId), function(saved: any)
 			local data = WalletData.read(saved)
-			WalletData.merge(data, change, owned)
+			WalletData.merge(data, change, owned, marks, boxes)
 			return data
 		end)
 	end)
 	if not hasSaved then
 		wallet.Unsaved += change
+		wallet.UnsavedBoxes += boxes
 		wallet.HasUnsavedItems = true
 	end
 	isSaving[player] = nil
@@ -119,7 +140,7 @@ local function saveLastAsync(player: Player, wallet: Wallet)
 			task.wait()
 		end
 		saveAsync(player, wallet)
-		if not wallet.CanSave or (wallet.Unsaved == 0 and not wallet.HasUnsavedItems) then
+		if not wallet.CanSave or not hasChanges(wallet) then
 			return
 		end
 		task.wait(try)
@@ -136,6 +157,9 @@ local function onPlayerAdded(player: Player)
 		Coins = if canSave then 0 else STUDIO_COINS,
 		Unsaved = 0,
 		Owned = {},
+		Marks = {},
+		Boxes = 0,
+		UnsavedBoxes = 0,
 		HasUnsavedItems = false,
 		IsLoaded = not canSave,
 		CanSave = canSave,
@@ -212,6 +236,73 @@ function Module:Grant(player: Player, id: string)
 		wallet.HasUnsavedItems = true
 		publish(player, wallet)
 	end
+end
+
+--[[
+	Whether the player's save has arrived, so what they have is known.
+]]
+function Module:IsLoaded(player: Player): boolean
+	local wallet = wallets[player]
+	return wallet ~= nil and wallet.IsLoaded
+end
+
+--[[
+	Returns a number kept for a player that only ever grows, such as the Unix time
+	something last happened.
+]]
+function Module:GetMark(player: Player, id: string): number?
+	local wallet = wallets[player]
+	return if wallet then wallet.Marks[id] else nil
+end
+
+--[[
+	Raises a mark. It goes out with the next save.
+]]
+function Module:SetMark(player: Player, id: string, value: number)
+	local wallet = wallets[player]
+	if wallet then
+		wallet.Marks[id] = value
+		wallet.HasUnsavedItems = true
+		publish(player, wallet)
+	end
+end
+
+--[[
+	Saves now instead of waiting for the next round of saves.
+]]
+function Module:Save(player: Player)
+	local wallet = wallets[player]
+	if wallet then
+		task.spawn(saveAsync, player, wallet)
+	end
+end
+
+--[[
+	Puts a mystery box with the player's others, to open whenever they like.
+]]
+function Module:AddBox(player: Player)
+	local wallet = wallets[player]
+	if wallet then
+		wallet.Boxes += 1
+		wallet.UnsavedBoxes += 1
+		publish(player, wallet)
+		Module:Save(player)
+	end
+end
+
+--[[
+	Takes one of the player's boxes. Returns false when there is none, or while
+	nobody knows yet.
+]]
+function Module:TakeBox(player: Player): boolean
+	local wallet = wallets[player]
+	if not wallet or not wallet.IsLoaded or wallet.Boxes < 1 then
+		return false
+	end
+	wallet.Boxes -= 1
+	wallet.UnsavedBoxes -= 1
+	publish(player, wallet)
+	return true
 end
 
 --[[

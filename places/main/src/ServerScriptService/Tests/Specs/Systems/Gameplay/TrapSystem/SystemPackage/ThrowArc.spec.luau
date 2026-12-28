@@ -59,6 +59,15 @@ describe("ThrowArc", function()
 		expect(arc.Landing).toBeDefined()
 	end)
 
+	it("throws farther with more reach", function()
+		local aim = GROUND + Vector3.zAxis * -900
+
+		local usual = ThrowArc.trace(HAND, aim, map)
+		local far = ThrowArc.trace(HAND, aim, map, 1.3)
+
+		expect(far.Points[#far.Points].Z).toBeLessThan(usual.Points[#usual.Points].Z)
+	end)
+
 	it("keeps the longest throw low enough to stay on screen", function()
 		local arc = ThrowArc.trace(HAND, GROUND + Vector3.zAxis * -900, map)
 

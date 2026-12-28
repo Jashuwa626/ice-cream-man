@@ -6,7 +6,9 @@ const RunService = game:GetService("RunService")
 const StarterGui = game:GetService("StarterGui")
 const UserInputService = game:GetService("UserInputService")
 
+const Hotbar = require("./_Hotbar")
 const HudView = require("../SystemPackage/HudView")
+const ModalPanel = require("../SystemPackage/ModalPanel")
 const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
 )
@@ -18,9 +20,6 @@ const RollClientService = require(
 )
 const RunnerClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/RunnerClientService"
-)
-const RunnerItems = require(
-	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/RunnerItems"
 )
 const KnockoutClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/KnockoutClientService"
@@ -38,8 +37,7 @@ const RED = Color3.fromRGB(235, 80, 90)
 const TOUCH_BUTTON_SIZE = UDim2.fromOffset(104, 60)
 const CHOICE_BUTTON_SIZE = UDim2.fromOffset(176, 60)
 
-const ROUND_TOP = 8
-const HUB_TOP = 64
+const ROUND_BOTTOM = 16
 const NEWS_SECONDS = 2.5
 const CLIMB_NEWS_SECONDS = 6
 const RAY_CHARGE_SECONDS = 1.2
@@ -60,7 +58,6 @@ local movedAt = 0
 local bestClimb = 0
 
 type Hud = {
-	Top: Frame,
 	Timer: TextLabel,
 	Goal: TextLabel,
 	Status: TextLabel,
@@ -68,7 +65,7 @@ type Hud = {
 	HealthFill: Frame,
 	HealthNumber: TextLabel,
 	Items: Frame,
-	Slots: { [RunnerItems.ItemName]: TextButton? },
+	Bottom: Frame,
 	Attack: TextButton,
 	Roll: TextButton,
 	Seat: TextButton,
@@ -95,8 +92,7 @@ local function build(): Hud
 	local top = HudView.createStack("Top", UDim2.new(0.5, 0, 0, 8), Vector2.new(0.5, 0), gui)
 	local bottom =
 		HudView.createStack("Bottom", UDim2.new(0.5, 0, 1, -16), Vector2.new(0.5, 1), gui)
-	-- Halfway up the right edge clears the jump button in the corner.
-	local side = HudView.createStack("Side", UDim2.new(1, -12, 0.42, 0), Vector2.new(1, 0.5), gui)
+	local side = HudView.createStack("Side", UDim2.new(), Vector2.new(1, 0.5), gui)
 
 	local timer = HudView.createLabel("Timer", 30, top)
 	timer.LayoutOrder = 1
@@ -106,18 +102,20 @@ local function build(): Hud
 	news.LayoutOrder = 4
 	news.Visible = false
 	local water, waterNeedle = HudView.createWaterGauge(gui)
-	-- Under the coins, clear of the truck and of both thumbs.
-	water.Position = UDim2.fromOffset(12, 60)
+	-- With a touch screen the bottom corners belong to the thumbs.
+	HudView.observeTouch(function(hasTouch)
+		side.AnchorPoint = Vector2.new(1, if hasTouch then 0.5 else 1)
+		side.Position = if hasTouch then UDim2.new(1, -12, 0.42, 0) else UDim2.new(1, -12, 1, -12)
+		water.AnchorPoint = Vector2.new(0, if hasTouch then 0 else 1)
+		water.Position = if hasTouch then UDim2.fromOffset(12, 60) else UDim2.new(0, 12, 1, -68)
+	end)
 	local status = HudView.createLabel("Status", 18, bottom)
 	status.LayoutOrder = 1
 	local health, healthFill, healthNumber = HudView.createHealthBar(bottom)
 	health.LayoutOrder = 3
-	local items = HudView.createRow("Items", bottom)
+	local items = Hotbar.build(bottom)
 	items.LayoutOrder = 2
-	local slots: { [RunnerItems.ItemName]: TextButton? } = {}
-	for order, item in RunnerItems.Items do
-		slots[item.Name] = HudView.createSlot(item.Name, order, items)
-	end
+	HudView.fitTownBar(gui, bottom)
 	local choices = HudView.createRow("Choices", bottom)
 	choices.LayoutOrder = 4
 	local playNext = HudView.createButton(
@@ -155,7 +153,6 @@ local function build(): Hud
 		}, side)
 	end
 	local hud: Hud = {
-		Top = top,
 		Timer = timer,
 		Goal = goal,
 		Status = status,
@@ -163,7 +160,7 @@ local function build(): Hud
 		HealthFill = healthFill,
 		HealthNumber = healthNumber,
 		Items = items,
-		Slots = slots,
+		Bottom = bottom,
 		Attack = createSideButton("Attack", "", MINT, 1),
 		Roll = createSideButton("Roll", "", GOLD, 2),
 		Seat = createSideButton("Seat", "", GOLD, 4),
@@ -216,11 +213,6 @@ local function connect(hud: Hud)
 			RunnerClientService:SetTriggerHeld(false)
 		end
 	end)
-	for _, item in RunnerItems.Items do
-		(hud.Slots[item.Name] :: TextButton).Activated:Connect(function()
-			RunnerClientService:SelectItem(item.Name)
-		end)
-	end
 	hud.Fire.Activated:Connect(function()
 		VehicleClientService:FireCannon()
 	end)
@@ -272,14 +264,10 @@ local function connect(hud: Hud)
 			showNews(getClimbText(climb), CLIMB_NEWS_SECONDS)
 			bestClimb = math.max(bestClimb, climb)
 		end
-		if moment ~= "Launch" or knockout.IsVictim then
-			return
+		-- Everybody hears about it from the elimination banner.
+		if moment == "Launch" and knockout.IsMine and not knockout.IsVictim then
+			showNews(`You launched {knockout.Name}!`)
 		end
-		showNews(
-			if knockout.IsMine
-				then `You launched {knockout.Name}!`
-				else `{knockout.Name} went flying!`
-		)
 	end)
 	hud.Roll.Activated:Connect(function()
 		RollClientService:TryRoll()
@@ -472,30 +460,6 @@ local function updateSkill(
 	button.BackgroundTransparency = if wait > 0 then 0.5 else 0
 end
 
--- One slot for each item the runner has, with the one in hand lit up.
-local function updateItems(hud: Hud, canAct: boolean)
-	hud.Items.Visible = canAct
-	if not canAct then
-		return
-	end
-	local selected, counts = RunnerClientService:GetItems()
-	local hasKeys = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
-	local place = 0
-	for _, item in RunnerItems.Items do
-		local slot = hud.Slots[item.Name] :: TextButton
-		local count = counts[item.Name] or 0
-		slot.Visible = count > 0
-		if count == 0 then
-			continue
-		end
-		place += 1
-		local isSelected = item.Name == selected
-		local amount = if item.Name == "Launcher" then "" else ` x{count}`
-		slot.Text = if hasKeys then `{place}\n{item.Title}{amount}` else `{item.Title}{amount}`
-		HudView.lightSlot(slot, isSelected)
-	end
-end
-
 local function updateRunner(hud: Hud, character: Model?, humanoid: Humanoid?)
 	hud.Health.Visible = humanoid ~= nil
 	local hasTouch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
@@ -574,6 +538,11 @@ local function updateDriver(hud: Hud, isDriving: boolean, isLive: boolean)
 	hud.Honk.Text = if hasTouch then "Honk" else "Honk\n(H)"
 end
 
+local function getScale(bar: Frame): number
+	local scale = bar:FindFirstChildOfClass("UIScale")
+	return if scale then scale.Scale else 1
+end
+
 local function update(hud: Hud)
 	local state = ReplicatedStorage.RoundState
 	local phase = state:GetAttribute("Phase")
@@ -592,10 +561,23 @@ local function update(hud: Hud)
 	-- In the hub the ring's own sign does the talking.
 	hud.Goal.Visible = hud.Goal.Text ~= ""
 	updateRunner(hud, character, if isRunner then humanoid else nil)
-	updateItems(hud, isRunner)
+	local isInTown = isInHub()
+		and not SpectateClientService:IsWatching()
+		and not player:GetAttribute("IsOpeningBox")
+	hud.Items.Visible = isRunner or isInTown and not ModalPanel.isOpen()
+	if hud.Items.Visible then
+		Hotbar.update(if isInTown then "Town" else "Round")
+	end
+	-- In town the bar sits on top of the menu.
+	hud.Bottom.Position = UDim2.new(
+		0.5,
+		0,
+		1,
+		if isInTown then -HudView.DockHeight * getScale(hud.Bottom) else -ROUND_BOTTOM
+	)
 	local canPush = isRunner and phase == "Live" and hasSkill("BigPush")
 	updateSkill(hud.Push, if canPush then character else nil, "PushReadyAt", "Push", "V")
-	updateRoll(hud, isRunner or isInHub() and not SpectateClientService:IsWatching())
+	updateRoll(hud, isRunner or isInTown)
 
 	hud.Status.Visible = isPlaying
 	if isPlaying then
@@ -611,10 +593,6 @@ local function update(hud: Hud)
 	end
 
 	updateDriver(hud, isDriving, phase == "Live" and isPlaying)
-
-	-- In town the menu has the top of the screen.
-	local hasMenu = isInHub() and not SpectateClientService:IsWatching()
-	hud.Top.Position = UDim2.new(0.5, 0, 0, if hasMenu then HUB_TOP else ROUND_TOP)
 	updateChoices(hud, phase)
 end
 

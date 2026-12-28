@@ -36,7 +36,7 @@ end
 --[[
 	Changes some settings here at once, and has the server save them.
 ]]
-function Module:Change(change: { [string]: number | boolean })
+function Module:Change(change: { [string]: number | boolean | string })
 	local merged: { [string]: unknown } = table.clone(settings :: any)
 	for name, value in change do
 		merged[name] = value

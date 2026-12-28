@@ -3,6 +3,9 @@
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 const BoxPrizes = require("./BoxPrizes")
+const HubServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/HubSystem/SystemPackage/HubServerService"
+)
 const LoadoutCatalog = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/LoadoutSystem/SystemPackage/LoadoutCatalog"
 )
@@ -31,11 +34,30 @@ function Module:Init()
 		PayDuplicate = function(player, coins)
 			WalletServerService:AddQuietly(player, coins)
 		end,
-		IsWatchable = function(player)
+		AddBox = function(player)
+			WalletServerService:AddBox(player)
+			WalletServerService:Tell(player, "You got a mystery box!")
+		end,
+		TakeBox = function(player)
+			return WalletServerService:TakeBox(player)
+		end,
+		Save = function(player)
+			WalletServerService:Save(player)
+		end,
+		OnCutShort = function(player, itemId)
+			local item = LoadoutCatalog.find(itemId)
+			if item then
+				WalletServerService:Tell(player, `Your box had {item.Name}!`)
+			end
+		end,
+		CanOpen = function(player)
 			local activity = player:GetAttribute("Activity")
-			return (activity == "Hub" or activity == "Queued") and player.Character ~= nil
+			return activity == "Hub" or activity == "Queued"
 		end,
 	})
+	HubServerService:OnLeaving(function(player)
+		MysteryBoxServerService:CutShort(player)
+	end)
 	ReplicatedStorage.Remotes.Equip.OnServerEvent:Connect(function(player: Player, itemId: unknown)
 		local vehicle = VehicleCatalog.find(itemId)
 		if vehicle then

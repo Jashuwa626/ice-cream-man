@@ -1,5 +1,7 @@
 --!strict
 
+const ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 const PetFace = require("./PetFace")
 const PetPieces = require("./PetPieces")
 
@@ -793,10 +795,61 @@ const BUILDERS: { [string]: ((pet: Pet) -> ())? } = {
 	Nova = buildNova,
 }
 
+const LIMBS: { [string]: ("Arm" | "Leg" | "Wing")? } = {
+	ArmL = "Arm",
+	ArmR = "Arm",
+	LegL = "Leg",
+	LegR = "Leg",
+	WingL = "Wing",
+	WingR = "Wing",
+}
+
+-- A pet modeled in Blender: a Model of MeshParts, each with where it goes
+-- ("Offset") and where it turns ("Pivot") as attributes. art/pets makes them.
+local function buildFromTemplate(petId: string): Pet?
+	local templates = ReplicatedStorage:FindFirstChild("PetModels")
+	local template = templates and templates:FindFirstChild(petId)
+	if not template or not template:IsA("Model") then
+		return nil
+	end
+	local model = template:Clone()
+	local pet: Pet = {
+		Model = model,
+		Pieces = {},
+		Hover = (template:GetAttribute("Hover") :: any) or 0,
+		Bounce = (template:GetAttribute("Bounce") :: any) or 0,
+		IsRigid = true,
+	}
+	for _, part in model:GetChildren() do
+		if not part:IsA("BasePart") then
+			continue
+		end
+		local isLid = part.Name == "Lids"
+		part.Transparency = if isLid then 1 else 0
+		local kind = LIMBS[part.Name]
+		local pivot = (part:GetAttribute("Pivot") :: any) or Vector3.zero
+		table.insert(pet.Pieces, {
+			Part = part,
+			Offset = (part:GetAttribute("Offset") :: any) or CFrame.identity,
+			Flap = 0,
+			IsClosedLid = isLid,
+			Limb = if kind
+				then { Kind = kind, Side = math.sign(pivot.X), Pivot = pivot } :: any
+				else nil,
+		})
+	end
+	return pet
+end
+
 --[[
-	Builds a pet around its feet, facing -Z, or returns nil for an unknown one.
+	Builds a pet around its feet, facing -Z, or returns nil for an unknown one. A
+	pet without a modeled version is put together from simple shapes.
 ]]
 function Module.build(petId: string): Pet?
+	local modeled = buildFromTemplate(petId)
+	if modeled then
+		return modeled
+	end
 	local builder = BUILDERS[petId]
 	if not builder then
 		return nil

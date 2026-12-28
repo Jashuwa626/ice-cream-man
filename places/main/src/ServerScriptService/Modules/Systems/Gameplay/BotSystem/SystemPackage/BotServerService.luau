@@ -59,7 +59,7 @@ type Bot = {
 
 const THINK_SECONDS = 0.1
 const ARRIVE_DISTANCE = 2.5
-const RUNNER_SPEED = 14
+const RUNNER_SPEED = 12.5
 const TRUCK_SPEED = 48
 const TRUCK_TURN_SECONDS = 3
 -- How long past its patience a bot lets a parked truck block the way.

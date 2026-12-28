@@ -16,6 +16,7 @@ describe("SettingsRules", function()
 			Sounds = 99,
 			IsMusicMuted = "yes",
 			HasVoice = false,
+			Hotbar = string.rep("Banana,", 100),
 		})
 
 		expect(settings).toEqual({
@@ -24,6 +25,7 @@ describe("SettingsRules", function()
 			IsMusicMuted = false,
 			HasVoice = false,
 			HasCalmCamera = false,
+			Hotbar = "",
 		})
 	end)
 end)
