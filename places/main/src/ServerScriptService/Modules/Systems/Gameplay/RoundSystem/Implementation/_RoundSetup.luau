@@ -24,6 +24,12 @@ const QueueRules =
 const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
 )
+const MineServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/TrapSystem/SystemPackage/MineServerService"
+)
+const MissileServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/ArsenalSystem/SystemPackage/MissileServerService"
+)
 const PickupServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/PickupSystem/SystemPackage/PickupServerService"
 )
@@ -80,6 +86,8 @@ local hasPlayed: { [Player]: boolean? } = {}
 local function clearMatch()
 	VehicleServerService:Clear()
 	BananaServerService:Clear()
+	MineServerService:Clear()
+	MissileServerService:Clear()
 	PickupServerService:Clear()
 	BotServerService:Clear()
 	RunnerServerService:Clear()

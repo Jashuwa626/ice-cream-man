@@ -118,6 +118,25 @@ local builders: { [string]: (model: Model) -> () } = {
 			block(model, Vector3.new(0.28, 0.8, 0.4), at(side * 2.1, 0.1, 0, side * -78), GOLD)
 		end
 	end,
+	SpeedBurst = function(model)
+		shoe(model, at(0.5, 0.2, 0, 14), BLUE)
+		for index = 0, 2 do
+			triangle(
+				model,
+				0.75,
+				1.5 - index * 0.25,
+				at(-1.75 + index * 0.35, 0.35 - index * 0.75, 0.4, 100),
+				if index == 1 then GOLD else ORANGE
+			)
+		end
+	end,
+	XrayScan = function(model)
+		arc(model, 1.05, Vector2.new(0.42, 0.6), 0, 360, at(-0.35, 0.45), DARK)
+		disc(model, 1.8, 0.25, at(-0.35, 0.45, -0.2), BLUE)
+		block(model, Vector3.new(0.5, 1.7, 0.6), at(1.05, -1.1, 0, 42), GOLD)
+		block(model, Vector3.new(0.75, 1.15, 0.3), at(-0.35, 0.4, 0.2), RED)
+		disc(model, 0.18, 0.2, at(-0.1, 0.35, 0.45), GOLD)
+	end,
 	VehicleControl = function(model)
 		arc(model, 1.7, Vector2.new(0.55, 0.6), 0, 360, CFrame.identity, DARK)
 		for _, angle in { 0, 180, 270 } do
@@ -181,6 +200,32 @@ local builders: { [string]: (model: Model) -> () } = {
 		chevron(model, 1.1, 1.9, GOLD)
 		chevron(model, 0, 1.9, ORANGE)
 		chevron(model, -1.1, 1.9, RED)
+	end,
+	TripMines = function(model)
+		block(model, Vector3.new(4.4, 0.22, 0.3), at(0, 0.35, -0.3), RED)
+		for index = -1, 1 do
+			local x = index * 1.5
+			block(model, Vector3.new(1.25, 0.5, 0.9), at(x, -1.1), DARK)
+			block(model, Vector3.new(0.85, 0.45, 0.8), at(x, -0.7), GRAY)
+			block(model, Vector3.new(0.24, 1, 0.3), at(x, -0.1), DARK)
+			disc(model, 0.62, 0.5, at(x, 0.42, 0.3), RED)
+		end
+	end,
+	HomingMissile = function(model)
+		local base = at(0.25, 0.25, 0, -45)
+		block(model, Vector3.new(1.2, 2.3, 1), base, CREAM)
+		triangle(model, 1.25, 1.1, base * at(0, 1.65), RED)
+		block(model, Vector3.new(1.25, 0.35, 1.1), base * at(0, 0.55), RED)
+		for _, side in { -1, 1 } do
+			block(
+				model,
+				Vector3.new(0.5, 1, 0.5),
+				base * at(side * 0.78, -0.95, 0, side * -18),
+				RED
+			)
+		end
+		triangle(model, 0.9, 1.1, base * at(0, -1.75, 0, 180), ORANGE)
+		disc(model, 0.6, 0.4, base * at(0, -0.15, 0.55), DARK)
 	end,
 }
 

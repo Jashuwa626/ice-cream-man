@@ -497,18 +497,28 @@ function Module:UseCannonShot(player: Player): boolean
 end
 
 --[[
-	Starts the driver's turbo. Returns false when it cannot start yet.
+	Whether this player drives a truck that can use its ultimate now.
 ]]
-function Module:UseTurbo(player: Player, seconds: number, reloadSeconds: number): boolean
+function Module:IsUltimateReady(player: Player): boolean
 	local vehicle = getArmed(player)
-	local now = workspace:GetServerTimeNow()
-	local readyAt = vehicle and vehicle.Model:GetAttribute("TurboReadyAt")
-	if not vehicle or (typeof(readyAt) == "number" and now < readyAt) then
-		return false
+	local readyAt = vehicle and vehicle.Model:GetAttribute("UltimateReadyAt")
+	return vehicle ~= nil
+		and (typeof(readyAt) ~= "number" or workspace:GetServerTimeNow() >= readyAt)
+end
+
+--[[
+	Starts the wait until the next ultimate, which the driver's screen counts down.
+]]
+function Module:StartUltimateReload(seconds: number)
+	if active then
+		active.Model:SetAttribute("UltimateReadyAt", workspace:GetServerTimeNow() + seconds)
 	end
-	vehicle.Model:SetAttribute("TurboUntil", now + seconds)
-	vehicle.Model:SetAttribute("TurboReadyAt", now + reloadSeconds)
-	return true
+end
+
+function Module:StartTurbo(seconds: number)
+	if active then
+		active.Model:SetAttribute("TurboUntil", workspace:GetServerTimeNow() + seconds)
+	end
 end
 
 function Module:HasWater(player: Player): boolean

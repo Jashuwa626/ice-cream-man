@@ -999,14 +999,6 @@ function Module.build(vehicle: VehicleCatalog.Vehicle, cframe: CFrame): Model
 	addDust(chassis)
 	addShield(model, chassis, vehicle.Size)
 
-	local engine = Instance.new("Sound")
-	engine.Name = "Engine"
-	engine.SoundId = "rbxassetid://9112760393"
-	engine.Looped = true
-	engine.Volume = 0.25
-	engine.RollOffMaxDistance = 220
-	engine.RollOffMinDistance = 18
-	engine.Parent = chassis
 	return model
 end
 

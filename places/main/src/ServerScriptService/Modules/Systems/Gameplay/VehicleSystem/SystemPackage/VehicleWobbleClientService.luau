@@ -134,14 +134,6 @@ local function updateExtras(model: Model, chassis: BasePart, speed: number, isDi
 		end
 	end
 
-	local engine = chassis:FindFirstChild("Engine")
-	if engine and engine:IsA("Sound") then
-		if not engine.IsPlaying and not chassis.Anchored then
-			engine:Play()
-		end
-		engine.PlaybackSpeed = if isDizzy then 0.5 else 0.85 + pace * 0.9
-	end
-
 	local shield = model:FindFirstChild("Shield")
 	if shield and shield:IsA("BasePart") then
 		local shieldedUntil = model:GetAttribute("ShieldedUntil")

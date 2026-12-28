@@ -2,6 +2,7 @@
 
 const GuiService = game:GetService("GuiService")
 const Players = game:GetService("Players")
+const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const TweenService = game:GetService("TweenService")
 
 const EquippedItems = require("./EquippedItems")
@@ -17,10 +18,11 @@ type Tile = {
 	Scale: UIScale,
 	ShownId: string?,
 	Picture: GuiObject?,
+	Label: TextLabel,
 }
 
 -- The gadget has its own place in the hotbar.
-const KINDS = { "Truck", "Pet", "Move" }
+const KINDS = { "Suit", "Truck", "Pet", "Move" }
 const TILE_SIZE = 64
 -- From the middle of the screen, clear of a full hotbar.
 const OFFSET = 158
@@ -30,6 +32,7 @@ const CREAM = Color3.fromRGB(255, 250, 240)
 const EDGE_TRANSPARENCY = 0.65
 const GLOW_SECONDS = 3
 const PICTURE_RETRY_SECONDS = 1
+const OFF_TRANSPARENCY = 0.5
 
 local Module = {}
 
@@ -52,9 +55,10 @@ local function addTile(kind: string, order: number, parent: Instance): Tile
 	stroke.Parent = frame
 	local scale = Instance.new("UIScale")
 	scale.Parent = frame
-	ItemCard.addText(frame, kind, 13, UDim2.new(0, 0, 1, -18), UDim2.new(1, 0, 0, 15)).ZIndex = 3
+	local label = ItemCard.addText(frame, kind, 13, UDim2.new(0, 0, 1, -18), UDim2.new(1, 0, 0, 15))
+	label.ZIndex = 3
 	frame.Parent = parent
-	return { Kind = kind, Frame = frame, Stroke = stroke, Scale = scale }
+	return { Kind = kind, Frame = frame, Stroke = stroke, Scale = scale, Label = label }
 end
 
 local function celebrate(tile: Tile)
@@ -90,7 +94,61 @@ local function drawPicture(tile: Tile, item: EquippedItems.Item)
 	end
 end
 
+-- A suit comes off after every game, so its tile stays as the button that puts
+-- it back on.
+local function findOwnedSuit(): EquippedItems.Item?
+	for _, item in EquippedItems.Items do
+		if item.Kind == "Suit" and EquippedItems.isOwned(player, item) then
+			return item
+		end
+	end
+	return nil
+end
+
+local function addSuitButton(tile: Tile)
+	local button = Instance.new("TextButton")
+	button.Name = "Wear"
+	button.Text = ""
+	button.BackgroundTransparency = 1
+	button.Size = UDim2.fromScale(1, 1)
+	button.ZIndex = 4
+	button.Activated:Connect(function()
+		local suit = findOwnedSuit()
+		if suit then
+			ReplicatedStorage.Remotes.Equip:FireServer(suit.Id)
+		end
+	end)
+	button.Parent = tile.Frame
+end
+
+local function refreshSuit(tile: Tile)
+	local suit = findOwnedSuit()
+	tile.Frame.Visible = suit ~= nil
+	if not suit then
+		return
+	end
+	if tile.ShownId ~= suit.Id then
+		tile.ShownId = suit.Id
+		drawPicture(tile, suit)
+	end
+	local isWorn = EquippedItems.isEquipped(player, suit)
+	local wasWorn = tile.Label.Text == "Suit on"
+	tile.Label.Text = if isWorn then "Suit on" else "Put on"
+	tile.Label.TextColor3 = if isWorn then CREAM else GOLD
+	local picture = tile.Picture
+	if picture and picture:IsA("ViewportFrame") then
+		picture.ImageTransparency = if isWorn then 0 else OFF_TRANSPARENCY
+	end
+	if isWorn and not wasWorn then
+		celebrate(tile)
+	end
+end
+
 local function refresh(tile: Tile, canCelebrate: boolean)
+	if tile.Kind == "Suit" then
+		refreshSuit(tile)
+		return
+	end
 	local item = EquippedItems.getEquipped(player, tile.Kind)
 	tile.Frame.Visible = item ~= nil
 	local id = if item then item.Id else nil
@@ -107,7 +165,7 @@ local function refresh(tile: Tile, canCelebrate: boolean)
 end
 
 --[[
-	Shows the truck, pet, and move the player has on, left of the hotbar. A tile
+	Shows the suit, truck, pet, and move the player has on, left of the hotbar. A tile
 	glows when its item changes, so a purchase shows up at once.
 ]]
 function Module.build(gui: ScreenGui): Frame
@@ -120,6 +178,9 @@ function Module.build(gui: ScreenGui): Frame
 	for order, kind in KINDS do
 		local tile = addTile(kind, order, tray)
 		table.insert(tiles, tile)
+		if kind == "Suit" then
+			addSuitButton(tile)
+		end
 		refresh(tile, false)
 	end
 	player.AttributeChanged:Connect(function()

@@ -29,13 +29,13 @@ function Module:Init()
 		if isHandled then
 			return
 		end
-		local isTurboKey = input.KeyCode == Enum.KeyCode.LeftShift
+		local isDriverKey = input.KeyCode == Enum.KeyCode.LeftShift
 			or input.KeyCode == Enum.KeyCode.ButtonA
-		local isPushKey = input.KeyCode == Enum.KeyCode.V or input.KeyCode == Enum.KeyCode.ButtonY
-		if isTurboKey and VehicleClientService:IsDriving() and getPoints("Turbo") > 0 then
-			ReplicatedStorage.Remotes.Turbo:FireServer()
-		elseif isPushKey and getPoints("BigPush") > 0 then
-			RunnerClientService:Act("Push")
+		local isRunnerKey = input.KeyCode == Enum.KeyCode.V or input.KeyCode == Enum.KeyCode.ButtonY
+		if isDriverKey and VehicleClientService:IsDriving() then
+			ReplicatedStorage.Remotes.DriverUltimate:FireServer()
+		elseif isRunnerKey then
+			RunnerClientService:Act("Ultimate")
 		end
 	end)
 end

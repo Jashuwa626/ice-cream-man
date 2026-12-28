@@ -3,7 +3,7 @@
 const HillLayout = require("./HillLayout")
 
 export type Obstacle = {
-	Kind: "Bump" | "Ramp" | "Mushroom" | "Island",
+	Kind: "Mushroom" | "Island",
 	Across: number,
 	Distance: number,
 }
@@ -49,13 +49,8 @@ Module.CurvesTo = BED_DISTANCES[#BED_DISTANCES] + 22.5
 
 const OPEN_ROAD: Course = {
 	Obstacles = {
-		{ Kind = "Bump", Across = 9, Distance = 82 },
 		{ Kind = "Mushroom", Across = -6, Distance = 127 },
-		{ Kind = "Ramp", Across = 0, Distance = 172 },
-		{ Kind = "Bump", Across = -9, Distance = 217 },
 		{ Kind = "Mushroom", Across = 6, Distance = 262 },
-		{ Kind = "Ramp", Across = 0, Distance = 307 },
-		{ Kind = "Bump", Across = 9, Distance = 352 },
 		{ Kind = "Mushroom", Across = 0, Distance = 392 },
 	},
 	Beds = {},
@@ -71,11 +66,8 @@ end
 
 const CROOKED_STREET: Course = {
 	Obstacles = {
-		{ Kind = "Bump", Across = 14, Distance = 82 },
-		{ Kind = "Bump", Across = -14, Distance = 116 },
 		{ Kind = "Mushroom", Across = 15, Distance = 128 },
 		{ Kind = "Mushroom", Across = -14, Distance = 386 },
-		{ Kind = "Ramp", Across = 6, Distance = 400 },
 	},
 	Beds = getBeds(),
 	CableTrack = { From = 14, To = 146 },
@@ -83,13 +75,9 @@ const CROOKED_STREET: Course = {
 
 const LAVA_TRACK: Course = {
 	Obstacles = {
-		{ Kind = "Bump", Across = 9, Distance = 82 },
 		{ Kind = "Mushroom", Across = 7, Distance = 128 },
-		{ Kind = "Ramp", Across = -4, Distance = 178 },
 		{ Kind = "Island", Across = 0, Distance = HillLayout.VolcanoIsland.Distance },
 		{ Kind = "Mushroom", Across = -13, Distance = 296 },
-		{ Kind = "Ramp", Across = 3, Distance = 326 },
-		{ Kind = "Bump", Across = -7, Distance = 366 },
 		{ Kind = "Mushroom", Across = 9, Distance = 398 },
 	},
 	Beds = {},

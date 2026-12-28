@@ -33,6 +33,8 @@ export type BotWorld = {
 	FindPickup: (kind: string) -> Vector3?,
 	IsPowered: (runner: BotRunner) -> boolean,
 	Act: (runner: BotRunner, action: string, direction: Vector3) -> (),
+	-- The ground under every trip wire, which runs along its X axis.
+	GetWires: () -> { CFrame },
 	-- Puts the truck back on the road.
 	ResetTruck: () -> (),
 }
@@ -67,6 +69,8 @@ const PARKED_PATIENCE = 6
 const TRAIL_CHANCE = 0.45
 -- Seconds before contact a dodging bot jumps, near the middle of its airtime.
 const DODGE_TIME = 0.4
+const WIRE_NOTICE_SECONDS = 0.45
+const WIRE_REACH = 11 -- studs either side of a mine
 const HAMMER_RANGE = 20
 const BANANA_NEAR = 30
 const BANANA_FAR = 110
@@ -250,6 +254,22 @@ local function reactToTruck(bot: Bot, chassis: BasePart)
 		botWorld.Act(runner, "Attack", -offset.Unit)
 	elseif bot.WillDodge and (distance - chassis.Size.Z / 2) / approach < DODGE_TIME then
 		runner.Humanoid.Jump = true
+	end
+end
+
+-- Hops a wire just ahead, unless this bot isn't looking.
+local function hopWires(bot: Bot)
+	assert(botWorld, "SetWorld must run first")
+	local runner = bot.Runner
+	local ahead = runner.Root.AssemblyLinearVelocity * WIRE_NOTICE_SECONDS
+	for _, wire in botWorld.GetWires() do
+		local now = wire:PointToObjectSpace(runner.Root.Position)
+		local soon = wire:PointToObjectSpace(runner.Root.Position + ahead)
+		local isCrossing = math.abs(now.X) < WIRE_REACH and now.Z * soon.Z < 0
+		if isCrossing and bot.WillDodge then
+			runner.Humanoid.Jump = true
+			return
+		end
 	end
 end
 
@@ -454,6 +474,7 @@ local function think(bot: Bot)
 	local position = runner.Root.Position
 	local chassis = botWorld.GetChassis()
 	if chassis and not HillLayout.isSheltered(position) then
+		hopWires(bot)
 		reactToTruck(bot, chassis)
 	end
 	if runner.HasLauncher or bot.IsHunting or HillLayout.hasCrossed(position) then

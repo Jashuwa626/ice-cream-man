@@ -41,6 +41,10 @@ end
 
 local Module = {}
 
+local function playPickup(runner: Runner)
+	ReplicatedStorage.Remotes.Effect:FireAllClients("Pickup", runner.Root.Position)
+end
+
 function Module:Init()
 	PickupServerService:SetCollectors(function()
 		return RunnerServerService:GetAlive() :: { any }
@@ -49,9 +53,11 @@ function Module:Init()
 		Label = "Squeakinator: 1 hit",
 		Color = Color3.fromRGB(120, 180, 255),
 		Diameter = 2.4,
+		IsWeapon = true,
 		Collect = function(runner: Runner)
 			-- Found weapons work once and stay in this game.
 			RunnerServerService:SetHammerCharges(runner, runner.HammerCharges + 1)
+			playPickup(runner)
 			return true
 		end,
 	})
@@ -75,6 +81,7 @@ function Module:Init()
 		Diameter = 1.8,
 		Collect = function(runner: Runner)
 			RunnerServerService:Boost(runner, BOOST_SECONDS)
+			playPickup(runner)
 			return true
 		end,
 	})
@@ -82,8 +89,10 @@ function Module:Init()
 		Label = "Fizz Zapper: 1 zap",
 		Color = Color3.fromRGB(80, 255, 200),
 		Diameter = 2.4,
+		IsWeapon = true,
 		Collect = function(runner: Runner)
 			RunnerServerService:SetRayShots(runner, runner.RayShots + 1)
+			playPickup(runner)
 			return true
 		end,
 	})

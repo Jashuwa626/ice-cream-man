@@ -39,7 +39,6 @@ export type HillTheme = {
 	Summit: Surface,
 	Goal: Surface,
 	Bump: Surface,
-	BumpStripe: Surface,
 	-- Each hut takes the next flavor: its walls, then its scoop roof.
 	HutWalls: { Color3 },
 	HutScoops: { Color3 },

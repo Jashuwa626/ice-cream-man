@@ -11,6 +11,9 @@ const GrappleClientService = require(
 const KnockoutClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/KnockoutClientService"
 )
+const RollClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/RollSystem/SystemPackage/RollClientService"
+)
 const RocketClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/ArsenalSystem/SystemPackage/RocketClientService"
 )
@@ -20,9 +23,11 @@ const RunnerClientService = require(
 const SceneryClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/ScenerySystem/SystemPackage/SceneryClientService"
 )
+const SoundCatalog = require("@game/ServerScriptService/Modules/Utilities/SoundCatalog")
 const VehicleWobbleClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleWobbleClientService"
 )
+const loopSound = require("@game/ServerScriptService/Modules/Utilities/loopSound")
 const playSound = require("@game/ServerScriptService/Modules/Utilities/playSound")
 
 const PINK = Color3.fromRGB(255, 120, 170)
@@ -34,7 +39,17 @@ const FLAME = Color3.fromRGB(255, 138, 60)
 const LEAF = Color3.fromRGB(110, 206, 70)
 const CANDY = { PINK, YELLOW, MINT, WHITE }
 
+const SKIN = Color3.fromRGB(242, 196, 158)
+
 const RAY_CHARGE_SECONDS = 1.2
+const RAY_CHARGE_RISE = 1.5 -- how much the hum climbs by the time the shot is ready
+const DEFAULT_HONK = "Honk"
+const HONKS: { [string]: string? } = {
+	ScoopBuggy = "HonkBuggy",
+	BigDipper = "HonkHauler",
+	SundaeTank = "HonkTank",
+	FireTruck = "HonkFire",
+}
 const TURBO_PUFFS = 7
 const TURBO_PUFF_SECONDS = 0.08
 const HIT_WORDS = { "BONK!", "SPLAT!", "BOING!", "SQUISH!" }
@@ -158,6 +173,40 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 			end
 		end)
 	end,
+	MinesOut = function(position)
+		playSound("Launch", position)
+		playSound("MineArm", position)
+		BurstClientService:Word(position + Vector3.yAxis * 7, "WATCH YOUR STEP!", FLAME, 1.4)
+		VehicleWobbleClientService:Kick(3)
+	end,
+	MissileFired = function(position)
+		playSound("Launch", position)
+		playSound("Rocket", position)
+		BurstClientService:Pop(position, { FLAME, YELLOW, WHITE }, 14, 12)
+		BurstClientService:Word(position + Vector3.yAxis * 5, "FWOOSH!", FLAME, 1.4)
+		VehicleWobbleClientService:Kick(5)
+	end,
+	SpeedBurst = function(position)
+		playSound("Roll", position)
+		BurstClientService:Pop(position - Vector3.yAxis * 2, { YELLOW, WHITE }, 10, 8)
+		BurstClientService:Word(position + Vector3.yAxis * 3, "ZIP!", YELLOW, 0.9)
+	end,
+	Pickup = function(position)
+		playSound("Pickup", position)
+		BurstClientService:Pop(position, { MINT, WHITE }, 8, 7)
+	end,
+	SuitPop = function(position)
+		playSound("SuitBounce", position)
+		playSound("SuitPop", position)
+		playSound("Deflate", position)
+		BurstClientService:Pop(position, { SKIN, SKIN, WHITE }, 26, 18)
+		BurstClientService:Word(position + Vector3.yAxis * 5, "BOING!", YELLOW, 1.9)
+		SceneryClientService:Jiggle(position, 2.5, 60)
+		VehicleWobbleClientService:Kick(5)
+	end,
+	CannonLoaded = function(position)
+		playSound("CannonLoad", position)
+	end,
 	Push = function(position)
 		playSound("Bonk", position)
 		BurstClientService:Pop(position, { YELLOW, WHITE }, 10, 7)
@@ -166,7 +215,9 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 	Honk = function(position)
 		local truck = workspace:FindFirstChild("Truck")
 		local chassis = truck and truck:FindFirstChild("Chassis")
-		playSound("Honk", if chassis and chassis:IsA("BasePart") then chassis else position)
+		local id = truck and truck:GetAttribute("VehicleId")
+		local honk = if typeof(id) == "string" then HONKS[id] or DEFAULT_HONK else DEFAULT_HONK
+		playSound(honk, if chassis and chassis:IsA("BasePart") then chassis else position)
 		VehicleWobbleClientService:Kick(2.5)
 		SceneryClientService:Jiggle(position, 1.5, 60)
 	end,
@@ -200,15 +251,41 @@ local function onBounced(mushroom: BasePart)
 	end
 end
 
+local tipSizes: { [BasePart]: Vector3? } = setmetatable({}, { __mode = "k" }) :: any
+local hums: { [BasePart]: Sound? } = {}
+
+-- The hum climbs until the shot is ready, so runners hear when to let go.
+local function updateHum(tip: BasePart, charge: number?)
+	local hum = hums[tip]
+	if not charge then
+		if hum then
+			hum:Destroy()
+			hums[tip] = nil
+		end
+		return
+	end
+	local playing = hum or loopSound("RayCharge", tip)
+	hums[tip] = playing
+	local entry = SoundCatalog.RayCharge
+	playing.PlaybackSpeed = entry.LowestSpeed * (1 + charge * RAY_CHARGE_RISE)
+	playing.Volume = entry.Volume * (0.45 + charge * 0.55)
+end
+
 -- The gun's tip swells and shakes as it charges, on every runner.
 local function updateRayGuns()
+	for tip in hums do
+		if not tip:IsDescendantOf(workspace) then
+			updateHum(tip, nil)
+		end
+	end
 	for _, character in workspace:GetChildren() do
 		local gun = character:FindFirstChild("RayGun")
 		local tip = gun and gun:FindFirstChild("Tip")
-		local mesh = tip and tip:FindFirstChildOfClass("SpecialMesh")
-		if not mesh then
+		if not tip or not tip:IsA("BasePart") then
 			continue
 		end
+		local size = tipSizes[tip] or tip.Size
+		tipSizes[tip] = size
 		local chargingSince = character:GetAttribute("ChargingSince")
 		if typeof(chargingSince) == "number" then
 			local charge = math.clamp(
@@ -216,10 +293,11 @@ local function updateRayGuns()
 				0,
 				1
 			)
-			mesh.Scale = Vector3.one
-				* (1 + charge * 1.6 + math.sin(os.clock() * 40) * 0.15 * charge)
+			tip.Size = size * (1 + charge * 1.2 + math.sin(os.clock() * 40) * 0.15 * charge)
+			updateHum(tip, charge)
 		else
-			mesh.Scale = Vector3.one
+			tip.Size = size
+			updateHum(tip, nil)
 		end
 	end
 end
@@ -239,6 +317,13 @@ function Module:Init()
 		playSound("Launch", position)
 		playSound("Pop", position)
 		BurstClientService:Word(position, "THWOP!", YELLOW, 0.9)
+	end)
+	RollClientService:OnRolled(function(character)
+		local root = character:FindFirstChild("HumanoidRootPart")
+		-- The figure in the hub rolls all day long.
+		if root and root:IsA("BasePart") and not character:HasTag("RollShowcase") then
+			playSound("Roll", root)
+		end
 	end)
 	RocketClientService:OnFired(function(position)
 		playSound("Rocket", position)

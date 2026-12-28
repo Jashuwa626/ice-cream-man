@@ -1,5 +1,7 @@
 --!strict
 
+const ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 const PickupServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/PickupSystem/SystemPackage/PickupServerService"
 )
@@ -110,6 +112,7 @@ function Module:Init()
 
 	PickupServerService:RegisterKind("Launcher", {
 		Label = "Rocket Launcher",
+		IsWeapon = true,
 		Color = Color3.fromRGB(255, 120, 100),
 		Diameter = 5,
 		Display = ToyBuilder.buildLauncherDisplay,
@@ -121,6 +124,7 @@ function Module:Init()
 				return false
 			end
 			RunnerServerService:SetLauncher(runner, true)
+			ReplicatedStorage.Remotes.Effect:FireAllClients("Pickup", runner.Root.Position)
 			return true
 		end,
 	})

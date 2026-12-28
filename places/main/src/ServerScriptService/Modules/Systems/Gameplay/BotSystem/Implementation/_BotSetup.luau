@@ -1,6 +1,9 @@
 --!strict
 
 const BotServerService = require("../SystemPackage/BotServerService")
+const MineServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/TrapSystem/SystemPackage/MineServerService"
+)
 const PickupServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/PickupSystem/SystemPackage/PickupServerService"
 )
@@ -26,6 +29,9 @@ function Module:Init()
 		end,
 		GetTarget = function()
 			return VehicleServerService:GetWalkingRoot() or VehicleServerService:GetChassis()
+		end,
+		GetWires = function()
+			return MineServerService:GetArmed()
 		end,
 		FindPickup = function(kind)
 			return PickupServerService:FindAvailable(kind)

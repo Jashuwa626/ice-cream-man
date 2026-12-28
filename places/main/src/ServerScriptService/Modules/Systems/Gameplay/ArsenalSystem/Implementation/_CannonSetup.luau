@@ -73,6 +73,15 @@ local function onCannonFired(player: Player)
 		RADIUS
 	)
 	task.delay(FLIGHT_SECONDS, splat, ground.Position, player)
+	local truck = chassis.Parent
+	local readyAt = truck and truck:GetAttribute("CannonReadyAt")
+	if typeof(readyAt) == "number" then
+		task.delay(readyAt - workspace:GetServerTimeNow(), function()
+			if chassis:IsDescendantOf(workspace) then
+				ReplicatedStorage.Remotes.Effect:FireAllClients("CannonLoaded", chassis.Position)
+			end
+		end)
+	end
 end
 
 function Module:Init()

@@ -3,7 +3,7 @@
 const SkillCatalog = require("./SkillCatalog")
 
 export type Points = { [string]: number? }
-export type Answer = "Ready" | "Full" | "Locked" | "NoPoints"
+export type Answer = "Ready" | "Full" | "Locked" | "NoPoints" | "Switch"
 
 -- An ordinary game pays 100 to 200, so the first level takes about one game and
 -- an ultimate skill about a dozen.
@@ -15,7 +15,14 @@ const TIER_POINTS = { 0, 3, 9 }
 local Module = {}
 
 local function getMostLevel(tree: SkillCatalog.Tree): number
-	return #tree.Skills * SkillCatalog.MostPoints + 1
+	-- All the ultimates share one set of points.
+	local count = 1
+	for _, skill in tree.Skills do
+		if skill.Tier ~= SkillCatalog.UltimateTier then
+			count += 1
+		end
+	end
+	return count * SkillCatalog.MostPoints + 1
 end
 
 --[[
@@ -35,6 +42,47 @@ function Module.getLevel(tree: SkillCatalog.Tree, exp: number): (number, number,
 		level += 1
 	end
 	return level, 0, 0
+end
+
+--[[
+	Returns the ultimate that has the player's points, if any does.
+]]
+function Module.getUltimate(tree: SkillCatalog.Tree, points: Points): SkillCatalog.Skill?
+	for _, skill in tree.Skills do
+		if skill.Tier == SkillCatalog.UltimateTier and (points[skill.Id] or 0) > 0 then
+			return skill
+		end
+	end
+	return nil
+end
+
+--[[
+	Returns the points that count when a tree's ultimates share theirs. They all go
+	to the chosen one, or without a choice to the one that has the most.
+]]
+function Module.shareUltimate(tree: SkillCatalog.Tree, points: Points, choice: string?): Points
+	local shared = table.clone(points)
+	local most = 0
+	local owner: string? = nil
+	for _, skill in tree.Skills do
+		if skill.Tier ~= SkillCatalog.UltimateTier then
+			continue
+		end
+		local count = points[skill.Id] or 0
+		if count > most then
+			most = count
+			owner = skill.Id
+		end
+		shared[skill.Id] = 0
+	end
+	local chosen = SkillCatalog.find(choice)
+	if chosen and table.find(tree.Skills, chosen) then
+		owner = chosen.Id
+	end
+	if owner then
+		shared[owner] = most
+	end
+	return shared
 end
 
 function Module.getSpent(tree: SkillCatalog.Tree, points: Points): number
@@ -70,7 +118,10 @@ function Module.check(
 	points: Points,
 	exp: number
 ): Answer
-	if (points[skill.Id] or 0) >= SkillCatalog.MostPoints then
+	local ultimate = Module.getUltimate(tree, points)
+	if skill.Tier == SkillCatalog.UltimateTier and ultimate and ultimate ~= skill then
+		return "Switch"
+	elseif (points[skill.Id] or 0) >= SkillCatalog.MostPoints then
 		return "Full"
 	elseif Module.getPointsToOpen(tree, points, skill.Tier) > 0 then
 		return "Locked"

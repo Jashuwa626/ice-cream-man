@@ -9,6 +9,9 @@ const ModelPicture = require("@game/ServerScriptService/Modules/Utilities/ModelP
 const PetModelBuilder = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/LoadoutSystem/SystemPackage/PetModelBuilder"
 )
+const SuitBuilder = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/LoadoutSystem/SystemPackage/SuitBuilder"
+)
 const ToyBuilder = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/ToyBuilder"
 )
@@ -34,6 +37,8 @@ local function buildModel(item: Item): Model?
 		return pet.Model
 	elseif item.Kind == "Gadget" then
 		return ToyBuilder.buildDisplay(item.Id)
+	elseif item.Kind == "Suit" then
+		return SuitBuilder.buildDisplay()
 	end
 	if item.Kind == "Truck" then
 		local hub = workspace:FindFirstChild("Hub")

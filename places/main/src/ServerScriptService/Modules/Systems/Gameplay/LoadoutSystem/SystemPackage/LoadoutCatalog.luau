@@ -8,7 +8,7 @@ export type Rarity = "Common" | "Uncommon" | "Rare" | "Legendary" | "Mythic" | "
 
 export type Item = {
 	Id: string,
-	Kind: "Pet" | "Gadget" | "Move" | "Truck",
+	Kind: "Pet" | "Gadget" | "Move" | "Suit" | "Truck",
 	Name: string,
 	Perk: string,
 	Color: Color3,
@@ -245,6 +245,15 @@ const ITEMS: { Item } = {
 		Perk = "Tumble out of the way! (Shift)",
 		Color = Color3.fromRGB(120, 200, 240),
 		Price = { Coins = 15000, Robux = 249 },
+		Rarity = "Mythic",
+	},
+	{
+		Id = "SumoSuit",
+		Kind = "Suit",
+		Name = "Sumo Suit",
+		Perk = "Bounces off 1 knockout! Put it on before each game",
+		Color = Color3.fromRGB(242, 196, 158),
+		Price = { Coins = 60000, Robux = 799 },
 		Rarity = "Mythic",
 	},
 }

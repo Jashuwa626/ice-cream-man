@@ -39,7 +39,7 @@ const TABS: { Tab } = { "Trucks", "Pets", "Gear", "Boxes", "Coins" }
 const TAB_KINDS: { [string]: { string }? } = {
 	Trucks = { "Truck" },
 	Pets = { "Pet" },
-	Gear = { "Gadget", "Move" },
+	Gear = { "Gadget", "Move", "Suit" },
 }
 
 local Module = {}

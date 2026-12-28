@@ -11,6 +11,11 @@ const VehicleServerService = require(
 )
 
 type Runner = RunnerServerService.Runner
+type Ultimate = {
+	Id: string,
+	-- Returns the seconds until the next one.
+	Use: (runner: Runner, amount: number) -> number,
+}
 type Victim = { Root: BasePart, Shove: (velocity: Vector3) -> () }
 
 const PUSH_RANGE = 8
@@ -19,6 +24,8 @@ const PUSH_SPEED = 20
 const PUSH_LIFT = 13
 const PUSH_COOLDOWN = 8
 const MISS_COOLDOWN = 1
+const BURST_COOLDOWN = 14
+const XRAY_COOLDOWN = 20
 -- Nobody can be shoved over and over, whoever does it.
 const SAFE_SECONDS = 4
 
@@ -75,27 +82,55 @@ local function findVictim(runner: Runner, seconds: number): (Victim?, Vector3)
 	return found, direction
 end
 
-local function push(runner: Runner)
-	local seconds = SkillServerService:GetAmount(runner.Player, "BigPush")
+local function push(runner: Runner, seconds: number): number
+	local victim, direction = findVictim(runner, seconds)
+	RunnerServerService:PlaySwing(runner)
+	if not victim then
+		return MISS_COOLDOWN
+	end
+	pushedAt[victim.Root] = os.clock()
+	victim.Shove(direction * PUSH_SPEED + Vector3.yAxis * PUSH_LIFT)
+	ReplicatedStorage.Remotes.Effect:FireAllClients("Push", victim.Root.Position)
+	return PUSH_COOLDOWN
+end
+
+const ULTIMATES: { Ultimate } = {
+	{ Id = "BigPush", Use = push },
+	{
+		Id = "SpeedBurst",
+		Use = function(runner, seconds)
+			RunnerServerService:Boost(runner, seconds)
+			ReplicatedStorage.Remotes.Effect:FireAllClients("SpeedBurst", runner.Root.Position)
+			return BURST_COOLDOWN
+		end,
+	},
+	{
+		Id = "XrayScan",
+		Use = function(runner, seconds)
+			runner.Character:SetAttribute("XrayUntil", workspace:GetServerTimeNow() + seconds)
+			return XRAY_COOLDOWN
+		end,
+	},
+}
+
+local function useUltimate(runner: Runner)
 	local now = workspace:GetServerTimeNow()
 	if
-		seconds == 0
-		or now < (readyAt[runner] or 0)
+		now < (readyAt[runner] or 0)
 		or runner.Root.Anchored
 		or runner.Humanoid.PlatformStand
 		or ReplicatedStorage.RoundState:GetAttribute("Phase") ~= "Live"
 	then
 		return
 	end
-	local victim, direction = findVictim(runner, seconds)
-	local ready = now + (if victim then PUSH_COOLDOWN else MISS_COOLDOWN)
-	readyAt[runner] = ready
-	runner.Character:SetAttribute("PushReadyAt", ready)
-	RunnerServerService:PlaySwing(runner)
-	if victim then
-		pushedAt[victim.Root] = os.clock()
-		victim.Shove(direction * PUSH_SPEED + Vector3.yAxis * PUSH_LIFT)
-		ReplicatedStorage.Remotes.Effect:FireAllClients("Push", victim.Root.Position)
+	for _, ultimate in ULTIMATES do
+		local amount = SkillServerService:GetAmount(runner.Player, ultimate.Id)
+		if amount > 0 then
+			local ready = now + ultimate.Use(runner, amount)
+			readyAt[runner] = ready
+			runner.Character:SetAttribute("UltimateReadyAt", ready)
+			return
+		end
 	end
 end
 
@@ -108,7 +143,7 @@ function Module:Init()
 			Stun = 1 - SkillServerService:GetAmount(player, "QuickRecovery") / 100,
 		})
 	end)
-	RunnerServerService:RegisterAction("Push", push)
+	RunnerServerService:RegisterAction("Ultimate", useUltimate)
 	ReplicatedStorage.RoundState:GetAttributeChangedSignal("Outcome"):Connect(function()
 		table.clear(pushedAt)
 	end)

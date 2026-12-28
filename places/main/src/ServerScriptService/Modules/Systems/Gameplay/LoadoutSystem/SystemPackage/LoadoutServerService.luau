@@ -2,7 +2,13 @@
 
 const LoadoutCatalog = require("./LoadoutCatalog")
 
-const ATTRIBUTES = { Pet = "PetId", Gadget = "GadgetId", Move = "MoveId", Truck = "VehicleId" }
+const ATTRIBUTES = {
+	Pet = "PetId",
+	Gadget = "GadgetId",
+	Move = "MoveId",
+	Suit = "SuitId",
+	Truck = "VehicleId",
+}
 
 local Module = {}
 

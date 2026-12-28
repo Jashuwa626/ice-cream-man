@@ -24,6 +24,9 @@ const RunnerClientService = require(
 const KnockoutClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/KnockoutClientService"
 )
+const SkillCatalog = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/SkillSystem/SystemPackage/SkillCatalog"
+)
 const VehicleClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleClientService"
 )
@@ -51,6 +54,12 @@ const OUTCOME_TEXT: { [string]: string? } = {
 }
 const STUCK_SECONDS = 2.5
 
+const DENIED_NEWS_SECONDS = 1.5
+const DENIED_NEWS: { [string]: string? } = {
+	TripMines = "No room for mines here!",
+	HomingMissile = "No runner in sight!",
+}
+
 local Module = {}
 
 local player = Players.LocalPlayer
@@ -73,8 +82,8 @@ type Hud = {
 	Reset: TextButton,
 	Honk: TextButton,
 	Fire: TextButton,
-	Push: TextButton,
-	Turbo: TextButton,
+	RunnerUltimate: TextButton,
+	DriverUltimate: TextButton,
 	Water: Frame,
 	WaterNeedle: Frame,
 	News: TextLabel,
@@ -168,8 +177,8 @@ local function build(): Hud
 		Reset = createSideButton("Reset", "Back to top", GOLD, 2),
 		Honk = createSideButton("Honk", "Honk", PINK, 3),
 		Fire = createSideButton("Fire", "", GOLD, 0),
-		Push = createSideButton("Push", "", PINK, 3),
-		Turbo = createSideButton("Turbo", "", PINK, 1),
+		RunnerUltimate = createSideButton("RunnerUltimate", "", PINK, 3),
+		DriverUltimate = createSideButton("DriverUltimate", "", PINK, 1),
 		Water = water,
 		WaterNeedle = waterNeedle,
 		News = news,
@@ -255,6 +264,9 @@ local function connect(hud: Hud)
 			showNews("Here comes the truck!")
 		end
 	end)
+	ReplicatedStorage.Remotes.UltimateDenied.OnClientEvent:Connect(function(id: string)
+		showNews(DENIED_NEWS[id] or "Not right now!", DENIED_NEWS_SECONDS)
+	end)
 	KnockoutClientService:OnMoment(function(moment, knockout)
 		local character = player.Character
 		local isRunner = character ~= nil and character:GetAttribute("IsRunner") == true
@@ -272,11 +284,11 @@ local function connect(hud: Hud)
 	hud.Roll.Activated:Connect(function()
 		RollClientService:TryRoll()
 	end)
-	hud.Push.Activated:Connect(function()
-		RunnerClientService:Act("Push")
+	hud.RunnerUltimate.Activated:Connect(function()
+		RunnerClientService:Act("Ultimate")
 	end)
-	hud.Turbo.Activated:Connect(function()
-		ReplicatedStorage.Remotes.Turbo:FireServer()
+	hud.DriverUltimate.Activated:Connect(function()
+		ReplicatedStorage.Remotes.DriverUltimate:FireServer()
 	end)
 	hud.Seat.Activated:Connect(function()
 		VehicleClientService:ToggleSeat()
@@ -436,21 +448,33 @@ local function updateRoll(hud: Hud, canAct: boolean)
 	hud.Roll.BackgroundTransparency = if wait > 0 then 0.5 else 0
 end
 
-local function hasSkill(id: string): boolean
-	local points = player:GetAttribute("Skill_" .. id)
-	return typeof(points) == "number" and points > 0
+local function getUltimate(role: SkillCatalog.Role): SkillCatalog.Skill?
+	local tree = SkillCatalog.getTree(role)
+	if not tree then
+		return nil
+	end
+	for _, skill in tree.Skills do
+		local points = player:GetAttribute("Skill_" .. skill.Id)
+		if skill.ButtonName and typeof(points) == "number" and points > 0 then
+			return skill
+		end
+	end
+	return nil
 end
 
 -- A button for an ultimate skill, which counts down until it is ready again.
-local function updateSkill(
+local function updateUltimate(
 	button: TextButton,
+	skill: SkillCatalog.Skill?,
 	source: Instance?,
-	attribute: string,
-	name: string,
 	key: string
 )
-	button.Visible = source ~= nil
-	local readyAt = source and source:GetAttribute(attribute)
+	button.Visible = source ~= nil and skill ~= nil
+	if not source or not skill then
+		return
+	end
+	local name = skill.ButtonName or skill.Name
+	local readyAt = source:GetAttribute("UltimateReadyAt")
 	local wait = if typeof(readyAt) == "number"
 		then math.ceil(readyAt - workspace:GetServerTimeNow())
 		else 0
@@ -531,9 +555,9 @@ local function updateDriver(hud: Hud, isDriving: boolean, isLive: boolean)
 		local sprayText = if hasTouch then "Spray" else "Spray\n(Hold F)"
 		hud.Fire.Text = if share > 0 then sprayText else "Empty!"
 	end
-	local hasTurbo = isDriving and isLive and hasSkill("Turbo")
-	updateSkill(hud.Turbo, if hasTurbo then truck else nil, "TurboReadyAt", "Turbo", "Shift")
-	local isCrowded = canSit or isStuck or hasCannon or hasHose or hasTurbo
+	local ultimate = if isDriving and isLive then getUltimate("Driver") else nil
+	updateUltimate(hud.DriverUltimate, ultimate, truck, "Shift")
+	local isCrowded = canSit or isStuck or hasCannon or hasHose or ultimate ~= nil
 	hud.Honk.Visible = isDriving and not (hasTouch and isCrowded)
 	hud.Honk.Text = if hasTouch then "Honk" else "Honk\n(H)"
 end
@@ -575,8 +599,8 @@ local function update(hud: Hud)
 		1,
 		if isInTown then -HudView.DockHeight * getScale(hud.Bottom) else -ROUND_BOTTOM
 	)
-	local canPush = isRunner and phase == "Live" and hasSkill("BigPush")
-	updateSkill(hud.Push, if canPush then character else nil, "PushReadyAt", "Push", "V")
+	local ultimate = if isRunner and phase == "Live" then getUltimate("Runner") else nil
+	updateUltimate(hud.RunnerUltimate, ultimate, character, "V")
 	updateRoll(hud, isRunner or isInTown)
 
 	hud.Status.Visible = isPlaying

@@ -3,6 +3,8 @@
 export type Saved = {
 	Exp: { [string]: number? },
 	Points: { [string]: number? },
+	-- The ultimate picked in each tree.
+	Choices: { [string]: string? },
 }
 
 local Module = {}
@@ -16,7 +18,11 @@ end
 ]]
 function Module.read(value: unknown): Saved
 	local saved = if typeof(value) == "table" then value :: any else {}
-	return { Exp = readNumbers(saved.Exp), Points = readNumbers(saved.Points) }
+	return {
+		Exp = readNumbers(saved.Exp),
+		Points = readNumbers(saved.Points),
+		Choices = if typeof(saved.Choices) == "table" then saved.Choices else {},
+	}
 end
 
 --[[

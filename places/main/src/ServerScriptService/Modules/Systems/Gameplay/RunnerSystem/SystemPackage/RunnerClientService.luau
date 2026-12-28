@@ -6,6 +6,7 @@ const RunService = game:GetService("RunService")
 const UserInputService = game:GetService("UserInputService")
 
 const RunnerItems = require("./RunnerItems")
+const playLocalSound = require("@game/ServerScriptService/Modules/Utilities/playLocalSound")
 
 export type Action =
 	"Banana"
@@ -14,7 +15,7 @@ export type Action =
 	| "ChargeRay"
 	| "FireRay"
 	| "FireRocket"
-	| "Push"
+	| "Ultimate"
 
 -- One button does everything, so phones need only it and jump. These are extras
 -- for keyboards and gamepads.
@@ -134,6 +135,7 @@ end
 
 local function holdItem(item: RunnerItems.ItemName?)
 	if item and item ~= selected then
+		playLocalSound("Equip")
 		ReplicatedStorage.Remotes.ItemSelect:FireServer(item)
 	end
 	selected = item

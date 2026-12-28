@@ -3,6 +3,7 @@
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 const CollisionGroups = require("@game/ServerScriptService/Modules/Utilities/CollisionGroups")
+const Ragdoll = require("./Ragdoll")
 const RunnerItems = require("./RunnerItems")
 const ToyBuilder = require("./ToyBuilder")
 
@@ -60,6 +61,7 @@ local Module = {}
 local runners: { Runner } = {}
 local actionHandlers: { [string]: ActionHandler? } = {}
 local downedHandlers: { (runner: Runner, byPlayer: Player?) -> () } = {}
+local rescue: ((runner: Runner, direction: Vector3) -> boolean)? = nil
 local addedHandlers: { (runner: Runner) -> () } = {}
 
 local function refreshSpeed(runner: Runner)
@@ -87,6 +89,7 @@ local function setDowned(runner: Runner, byPlayer: Player?)
 	end
 	runner.IsAlive = false
 	runner.Character:SetAttribute("IsRunner", false)
+	Ragdoll.stop(runner.Character)
 	for _, handler in downedHandlers do
 		handler(runner, byPlayer)
 	end
@@ -268,10 +271,10 @@ end
 
 --[[
 	Takes a runner out of the round. Clients send the body flying, so the server
-	only freezes it and clears it away afterward.
+	only freezes it and clears it away afterward. A rescue can keep them in.
 ]]
 function Module:KnockOut(runner: Runner, direction: Vector3, byPlayer: Player?)
-	if not runner.IsAlive then
+	if not runner.IsAlive or (rescue and rescue(runner, direction)) then
 		return
 	end
 	local character = runner.Character
@@ -328,6 +331,15 @@ function Module:Launch(runner: Runner, velocity: Vector3, stunSeconds: number?)
 			runner.Humanoid.PlatformStand = false
 		end
 	end)
+end
+
+--[[
+	Trips a runner, who flops about with loose arms and legs until they can get up.
+]]
+function Module:Topple(runner: Runner, velocity: Vector3, seconds: number)
+	Ragdoll.start(runner.Character)
+	Module:Launch(runner, velocity, seconds)
+	task.delay(seconds * runner.Training.Stun, Ragdoll.stop, runner.Character)
 end
 
 function Module:SetHammerCharges(runner: Runner, charges: number)
@@ -397,6 +409,14 @@ function Module:OnAdded(handler: (runner: Runner) -> ())
 	table.insert(addedHandlers, handler)
 end
 
+--[[
+	Sets what may save a runner from a knockout. It returns whether it did, and
+	moves them to safety itself.
+]]
+function Module:SetRescue(newRescue: (runner: Runner, direction: Vector3) -> boolean)
+	rescue = newRescue
+end
+
 function Module:SetCharging(runner: Runner, isCharging: boolean)
 	runner.ChargingSince = if isCharging then workspace:GetServerTimeNow() else nil
 	runner.Character:SetAttribute("ChargingSince", runner.ChargingSince)
@@ -426,7 +446,8 @@ function Module:IsPowered(runner: Runner): boolean
 end
 
 function Module:Boost(runner: Runner, seconds: number)
-	runner.BoostedUntil = workspace:GetServerTimeNow() + seconds
+	-- A short burst never cuts a longer one off.
+	runner.BoostedUntil = math.max(runner.BoostedUntil, workspace:GetServerTimeNow() + seconds)
 	refreshSpeed(runner)
 	task.delay(seconds + 0.05, function()
 		if runner.IsAlive then

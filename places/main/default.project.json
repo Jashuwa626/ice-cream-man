@@ -39,7 +39,8 @@
         "Settings": { "$className": "RemoteEvent" },
         "MysteryBox": { "$className": "RemoteEvent" },
         "SkillSpend": { "$className": "RemoteEvent" },
-        "Turbo": { "$className": "RemoteEvent" },
+        "DriverUltimate": { "$className": "RemoteEvent" },
+        "UltimateDenied": { "$className": "RemoteEvent" },
         "Cannon": { "$className": "RemoteEvent" },
         "CannonFire": { "$className": "RemoteEvent" },
         "HoseSpray": { "$className": "RemoteEvent" }

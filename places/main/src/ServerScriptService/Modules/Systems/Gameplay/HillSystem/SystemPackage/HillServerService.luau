@@ -37,7 +37,18 @@ const BED_GUARD_HEIGHT = 40
 const BLOOMS = { Color3.fromRGB(136, 132, 172), Color3.fromRGB(202, 188, 194) }
 const BED_SOIL = Color3.fromRGB(92, 72, 58)
 -- Bright on purpose: runners have to spot it from far down the road.
-const BOUNCE_CANVAS = Color3.fromRGB(226, 146, 48)
+const MUSHROOM_CAP = Color3.fromRGB(222, 62, 54)
+const MUSHROOM_SPOT = Color3.fromRGB(255, 246, 228)
+const MUSHROOM_STALK = Color3.fromRGB(244, 226, 196)
+const MUSHROOM_GILLS = Color3.fromRGB(214, 184, 150)
+const MUSHROOM_SPOTS = {
+	{ Turn = 0, Tilt = 0, Width = 2.4 },
+	{ Turn = 20, Tilt = 48, Width = 1.7 },
+	{ Turn = 92, Tilt = 42, Width = 1.9 },
+	{ Turn = 165, Tilt = 50, Width = 1.6 },
+	{ Turn = 236, Tilt = 40, Width = 1.8 },
+	{ Turn = 305, Tilt = 50, Width = 1.5 },
+}
 const TRAIL_FENCE_HEIGHT = 4.5
 const TRAIL_FENCE_THICKNESS = 1.2
 -- Room for the leaves that spill out of the hedges.
@@ -525,57 +536,53 @@ local function buildIsland()
 	end
 end
 
-local function buildObstacle(obstacle: HillCourse.Obstacle, theme: HillTheme)
-	local function at(height: number, along: number): CFrame
-		return onSlope(obstacle.Across, height, obstacle.Distance + along)
+-- The same red mushroom on every map, so runners know at a glance what bounces.
+local function buildMushroom(across: number, distance: number)
+	local function at(x: number, height: number, z: number): CFrame
+		return onSlope(across, 0, distance) * CFrame.new(x, height, z)
 	end
+	local folder = map :: Folder
+	Shapes.column("Stalk", 3.8, 2.8, at(0, 1.2, 0), MUSHROOM_STALK).Parent = folder
+	Shapes.puff("Stalk", Vector3.new(5.2, 1.2, 5.2), at(0, 0.2, 0), MUSHROOM_STALK).Parent = folder
+	Shapes.column("Gills", 7.2, 0.4, at(0, 2.3, 0), MUSHROOM_GILLS).Parent = folder
+	local cap = Shapes.puff("BouncePad", Vector3.new(9, 3.4, 9), at(0, 2.7, 0), MUSHROOM_CAP)
+	-- Clients bounce runners off anything with this tag.
+	cap:AddTag("BounceMushroom")
+	cap.Parent = folder
+	for _, spot in MUSHROOM_SPOTS do
+		local turn = CFrame.Angles(0, math.rad(spot.Turn), 0)
+		local tilt = CFrame.Angles(math.rad(spot.Tilt), 0, 0)
+		-- Each spot lies on the cap's own curve.
+		local x = math.sin(math.rad(spot.Tilt)) * 4.45
+		local y = math.cos(math.rad(spot.Tilt)) * 1.66
+		Shapes.puff(
+			"Spot",
+			Vector3.new(spot.Width, 0.35, spot.Width),
+			at(0, 2.7, 0) * turn * CFrame.new(0, y, x) * tilt,
+			MUSHROOM_SPOT
+		).Parent =
+			folder
+	end
+	-- A round cap would block like a square one, so two turned boxes stand in.
+	for turn = 0, 1 do
+		local body = Shapes.block(
+			"MushroomBody",
+			Vector3.new(6.4, 3, 6.4),
+			at(0, 1.5, 0) * CFrame.Angles(0, turn * math.pi / 4, 0),
+			MUSHROOM_CAP,
+			{ Transparency = 1 }
+		)
+		body.CanCollide = true
+		body.CastShadow = false
+		body.Parent = folder
+	end
+end
 
+local function buildObstacle(obstacle: HillCourse.Obstacle)
 	if obstacle.Kind == "Island" then
 		buildIsland()
-	elseif obstacle.Kind == "Bump" then
-		-- A mostly buried cylinder leaves a smooth hump for wheels to roll over.
-		local bump = addBlock("Bump", at(-3.9, 0), Vector3.new(20, 10, 10), theme.Bump)
-		bump.Shape = Enum.PartType.Cylinder
-		for stripe = -2, 2 do
-			local paint = Shapes.block(
-				"Paint",
-				Vector3.new(2, 10.06, 10.06),
-				at(-3.9, 0) * CFrame.new(stripe * 4, 0, 0),
-				theme.BumpStripe.Color
-			)
-			paint.Shape = Enum.PartType.Cylinder
-			paint.Parent = map
-		end
-	elseif obstacle.Kind == "Ramp" then
-		for _, direction in { -1, 1 } do
-			local wedge = Instance.new("WedgePart")
-			wedge.Name = "Ramp"
-			wedge.Anchored = true
-			wedge.Size = Vector3.new(13, 3, 11)
-			wedge.CFrame = at(1.5, direction * 5.5)
-				* CFrame.Angles(0, if direction == 1 then 0 else math.pi, 0)
-			wedge.Color = if direction == 1 then theme.Bump.Color else theme.BumpStripe.Color
-			wedge.Material = Enum.Material.WoodPlanks
-			wedge.Parent = map
-		end
 	else
-		-- A trampoline: canvas pulled tight over a timber frame.
-		local canvas =
-			Shapes.block("BouncePad", Vector3.new(7, 2.4, 7), at(1.6, 0), BOUNCE_CANVAS, {
-				Material = Enum.Material.Fabric,
-			})
-		-- Clients bounce runners off anything with this tag.
-		canvas:AddTag("BounceMushroom")
-		canvas.Parent = map
-		for _, side in { -1, 1 } do
-			addChunk("BounceFrame", at(1.5, side * 3.7), Vector3.new(8.6, 2.6, 1.2), theme.Post)
-			addChunk(
-				"BounceFrame",
-				at(1.5, 0) * CFrame.new(side * 3.7, 0, 0),
-				Vector3.new(1.2, 2.6, 6.2),
-				theme.Post
-			)
-		end
+		buildMushroom(obstacle.Across, obstacle.Distance)
 	end
 end
 
@@ -800,7 +807,7 @@ local function buildRoad(theme: HillTheme)
 	buildHedges(cubbies, -1, theme)
 	buildHedges(cubbies, 1, theme)
 	for _, obstacle in course.Obstacles do
-		buildObstacle(obstacle, theme)
+		buildObstacle(obstacle)
 	end
 end
 

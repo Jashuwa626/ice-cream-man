@@ -9,6 +9,9 @@ export type Skill = {
 	Effect: string, -- what a level gives, with %g for its amount
 	Amounts: { number }, -- one for each point
 	Tier: number, -- 1 to 3, left to right in the tree
+	-- Only on ultimates, which are the skills of the last tier: a name short
+	-- enough for the button that uses it.
+	ButtonName: string?,
 }
 
 export type Tree = {
@@ -72,6 +75,26 @@ local TREES: { Tree } = {
 				Effect = "Dizzy for %g seconds",
 				Amounts = { 0.5, 0.75, 1 },
 				Tier = 3,
+				ButtonName = "Push",
+			},
+			{
+				Id = "SpeedBurst",
+				Name = "Speed Burst",
+				Description = "Sprint for a moment! Ready again after 14 seconds.",
+				Effect = "%g-second sprint",
+				Amounts = { 1, 1.5, 2 },
+				Tier = 3,
+				ButtonName = "Burst",
+			},
+			{
+				Id = "XrayScan",
+				Name = "X-ray Scan",
+				Description = "See secret doors and weapons through walls! "
+					.. "Ready every 20 seconds.",
+				Effect = "Lasts %g seconds",
+				Amounts = { 3, 4, 5 },
+				Tier = 3,
+				ButtonName = "X-ray",
 			},
 		},
 	},
@@ -126,6 +149,27 @@ local TREES: { Tree } = {
 				Effect = "%g-second boost",
 				Amounts = { 0.5, 0.75, 1 },
 				Tier = 3,
+				ButtonName = "Turbo",
+			},
+			{
+				Id = "TripMines",
+				Name = "Trip Mines",
+				Description = "Throw 3 mines across the road ahead! Runners can jump the wires. "
+					.. "Ready every 30 seconds.",
+				Effect = "Up to %g damage",
+				Amounts = { 40, 50, 60 },
+				Tier = 3,
+				ButtonName = "Mines",
+			},
+			{
+				Id = "HomingMissile",
+				Name = "Homing Missile",
+				Description = "A missile that chases a runner and hurts anybody close by! "
+					.. "Ready every 30 seconds.",
+				Effect = "Up to %g damage",
+				Amounts = { 40, 50, 60 },
+				Tier = 3,
+				ButtonName = "Missile",
 			},
 		},
 	},
@@ -133,6 +177,7 @@ local TREES: { Tree } = {
 
 Module.Trees = TREES
 Module.MostPoints = 3 -- in one skill
+Module.UltimateTier = 3
 
 function Module.getTree(role: string): Tree?
 	for _, tree in TREES do
