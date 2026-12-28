@@ -50,10 +50,10 @@ Module.SuitStands = {
 Module.WatchScreen = CFrame.lookAlong(CENTER + Vector3.new(50, 0, -68), Vector3.new(-50, 0, 90))
 -- Across the ring from the watch screen.
 Module.Leaderboards = CFrame.lookAlong(CENTER + Vector3.new(-50, 0, -68), Vector3.new(50, 0, 90))
-Module.InviteStand = CENTER + Vector3.new(-33, 0, 46)
--- In view from the spawn, on the walk to the ring.
-Module.WheelStand = CFrame.lookAlong(CENTER + Vector3.new(-24, 0, 20), Vector3.new(14, 0, 24))
-Module.BigButton = CENTER + Vector3.new(17, 0, 20)
+Module.InviteStand = CENTER + Vector3.new(-20, 0, 40)
+-- One on each side of the ring, clear of the walk to it and of the boards behind.
+Module.WheelStand = CFrame.lookAlong(CENTER + Vector3.new(-31, 0, 7), Vector3.new(31, 0, 40))
+Module.BigButton = CENTER + Vector3.new(31, 0, 7)
 Module.KeyCount = 8
 
 --[[

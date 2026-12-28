@@ -123,10 +123,10 @@ local function onButton(surprise: number, pressCount: number)
 			TweenService
 				:Create(cap, TweenInfo.new(0.7, Enum.EasingStyle.Elastic), { CFrame = rest })
 				:Play()
-			SURPRISES[surprise](cap.Position + Vector3.yAxis * 6)
+			SURPRISES[surprise](cap.Position + Vector3.yAxis * 1.5)
 			if pressCount % 10 == 0 then
 				BurstClientService:Word(
-					cap.Position + Vector3.yAxis * 10,
+					cap.Position + Vector3.yAxis * 6,
 					`{pressCount} PRESSES!`,
 					WHITE,
 					1.2

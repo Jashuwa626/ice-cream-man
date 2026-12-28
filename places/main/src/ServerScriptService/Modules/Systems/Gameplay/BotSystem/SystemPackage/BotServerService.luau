@@ -98,7 +98,7 @@ const ROCKET_RANGE = 330
 -- How near a hunting bot wants to get, and how much more often than its skill
 -- says it shoots, since ending the game is the point.
 const CLOSE_RANGE = 75
-const HUNT_FIRE_SHARE = 2
+const HUNT_FIRE_SHARE = 1.2
 const DANGER_DISTANCE = 70
 const DANGER_SPEED = 14
 const COVER_DISTANCE = 26
