@@ -128,6 +128,17 @@ function Module:PlayShuffled(tracks: { Track })
 	start(tracks)
 end
 
+--[[
+	Fades the music out until something plays again.
+]]
+function Module:Stop()
+	if playlist then
+		playlist = nil
+		version += 1
+		stopCurrent()
+	end
+end
+
 local function refresh(seconds: number)
 	if current then
 		fade(current.Sound, getVolume(current.Volume), seconds)

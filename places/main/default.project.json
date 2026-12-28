@@ -24,6 +24,7 @@
         "VehicleLaunch": { "$className": "RemoteEvent" },
         "VehicleReset": { "$className": "RemoteEvent" },
         "VehicleHonk": { "$className": "RemoteEvent" },
+        "VehicleQuiet": { "$className": "RemoteEvent" },
         "RunnerKnockout": { "$className": "RemoteEvent" },
         "RunnerGrapple": { "$className": "RemoteEvent" },
         "Elimination": { "$className": "RemoteEvent" },

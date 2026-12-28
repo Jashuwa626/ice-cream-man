@@ -6,7 +6,7 @@ const SettingsRules = require("./SettingsRules")
 
 type Settings = SettingsRules.Settings
 
-const PANEL_SIZE = Vector2.new(520, 372)
+const PANEL_SIZE = Vector2.new(520, 432)
 const PANEL_COLOR = Color3.fromRGB(52, 36, 48)
 const ROW_COLOR = Color3.fromRGB(78, 58, 78)
 const CREAM = Color3.fromRGB(255, 250, 240)
@@ -73,7 +73,7 @@ local function addList(panel: Frame): ScrollingFrame
 	list.BorderSizePixel = 0
 	list.Position = UDim2.fromOffset(16, 62)
 	list.Size = UDim2.new(1, -20, 1, -70)
-	list.CanvasSize = UDim2.fromOffset(0, 5 * ROW_STEP - 6)
+	list.CanvasSize = UDim2.fromOffset(0, 6 * ROW_STEP - 6)
 	list.ScrollBarThickness = 10
 	list.Parent = panel
 	return list
@@ -146,10 +146,13 @@ function Module.open()
 		addSwitch(panel, "IsMusicMuted", "Mute music", 3, function(settings)
 			return settings.IsMusicMuted
 		end),
-		addSwitch(panel, "HasVoice", "Announcer voice", 4, function(settings)
+		addSwitch(panel, "HasMatchMusic", "Music in matches", 4, function(settings)
+			return settings.HasMatchMusic
+		end),
+		addSwitch(panel, "HasVoice", "Announcer voice", 5, function(settings)
 			return settings.HasVoice
 		end),
-		addSwitch(panel, "HasCalmCamera", "Calm camera", 5, function(settings)
+		addSwitch(panel, "HasCalmCamera", "Calm camera", 6, function(settings)
 			return settings.HasCalmCamera
 		end),
 	}

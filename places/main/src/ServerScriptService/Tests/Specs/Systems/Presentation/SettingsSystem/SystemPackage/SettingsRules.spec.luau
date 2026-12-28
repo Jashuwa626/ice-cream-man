@@ -23,6 +23,7 @@ describe("SettingsRules", function()
 			Music = 10,
 			Sounds = 10,
 			IsMusicMuted = false,
+			HasMatchMusic = false,
 			HasVoice = false,
 			HasCalmCamera = false,
 			Hotbar = "",
