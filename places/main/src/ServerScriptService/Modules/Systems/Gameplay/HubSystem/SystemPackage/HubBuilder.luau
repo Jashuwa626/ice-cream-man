@@ -17,10 +17,21 @@ const CURB_STONES = 72
 
 const LEADERBOARD_STATS = { "RunnerWins", "DriverWins", "Knockouts" }
 
+const PLACE_LABEL_DISTANCE = 75
+const ITEM_LABEL_DISTANCE = 32
+
 const LABEL_NAMES = { "Title", "Line", "Price" }
 
 const WHEEL_SLICES = 12
+const WHEEL_BULBS = 24
+const WHEEL_POLE_ACROSS = 8.8
+const WHEEL_POLE_HEIGHT = 16
 const WHEEL_RIM = Color3.fromRGB(188, 118, 60)
+const WHEEL_WAFFLE = Color3.fromRGB(226, 160, 88)
+const WHEEL_GOLD = Color3.fromRGB(238, 186, 76)
+const WHEEL_RED = Color3.fromRGB(196, 62, 74)
+const WHEEL_PINK = Color3.fromRGB(240, 150, 176)
+const WHEEL_CREAM = Color3.fromRGB(252, 242, 222)
 const WHEEL_COLORS = {
 	Color3.fromRGB(236, 140, 166),
 	Color3.fromRGB(246, 234, 214),
@@ -205,7 +216,8 @@ function Module.addLabel(
 	local rows = if hasPrice then 3 else 2
 	board.Size = UDim2.fromScale(13, rows * 1.8)
 	board.LightInfluence = 0
-	board.MaxDistance = 90
+	-- Items for sale speak up when somebody walks over, or the town is all words.
+	board.MaxDistance = if hasPrice == nil then PLACE_LABEL_DISTANCE else ITEM_LABEL_DISTANCE
 	-- A stand lies on its side, so an offset from it would point sideways.
 	local top = Instance.new("Attachment")
 	top.Parent = part
@@ -297,23 +309,119 @@ function Module.addLeaderboards(parent: Instance)
 	end
 end
 
+-- Two candy-striped poles with a line of little flags up to the cone on top.
+local function addBunting(parent: Instance, front: CFrame, top: Vector3)
+	for _, side in { -1, 1 } do
+		local pole = front * CFrame.new(side * WHEEL_POLE_ACROSS, 0, 0.6)
+		for band = 0, 6 do
+			Shapes.column(
+				"WheelPole",
+				0.9,
+				WHEEL_POLE_HEIGHT / 7,
+				pole * CFrame.new(0, WHEEL_POLE_HEIGHT / 7 * (band + 0.5), 0),
+				if band % 2 == 0 then WHEEL_RED else WHEEL_CREAM
+			).Parent =
+				parent
+		end
+		Shapes.column("WheelPoleFoot", 2.2, 0.8, pole * CFrame.new(0, 0.4, 0), WHEEL_GOLD).Parent =
+			parent
+		Shapes.puff(
+			"WheelPoleBall",
+			Vector3.one * 1.7,
+			pole * CFrame.new(0, WHEEL_POLE_HEIGHT + 0.6, 0),
+			WHEEL_GOLD
+		).Parent =
+			parent
+		local from = (pole * CFrame.new(0, WHEEL_POLE_HEIGHT - 0.2, 0)).Position
+		local to = front * (top + Vector3.xAxis * side * 1.6)
+		for flag = 1, 5 do
+			local share = (flag - 0.5) / 5
+			-- The line hangs a little in the middle.
+			local spot = from:Lerp(to, share) - Vector3.yAxis * math.sin(share * math.pi) * 0.9
+			for _, half in { -1, 1 } do
+				Shapes.wedge(
+					"WheelFlag",
+					Vector3.new(0.16, 1.6, 0.6),
+					CFrame.new(spot)
+						* front.Rotation
+						* CFrame.Angles(0, 0, math.pi)
+						* CFrame.new(half * 0.3, 0.5, 0)
+						* CFrame.Angles(0, math.rad(-90 * half), 0),
+					WHEEL_COLORS[flag % #WHEEL_COLORS + 1]
+				).Parent =
+					parent
+			end
+		end
+	end
+end
+
+local function addConeTopper(parent: Instance, foot: CFrame)
+	local pieces = {
+		Shapes.cone(
+			"WheelTopper",
+			3.2,
+			3.8,
+			foot * CFrame.new(0, 1.9, 0) * CFrame.Angles(math.pi, 0, 0),
+			WHEEL_WAFFLE
+		),
+		Shapes.column("WheelTopper", 3.3, 0.5, foot * CFrame.new(0, 3.7, 0), WHEEL_RIM),
+		Shapes.puff(
+			"WheelTopper",
+			Vector3.new(3.8, 3.1, 3.8),
+			foot * CFrame.new(0, 5, 0),
+			WHEEL_PINK
+		),
+		Shapes.puff(
+			"WheelTopper",
+			Vector3.new(2.7, 2.2, 2.7),
+			foot * CFrame.new(0, 6.9, 0),
+			WHEEL_CREAM
+		),
+		Shapes.puff("WheelTopper", Vector3.one * 1.2, foot * CFrame.new(0, 8.3, 0), WHEEL_RED),
+	}
+	for index = 0, 9 do
+		local turn = CFrame.Angles(0, index * 2.4, 0)
+			* CFrame.Angles(math.rad(40 + index % 3 * 20), 0, 0)
+		table.insert(
+			pieces,
+			Shapes.block(
+				"WheelTopper",
+				Vector3.new(0.55, 0.2, 0.2),
+				foot * CFrame.new(0, 5, 0) * turn * CFrame.new(0, 1.75, 0),
+				WHEEL_COLORS[index % #WHEEL_COLORS + 1]
+			)
+		)
+	end
+	for _, piece in pieces do
+		piece.Parent = parent
+	end
+end
+
 -- A tall prize wheel, so the first thing a newcomer sees is something to press.
 function Module.addWheelStand(parent: Instance)
 	local front = HubLayout.WheelStand
-	local hub = front * CFrame.new(0, 9, 0)
+	local hub = front * CFrame.new(0, 9.6, 0)
 	local face = hub * CFrame.Angles(math.pi / 2, 0, 0)
+	Shapes.block("WheelBase", Vector3.new(12, 0.8, 5), front * CFrame.new(0, 0.4, 1), CURB, {
+		Material = Enum.Material.Concrete,
+	}).Parent =
+		parent
+	Shapes.block("WheelBase", Vector3.new(10, 0.7, 3.6), front * CFrame.new(0, 1.1, 1), WHEEL_RED).Parent =
+		parent
 	for _, side in { -1, 1 } do
 		Shapes.block(
 			"WheelLeg",
-			Vector3.new(1, 10, 1),
-			front * CFrame.new(side * 2.4, 4.6, 1.4) * CFrame.Angles(0, 0, side * 0.24),
-			FRAME
+			Vector3.new(1.1, 9, 1.1),
+			front * CFrame.new(side * 2.4, 5.4, 1.4) * CFrame.Angles(0, 0, side * 0.24),
+			WHEEL_GOLD
 		).Parent =
 			parent
 	end
-	local rim = Shapes.column("WheelRim", 13.4, 0.8, face, WHEEL_RIM)
+	Shapes.column("WheelBack", 15.4, 0.6, face * CFrame.new(0, 0.3, 0), WHEEL_GOLD).Parent = parent
+	local rim = Shapes.column("WheelRim", 14.8, 0.8, face, WHEEL_RED)
 	rim.CanCollide = true
 	rim.Parent = parent
+	Shapes.column("WheelRimTrim", 12.9, 0.9, face, WHEEL_GOLD).Parent = parent
 	for slice = 0, WHEEL_SLICES - 1 do
 		local turn = hub * CFrame.Angles(0, 0, slice / WHEEL_SLICES * math.pi * 2)
 		local width = 6 * math.tan(math.pi / WHEEL_SLICES)
@@ -330,16 +438,52 @@ function Module.addWheelStand(parent: Instance)
 			).Parent =
 				parent
 		end
+		local coin = Shapes.column(
+			"WheelCoin",
+			1.3,
+			0.3,
+			turn * CFrame.new(0, 4.5, -0.7) * CFrame.Angles(math.pi / 2, 0, 0),
+			WHEEL_GOLD
+		)
+		coin.Parent = parent
+		local edge = turn * CFrame.Angles(0, 0, math.pi / WHEEL_SLICES)
+		Shapes.block(
+			"WheelSpoke",
+			Vector3.new(0.22, 6.2, 0.3),
+			edge * CFrame.new(0, 3.1, -0.6),
+			WHEEL_CREAM
+		).Parent =
+			parent
 	end
-	Shapes.column("WheelCap", 2, 1.4, face * CFrame.new(0, -0.4, 0), RIM).Parent = parent
-	Shapes.block(
+	for index = 0, WHEEL_BULBS - 1 do
+		local angle = index / WHEEL_BULBS * math.pi * 2
+		local bulb = Shapes.puff(
+			"WheelBulb",
+			Vector3.one * 0.75,
+			hub * CFrame.new(math.sin(angle) * 6.95, math.cos(angle) * 6.95, -0.6),
+			WHEEL_CREAM,
+			{ Material = Enum.Material.Neon }
+		)
+		bulb:SetAttribute("Index", index)
+		-- Clients make the lights run around.
+		bulb:AddTag("WheelBulb")
+		bulb.Parent = parent
+	end
+	Shapes.column("WheelCap", 2.8, 1.2, face * CFrame.new(0, -0.5, 0), WHEEL_GOLD).Parent = parent
+	Shapes.puff("WheelCherry", Vector3.new(1.9, 1.9, 1.4), hub * CFrame.new(0, 0, -1.2), WHEEL_RED).Parent =
+		parent
+	Shapes.cone(
 		"WheelPointer",
-		Vector3.new(1.3, 1.3, 0.8),
-		hub * CFrame.new(0, 7, -0.6) * CFrame.Angles(0, 0, math.pi / 4),
-		BUTTON_RED
+		2,
+		2.8,
+		hub * CFrame.new(0, 6.9, -1.2) * CFrame.Angles(math.pi, 0, 0),
+		WHEEL_CREAM
 	).Parent =
 		parent
-	Module.addLabel(rim, "Lucky wheel", "Free spins!", 8.6)
+	local top = Vector3.new(0, 16.8, 0.2)
+	addConeTopper(parent, front * CFrame.new(top))
+	addBunting(parent, front, top + Vector3.yAxis * 1.4)
+	Module.addLabel(rim, "Lucky wheel", "Free spins!", 18.6)
 	local foot = Instance.new("Attachment")
 	foot.Parent = rim
 	foot.WorldPosition = front * Vector3.new(0, 3, -2)

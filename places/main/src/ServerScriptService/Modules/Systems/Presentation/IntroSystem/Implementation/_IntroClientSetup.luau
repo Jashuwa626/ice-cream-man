@@ -21,6 +21,9 @@ type Shot = ShotClientService.Shot
 const HIDDEN_GUIS = { "Hud", "Wallet" }
 const TITLE_DELAY = 0.7
 const TITLE_SECONDS = 6
+const SHORT_TITLE_SECONDS = 3.2
+-- An intro with less time than this only has room for its first and last shot.
+const FULL_INTRO_SECONDS = 6
 const RUNNER_VIEW = 70
 
 local Module = {}
@@ -97,16 +100,27 @@ local function returnCamera()
 	end
 end
 
+local function isShort(): boolean
+	local endsAt = ReplicatedStorage.RoundState:GetAttribute("EndsAt")
+	return typeof(endsAt) == "number" and endsAt - workspace:GetServerTimeNow() < FULL_INTRO_SECONDS
+end
+
 local function playAsync()
+	local shots = getShots()
+	local titleSeconds = TITLE_SECONDS
+	if isShort() then
+		shots = { shots[1], shots[#shots] }
+		titleSeconds = SHORT_TITLE_SECONDS
+	end
 	local isStill = GuiService.ReducedMotionEnabled or SettingsClientService:Get().HasCalmCamera
 	local mapName = ReplicatedStorage.RoundState:GetAttribute("MapName")
 	setGuisShown(false)
 	task.delay(TITLE_DELAY, function()
 		if typeof(mapName) == "string" then
-			BurnTitleClientService:ShowAsync(mapName, TITLE_SECONDS, isStill)
+			BurnTitleClientService:ShowAsync(mapName, titleSeconds, isStill)
 		end
 	end)
-	ShotClientService:PlayAsync(getShots(), isStill)
+	ShotClientService:PlayAsync(shots, isStill)
 	returnCamera()
 	setGuisShown(true)
 end

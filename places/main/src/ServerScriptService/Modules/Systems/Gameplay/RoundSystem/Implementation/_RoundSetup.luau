@@ -54,6 +54,7 @@ const VehicleServerService = require(
 const HEAD_START_SECONDS = 3
 -- Keep in step with the shots in _IntroClientSetup.
 const INTRO_SECONDS = 8
+const SHORT_INTRO_SECONDS = 4.4 -- for a match of only newcomers
 const GET_READY_SECONDS = 3
 -- Eight crossings take a bit over a minute of running, so this allows roughly
 -- 13 seconds of hiding at each stop.
@@ -143,9 +144,24 @@ local function landRockets()
 	ReplicatedStorage.Remotes.Effect:FireAllClients("RocketBlast", HillLayout.LauncherPosition)
 end
 
+-- The first game is about running to the top, so a newcomer never drives.
+local function isNewcomer(player: Player): boolean
+	return player:GetAttribute("Guide") == "FirstGame"
+end
+
+local function getVeterans(players: { Player }): { Player }
+	local veterans: { Player } = {}
+	for _, player in players do
+		if not isNewcomer(player) then
+			table.insert(veterans, player)
+		end
+	end
+	return veterans
+end
+
 local function chooseDriver(players: { Player }): Player?
-	local candidates: { any } = table.clone(players) :: { any }
-	if #players == 1 then
+	local candidates: { any } = getVeterans(players) :: { any }
+	if #players == 1 or #candidates == 0 then
 		table.insert(candidates, BOT_DRIVER)
 	end
 	local choice = DriverRotation.pick(candidates, timesDriven, math.random())
@@ -232,13 +248,14 @@ local function admitLateJoiners()
 	local hasBot = BotServerService:CanTakeOver()
 	ReplicatedStorage.RoundState:SetAttribute(
 		"CanJoinLate",
-		QueueRules.canJoinLate(secondsIn, hasBot, false)
+		QueueRules.canJoinLate(secondsIn, hasBot, false, false)
 	)
 	for _, player in HubServerService:GetQueued() do
 		local canJoin = QueueRules.canJoinLate(
 			secondsIn,
 			BotServerService:CanTakeOver(),
-			hasPlayed[player.UserId] == true
+			hasPlayed[player.UserId] == true,
+			isNewcomer(player)
 		)
 		if not canJoin then
 			continue
@@ -248,7 +265,11 @@ local function admitLateJoiners()
 		local spot = if botSpot and not isEarly
 			then botSpot
 			else RunnersBox.getSpot(math.random(10))
-		if addPlayerRunner(player, spot) and not botSpot then
+		local runner = addPlayerRunner(player, spot)
+		if runner and not isEarly then
+			RunnerServerService:Shield(runner, RETURN_SAFE_SECONDS)
+		end
+		if runner and not botSpot then
 			runnerTotal += 1
 		end
 	end
@@ -323,8 +344,9 @@ local function playRoundAsync(players: { Player })
 	ReplicatedStorage.RoundState:SetAttribute("IsDriverAway", nil)
 
 	RunnerServerService:SetPlayersFrozen(true)
-	RoundServerService:SetPhase("Intro", INTRO_SECONDS)
-	task.wait(INTRO_SECONDS)
+	local introSeconds = if #getVeterans(players) == 0 then SHORT_INTRO_SECONDS else INTRO_SECONDS
+	RoundServerService:SetPhase("Intro", introSeconds)
+	task.wait(introSeconds)
 	RunnerServerService:SetPlayersFrozen(false)
 	RoundServerService:SetPhase("GetReady", GET_READY_SECONDS)
 	task.wait(GET_READY_SECONDS)
@@ -359,8 +381,12 @@ local function gatherPlayersAsync(): { Player }
 		end
 		local endsAt = math.huge
 		while #HubServerService:GetQueued() > 0 do
-			local longest =
-				QueueRules.getCountdown(#HubServerService:GetQueued(), #HubServerService:GetInHub())
+			local queued = HubServerService:GetQueued()
+			local longest = QueueRules.getCountdown(
+				#queued,
+				#HubServerService:GetInHub(),
+				#getVeterans(queued) < #queued
+			)
 			if endsAt - os.clock() > longest then
 				endsAt = os.clock() + longest
 				RoundServerService:SetPhase("Countdown", longest)

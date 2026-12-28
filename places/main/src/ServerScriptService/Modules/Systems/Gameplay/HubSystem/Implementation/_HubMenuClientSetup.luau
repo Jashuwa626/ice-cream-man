@@ -4,8 +4,8 @@ const Players = game:GetService("Players")
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 
-const CollectionPanel = require(
-	"@game/ServerScriptService/Modules/Systems/Economy/MysteryBoxSystem/Implementation/CollectionPanel"
+const LoadoutPanel = require(
+	"@game/ServerScriptService/Modules/Systems/Economy/MysteryBoxSystem/Implementation/LoadoutPanel"
 )
 const FreeBoxRules = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/MysteryBoxSystem/SystemPackage/FreeBoxRules"
@@ -17,9 +17,7 @@ const MenuIcons = require("./MenuIcons")
 const ModalPanel = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/HudSystem/SystemPackage/ModalPanel"
 )
-const QuestPanel = require(
-	"@game/ServerScriptService/Modules/Systems/Progression/QuestSystem/Implementation/QuestPanel"
-)
+const RewardsPanel = require("./RewardsPanel")
 const SettingsPanel = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/SettingsSystem/SystemPackage/SettingsPanel"
 )
@@ -39,15 +37,14 @@ const WheelPanel = require(
 const GOLD = Color3.fromRGB(255, 205, 84)
 const GREEN = Color3.fromRGB(150, 240, 150)
 const MINT = Color3.fromRGB(146, 219, 205)
-const LILAC = Color3.fromRGB(200, 176, 250)
 const SKY = Color3.fromRGB(150, 200, 250)
 const RED = Color3.fromRGB(226, 60, 74)
 const PINK = Color3.fromRGB(255, 160, 185)
-const PEACH = Color3.fromRGB(255, 190, 150)
 const CREAM = Color3.fromRGB(250, 232, 206)
 
-const BUTTON_WIDTH = 74
-const PLAY_WIDTH = 116
+const BUTTON_WIDTH = 88
+const PLAY_WIDTH = 140
+const GEAR_SIZE = 46
 
 local Module = {}
 
@@ -58,15 +55,7 @@ local function isInHub(): boolean
 	return activity == "Hub" or activity == "Queued"
 end
 
-local function toggle(name: string, open: () -> ())
-	if ModalPanel.isOpen(name) then
-		ModalPanel.close()
-	else
-		open()
-	end
-end
-
--- A red dot for something that waits: skill points to spend, or boxes to open.
+-- A red dot for something to collect right now, never just for news.
 local function addBadge(button: TextButton, width: number): TextLabel
 	local badge = Instance.new("TextLabel")
 	badge.Name = "Badge"
@@ -94,6 +83,31 @@ local function hasFreeBox(): boolean
 				workspace:GetServerTimeNow()
 			)
 			<= 0
+end
+
+local function countBoxes(): number
+	local boxes = player:GetAttribute("Boxes")
+	return if typeof(boxes) == "number" then boxes else 0
+end
+
+-- Hardly anybody needs settings, so they are a small gear by the mute button.
+local function addGear(gui: ScreenGui)
+	local gear = HudView.createButton({
+		Name = "Settings",
+		Text = "",
+		Size = UDim2.fromOffset(GEAR_SIZE, GEAR_SIZE),
+		Color = CREAM,
+	}, gui)
+	local icon = MenuIcons.add("Settings", gear)
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Position = UDim2.fromScale(0.5, 0.5)
+	icon.Size = UDim2.fromScale(0.72, 0.72)
+	HudView.observeTouch(function(hasTouch)
+		gear.AnchorPoint = Vector2.new(0, if hasTouch then 0 else 1)
+		gear.Position = if hasTouch then UDim2.fromOffset(12, 60) else UDim2.new(0, 12, 1, -64)
+	end)
+	gear.Visible = true
+	gear.Activated:Connect(SettingsPanel.open)
 end
 
 local function build()
@@ -128,20 +142,12 @@ local function build()
 		button.Parent = row
 		return button, word
 	end
-	add("Shop", "Shop", MINT, function()
-		toggle("Shop", function()
-			ShopPanel.open("Trucks")
-		end)
+	-- Few buttons, with the big one in the middle, so there is nothing to search.
+	local shop = add("Shop", "Shop", MINT, function()
+		-- The badge is about boxes, so while it shows, the shop opens on them.
+		ShopPanel.open(if hasFreeBox() or countBoxes() > 0 then "Boxes" else "Trucks")
 	end)
-	local boxes = add("Boxes", "Boxes", LILAC, function()
-		toggle("Shop", function()
-			ShopPanel.open("Boxes")
-		end)
-	end)
-	local wheel = add("Wheel", "Spin", PINK, function()
-		toggle("Wheel", WheelPanel.open)
-	end)
-	add("MyStuff", "My stuff", CREAM, CollectionPanel.toggle)
+	add("Loadout", "Loadout", CREAM, LoadoutPanel.toggle)
 	local play, playWord = add("Play", "Play", GOLD, function()
 		ModalPanel.close()
 		if player:GetAttribute("Activity") == "Hub" then
@@ -149,19 +155,14 @@ local function build()
 		end
 	end)
 	playWord.TextSize = 19
-	local quests = add("Quests", "Quests", PEACH, function()
-		toggle("Quests", QuestPanel.open)
+	local rewards = add("Rewards", "Rewards", PINK, function()
+		RewardsPanel.open("Wheel")
 	end)
-	local skills = add("Skills", "Skills", SKY, function()
-		toggle("Skills", SkillPanel.open)
-	end)
-	add("Settings", "Settings", PINK, function()
-		toggle("Settings", SettingsPanel.open)
-	end)
+	local skills = add("Skills", "Skills", SKY, SkillPanel.open)
+	addGear(gui)
 	local skillBadge = addBadge(skills, 24)
-	local questBadge = addBadge(quests, 24)
-	local boxBadge = addBadge(boxes, 44)
-	local wheelBadge = addBadge(wheel, 24)
+	local shopBadge = addBadge(shop, 44)
+	local rewardBadge = addBadge(rewards, 24)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	RunService.Heartbeat:Connect(function()
@@ -172,23 +173,19 @@ local function build()
 		local isQueued = player:GetAttribute("Activity") == "Queued"
 		playWord.Text = if isQueued then "You're in!" else "Play"
 		play.BackgroundColor3 = if isQueued then GREEN else GOLD
-		local savedBoxes = player:GetAttribute("Boxes")
-		local boxCount = if typeof(savedBoxes) == "number" then savedBoxes else 0
+		local boxCount = countBoxes()
 		local spins = WheelPanel.countSpins()
-		wheelBadge.Visible = spins > 0
-		wheelBadge.Text = tostring(spins)
+		rewardBadge.Visible = spins > 0
+		rewardBadge.Text = tostring(spins)
 		local isFree = hasFreeBox()
-		boxBadge.Visible = isFree or boxCount > 0
-		boxBadge.Text = if isFree then "Free!" else tostring(boxCount)
-		boxBadge.Size = UDim2.fromOffset(if isFree or boxCount > 9 then 44 else 24, 24)
+		shopBadge.Visible = isFree or boxCount > 0
+		shopBadge.Text = if isFree then "Free!" else tostring(boxCount)
+		shopBadge.Size = UDim2.fromOffset(if isFree or boxCount > 9 then 44 else 24, 24)
 	end)
 	local function refreshBadge()
 		local unspent = SkillPanel.countUnspent()
 		skillBadge.Text = tostring(unspent)
 		skillBadge.Visible = unspent > 0
-		local open = QuestPanel.countOpen()
-		questBadge.Text = tostring(open)
-		questBadge.Visible = open > 0
 	end
 	player.AttributeChanged:Connect(refreshBadge)
 	refreshBadge()

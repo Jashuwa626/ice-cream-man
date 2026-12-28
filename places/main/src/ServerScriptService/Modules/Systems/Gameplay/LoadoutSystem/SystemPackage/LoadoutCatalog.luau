@@ -60,7 +60,7 @@ const ITEMS: { Item } = {
 		Id = "BooBubble",
 		Kind = "Pet",
 		Name = "Boo Bubble",
-		Perk = "Vanishes when the truck is close",
+		Perk = "Turn invisible for 5 seconds. A close truck sees you!",
 		Color = Color3.fromRGB(90, 170, 255),
 		Price = { Coins = 70000, Robux = 899 },
 		Rarity = "Transcendent",

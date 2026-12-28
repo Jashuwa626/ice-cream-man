@@ -15,12 +15,16 @@ export type ShopItem = {
 	Equip: (player: Player) -> (),
 }
 
+-- Gives a player what they paid for. Returns whether it is saved.
+export type Grant = (player: Player) -> boolean
+
 const NOT_OPEN_TEXT = "Robux buying opens when the game does!"
 
 local Module = {}
 
 local items: { [string]: ShopItem? } = {}
 local itemsByPass: { [number]: ShopItem? } = {}
+local grantsByProduct: { [number]: Grant? } = {}
 
 local function grantPassesAsync(player: Player)
 	for passId, item in itemsByPass do
@@ -42,6 +46,14 @@ function Module:Register(item: ShopItem)
 	if item.Price and item.Price.GamePassId then
 		itemsByPass[item.Price.GamePassId] = item
 	end
+end
+
+--[[
+	Adds a product that is not coins. Granting twice must do no harm, because
+	Roblox can send a receipt again.
+]]
+function Module:RegisterProduct(productId: number, grant: Grant)
+	grantsByProduct[productId] = grant
 end
 
 --[[
@@ -114,11 +126,18 @@ function Module:Init()
 	MarketplaceService.ProcessReceipt = function(receipt: { [string]: any })
 		local pack = CoinPacks.findByProduct(receipt.ProductId)
 		local player = Players:GetPlayerByUserId(receipt.PlayerId)
+		local grant = grantsByProduct[receipt.ProductId]
 		-- Without a grant, Roblox sends the receipt again the next time they play.
-		if not pack or not player then
+		if not player then
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
-		return if WalletServerService:AddPurchaseAsync(player, receipt.PurchaseId, pack.Coins)
+		local isSaved = false
+		if pack then
+			isSaved = WalletServerService:AddPurchaseAsync(player, receipt.PurchaseId, pack.Coins)
+		elseif grant then
+			isSaved = grant(player)
+		end
+		return if isSaved
 			then Enum.ProductPurchaseDecision.PurchaseGranted
 			else Enum.ProductPurchaseDecision.NotProcessedYet
 	end

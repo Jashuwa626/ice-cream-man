@@ -39,7 +39,7 @@ Module.GadgetStands = {
 	CENTER + Vector3.new(-16, 0, -54),
 	CENTER + Vector3.new(16, 0, -54),
 }
--- By the walk to the ring, across from the invite stand.
+-- By the walk to the ring, across from the guide.
 Module.MoveStands = {
 	CENTER + Vector3.new(20, 0, 40),
 }
@@ -52,7 +52,9 @@ Module.SuitStands = {
 Module.WatchScreen = CFrame.lookAlong(CENTER + Vector3.new(50, 0, -68), Vector3.new(-50, 0, 90))
 -- Across the ring from the watch screen.
 Module.Leaderboards = CFrame.lookAlong(CENTER + Vector3.new(-50, 0, -68), Vector3.new(50, 0, 90))
-Module.InviteStand = CENTER + Vector3.new(-20, 0, 40)
+Module.InviteStand = CENTER + Vector3.new(-31, 0, 47)
+-- Near the spawn, to the left of the wheel so it hides nothing.
+Module.GuideStand = CENTER + Vector3.new(-20, 0, 42)
 -- One on each side of the ring, clear of the walk to it and of the boards behind.
 Module.WheelStand = CFrame.lookAlong(CENTER + Vector3.new(-31, 0, 7), Vector3.new(31, 0, 40))
 Module.BigButton = CENTER + Vector3.new(31, 0, 7)

@@ -7,6 +7,8 @@ export type Saved = {
 	-- Numbers that only grow, such as the Unix time something last happened.
 	Marks: { [string]: number? }?,
 	Boxes: number?, -- mystery boxes nobody opened yet
+	-- What was equipped last, by slot. A slot left empty on purpose holds "".
+	Loadout: { [string]: string? }?,
 }
 
 -- Roblox only sends a receipt again until it is accepted, so old ones can go.

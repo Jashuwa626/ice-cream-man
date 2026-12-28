@@ -40,6 +40,7 @@
         "Shop": { "$className": "RemoteEvent" },
         "Settings": { "$className": "RemoteEvent" },
         "Wheel": { "$className": "RemoteEvent" },
+        "Guide": { "$className": "RemoteEvent" },
         "ItemLevel": { "$className": "RemoteEvent" },
         "HubToy": { "$className": "RemoteEvent" },
         "MysteryBox": { "$className": "RemoteEvent" },
