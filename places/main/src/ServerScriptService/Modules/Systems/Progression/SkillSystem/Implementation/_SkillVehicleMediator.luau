@@ -2,6 +2,9 @@
 
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+const HillCourse = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillCourse"
+)
 const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
 )
@@ -44,6 +47,7 @@ type Ultimate = {
 	-- Returns false when there is nowhere for it to go, which costs nothing.
 	Use: (player: Player, chassis: BasePart, amount: number) -> boolean,
 }
+const MINES_OFF_TERRACE = HillCourse.TerraceDepth / 2 + 3
 
 local Module = {}
 
@@ -86,8 +90,16 @@ local function layMines(player: Player, chassis: BasePart, damage: number): bool
 	then
 		return false
 	end
+	local reach = HillLayout.getRampWidth() / 2 - MineRules.Spacing * 1.5
+	local middle = math.clamp(spot.X, -reach, reach)
+	-- Short of a row of houses rather than inside it.
+	for _, terrace in HillCourse.getCurrent().Terraces do
+		if math.abs(distance - terrace.Distance) < MINES_OFF_TERRACE then
+			distance = terrace.Distance + (if isUphill then -1 else 1) * MINES_OFF_TERRACE
+		end
+	end
 	for index = -1, 1 do
-		local position = HillLayout.toWorld(index * MineRules.Spacing, 0, distance)
+		local position = HillLayout.toWorld(middle + index * MineRules.Spacing, 0, distance)
 		MineServerService:Lay(
 			chassis.CFrame,
 			CFrame.new(position) * HillLayout.HillCFrame.Rotation,

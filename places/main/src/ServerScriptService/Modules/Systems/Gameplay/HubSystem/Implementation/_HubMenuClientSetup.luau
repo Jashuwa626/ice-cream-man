@@ -32,6 +32,9 @@ const SkillPanel = require(
 const SpectateClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/SpectateSystem/SystemPackage/SpectateClientService"
 )
+const WheelPanel = require(
+	"@game/ServerScriptService/Modules/Systems/Economy/WheelSystem/Implementation/WheelPanel"
+)
 
 const GOLD = Color3.fromRGB(255, 205, 84)
 const GREEN = Color3.fromRGB(150, 240, 150)
@@ -135,6 +138,9 @@ local function build()
 			ShopPanel.open("Boxes")
 		end)
 	end)
+	local wheel = add("Wheel", "Spin", PINK, function()
+		toggle("Wheel", WheelPanel.open)
+	end)
 	add("MyStuff", "My stuff", CREAM, CollectionPanel.toggle)
 	local play, playWord = add("Play", "Play", GOLD, function()
 		ModalPanel.close()
@@ -155,6 +161,7 @@ local function build()
 	local skillBadge = addBadge(skills, 24)
 	local questBadge = addBadge(quests, 24)
 	local boxBadge = addBadge(boxes, 44)
+	local wheelBadge = addBadge(wheel, 24)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	RunService.Heartbeat:Connect(function()
@@ -167,6 +174,9 @@ local function build()
 		play.BackgroundColor3 = if isQueued then GREEN else GOLD
 		local savedBoxes = player:GetAttribute("Boxes")
 		local boxCount = if typeof(savedBoxes) == "number" then savedBoxes else 0
+		local spins = WheelPanel.countSpins()
+		wheelBadge.Visible = spins > 0
+		wheelBadge.Text = tostring(spins)
 		local isFree = hasFreeBox()
 		boxBadge.Visible = isFree or boxCount > 0
 		boxBadge.Text = if isFree then "Free!" else tostring(boxCount)

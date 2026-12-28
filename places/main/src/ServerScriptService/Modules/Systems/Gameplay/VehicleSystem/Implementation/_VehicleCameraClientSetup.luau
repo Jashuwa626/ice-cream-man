@@ -12,7 +12,7 @@ local Module = {}
 -- Trees and havens stand right past the road's edge, and a camera out there
 -- would look at the back of them instead of the truck.
 local function keepOverRoad(position: Vector3): Vector3
-	local halfWidth = HillLayout.RampWidth / 2
+	local halfWidth = HillLayout.getRampWidth() / 2
 	if position.Z > 0 then
 		halfWidth = HillLayout.BaseHalfWidth
 	elseif HillLayout.hasCrossed(position) then

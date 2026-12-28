@@ -250,13 +250,13 @@ function Module:GetAlive(): { Runner }
 end
 
 --[[
-	Holds every runner in place, or lets them all go.
+	Holds every player in place, or lets them all go. The rest look after
+	themselves.
 ]]
-function Module:SetFrozen(isFrozen: boolean)
+function Module:SetPlayersFrozen(isFrozen: boolean)
 	for _, runner in Module:GetAlive() do
-		runner.Root.Anchored = isFrozen
-		if not isFrozen and not runner.Player then
-			runner.Root:SetNetworkOwner(nil)
+		if runner.Player then
+			runner.Root.Anchored = isFrozen
 		end
 	end
 end

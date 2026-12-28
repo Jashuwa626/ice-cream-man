@@ -41,6 +41,7 @@ const TOUCH_BUTTON_SIZE = UDim2.fromOffset(104, 60)
 const CHOICE_BUTTON_SIZE = UDim2.fromOffset(176, 60)
 
 const ROUND_BOTTOM = 16
+const ROCKET_NOTICE_SECONDS = 45
 const NEWS_SECONDS = 2.5
 const CLIMB_NEWS_SECONDS = 6
 const RAY_CHARGE_SECONDS = 1.2
@@ -257,6 +258,11 @@ local function connect(hud: Hud)
 			showNews(`{leader} made it to the top!`)
 		end
 	end)
+	ReplicatedStorage.RoundState:GetAttributeChangedSignal("HasRockets"):Connect(function()
+		if ReplicatedStorage.RoundState:GetAttribute("HasRockets") and not isInHub() then
+			showNews("The rockets have landed!")
+		end
+	end)
 	ReplicatedStorage.RoundState:GetAttributeChangedSignal("Phase"):Connect(function()
 		local character = player.Character
 		local isLive = ReplicatedStorage.RoundState:GetAttribute("Phase") == "Live"
@@ -367,6 +373,13 @@ local function getGoalText(phase: unknown, isDriving: boolean, isRunner: boolean
 	if character and character:GetAttribute("HasLauncher") then
 		return "Blow up the driver!"
 	end
+	local rocketsAt = ReplicatedStorage.RoundState:GetAttribute("RocketsAt")
+	local wait = if typeof(rocketsAt) == "number"
+		then math.ceil(rocketsAt - workspace:GetServerTimeNow())
+		else 0
+	if wait > 0 and wait <= ROCKET_NOTICE_SECONDS then
+		return `Reach the top! Rockets land in {wait}`
+	end
 	return if hunter
 		then "Get to the top and grab a rocket launcher!"
 		else "Hide, dash, and reach the top!"
@@ -374,8 +387,9 @@ end
 
 local function updateTimer(hud: Hud, phase: unknown)
 	local endsAt = ReplicatedStorage.RoundState:GetAttribute("EndsAt")
-	-- Only the lobby counts down out loud.
-	if typeof(endsAt) ~= "number" or phase == "HeadStart" or phase == "Intro" then
+	-- The start has a countdown of its own.
+	local isStarting = phase == "Intro" or phase == "GetReady" or phase == "HeadStart"
+	if typeof(endsAt) ~= "number" or isStarting then
 		hud.Timer.Visible = false
 		return
 	end

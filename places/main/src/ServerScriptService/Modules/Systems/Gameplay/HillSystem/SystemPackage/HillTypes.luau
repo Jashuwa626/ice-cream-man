@@ -26,7 +26,7 @@ export type ShopKind =
 export type HillTheme = {
 	Id: string, -- clients pick the scenery by it
 	Name: string,
-	Style: "Forest" | "Beach" | "City" | "Volcano",
+	Style: "Forest" | "Beach" | "City" | "Volcano" | "Town",
 	BaseGround: Surface, -- around the start area
 	BaseFloor: Surface,
 	Grass: Surface,

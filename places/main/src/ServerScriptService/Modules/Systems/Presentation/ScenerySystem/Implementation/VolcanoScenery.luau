@@ -440,7 +440,7 @@ local function addCrack(group: Group, spot: Vector3)
 		local length = random:NextNumber(4, 8)
 		local x = from.X + math.cos(heading) * length
 		local z = from.Z + math.sin(heading) * length
-		if isBlocked(x, z, 0) or math.abs(x) < HillLayout.RampWidth / 2 + 6 then
+		if isBlocked(x, z, 0) or math.abs(x) < HillLayout.getRampWidth() / 2 + 6 then
 			return
 		end
 		local to = getGround(x, z)

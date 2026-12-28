@@ -2,7 +2,6 @@
 
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
-const TweenService = game:GetService("TweenService")
 
 const BurstClientService = require("../SystemPackage/BurstClientService")
 const GrappleClientService = require(
@@ -16,9 +15,6 @@ const RollClientService = require(
 )
 const RocketClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/ArsenalSystem/SystemPackage/RocketClientService"
-)
-const RunnerClientService = require(
-	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/RunnerClientService"
 )
 const SceneryClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/ScenerySystem/SystemPackage/SceneryClientService"
@@ -239,18 +235,6 @@ local function onKnockoutMoment(moment: string, knockout: KnockoutClientService.
 	end
 end
 
-local function onBounced(mushroom: BasePart)
-	playSound("Mushroom", mushroom)
-	BurstClientService:Pop(mushroom.Position, { PINK, WHITE }, 7, 7)
-	local mesh = mushroom:FindFirstChildOfClass("SpecialMesh")
-	if mesh then
-		mesh.Scale = Vector3.new(1.35, 0.45, 1.35)
-		TweenService
-			:Create(mesh, TweenInfo.new(0.7, Enum.EasingStyle.Elastic), { Scale = Vector3.one })
-			:Play()
-	end
-end
-
 local tipSizes: { [BasePart]: Vector3? } = setmetatable({}, { __mode = "k" }) :: any
 local hums: { [BasePart]: Sound? } = {}
 
@@ -312,7 +296,6 @@ function Module:Init()
 		end
 	)
 	KnockoutClientService:OnMoment(onKnockoutMoment)
-	RunnerClientService:OnBounced(onBounced)
 	GrappleClientService:OnLatched(function(position)
 		playSound("Launch", position)
 		playSound("Pop", position)

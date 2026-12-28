@@ -46,13 +46,10 @@ const STEP_KEYS: { [Enum.KeyCode]: number? } = {
 }
 
 const AIM_DISTANCE = 600
-const MUSHROOM_BOUNCE = 62
-const MUSHROOM_COOLDOWN = 0.5
 
 local Module = {}
 
 local player = Players.LocalPlayer
-local lastBounceAt = 0
 local isTriggerHeld = false
 local lastRunner: Humanoid? = nil
 local holdHandlers: { [Action]: ((isHeld: boolean) -> ())? } = {}
@@ -60,7 +57,6 @@ local heldAction: Action? = nil
 local selected: RunnerItems.ItemName? = nil
 local lastCounts: RunnerItems.Counts = {}
 local order = RunnerItems.readOrder("")
-local bouncedHandlers: { (mushroom: BasePart) -> () } = {}
 
 local function getRunnerHumanoid(): Humanoid?
 	local character = player.Character
@@ -94,31 +90,6 @@ local function onLaunch(velocity: Vector3, stunSeconds: number)
 		humanoid.PlatformStand = false
 		humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
 	end)
-end
-
-local function bounceOffMushrooms()
-	local humanoid = getRunnerHumanoid()
-	local root = humanoid and humanoid.RootPart
-	local hill = workspace:FindFirstChild("Hill")
-	if not humanoid or not root or not hill or os.clock() - lastBounceAt < MUSHROOM_COOLDOWN then
-		return
-	end
-	for _, mushroom in hill:GetChildren() do
-		if not mushroom:IsA("BasePart") or not mushroom:HasTag("BounceMushroom") then
-			continue
-		end
-		local offset = mushroom.CFrame:PointToObjectSpace(root.Position)
-		local isOver = (offset * Vector3.new(1, 0, 1)).Magnitude < mushroom.Size.X / 2 + 0.5
-		if isOver and offset.Y > -3 and offset.Y < 5.5 then
-			lastBounceAt = os.clock()
-			local velocity = root.AssemblyLinearVelocity
-			root.AssemblyLinearVelocity = Vector3.new(velocity.X, MUSHROOM_BOUNCE, velocity.Z)
-			humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
-			for _, handler in bouncedHandlers do
-				handler(mushroom)
-			end
-		end
-	end
 end
 
 -- Runners arrive from the hub with the camera wherever it was, so it is turned
@@ -309,16 +280,11 @@ function Module:SetTriggerHeld(isHeld: boolean)
 	end
 end
 
-function Module:OnBounced(handler: (mushroom: BasePart) -> ())
-	table.insert(bouncedHandlers, handler)
-end
-
 function Module:Init()
 	ReplicatedStorage.Remotes.RunnerLaunch.OnClientEvent:Connect(onLaunch)
 	RunService.Heartbeat:Connect(function()
 		spectate()
 		faceUphill()
-		bounceOffMushrooms()
 		updateItems()
 	end)
 

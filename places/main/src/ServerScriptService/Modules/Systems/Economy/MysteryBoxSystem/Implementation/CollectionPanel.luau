@@ -6,6 +6,12 @@ const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const BoxRules = require("../SystemPackage/BoxRules")
 const EquippedItems = require("./EquippedItems")
 const ItemCard = require("./_ItemCard")
+const ItemLevelRules = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/ItemLevelSystem/SystemPackage/ItemLevelRules"
+)
+const LevelBadge = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/ItemLevelSystem/Implementation/LevelBadge"
+)
 const ModalPanel = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/HudSystem/SystemPackage/ModalPanel"
 )
@@ -131,6 +137,7 @@ local function addCards(items: { Item }, page: Frame)
 	list.Parent = page
 
 	local cards: { [Item]: TextButton } = {}
+	local refreshLevels: { () -> () } = {}
 	for _, item in items do
 		local card = ItemCard.build(item, "", list)
 		card.LayoutOrder = getOrder(item)
@@ -146,11 +153,17 @@ local function addCards(items: { Item }, page: Frame)
 				ReplicatedStorage.Remotes.Equip:FireServer(item.Id)
 			end
 		end)
+		if ItemLevelRules.canLevel(item.Kind) then
+			table.insert(refreshLevels, LevelBadge.add(item.Id, card))
+		end
 		cards[item] = card
 	end
 	local connection = player.AttributeChanged:Connect(function()
 		for item, card in cards do
 			refreshCard(card, item)
+		end
+		for _, refreshLevel in refreshLevels do
+			refreshLevel()
 		end
 	end)
 	list.Destroying:Connect(function()

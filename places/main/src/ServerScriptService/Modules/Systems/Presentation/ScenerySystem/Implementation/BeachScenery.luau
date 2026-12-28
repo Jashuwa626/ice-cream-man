@@ -209,7 +209,7 @@ end
 local function addPalms(group: Group)
 	-- Street palms at the curb, across from each shop's door so none blocks one.
 	for _, cubby in HillLayout.getCubbies() do
-		local across = -cubby.Side * (HillLayout.RoadWidth / 2 + 1.8)
+		local across = -cubby.Side * (HillLayout.getRoadWidth() / 2 + 1.8)
 		local spot = HillLayout.toWorld(across, HillLayout.CurbHeight, cubby.Distance)
 		addPalm(group, spot, random:NextNumber(0.9, 1.1))
 		Shapes.block(
@@ -453,7 +453,7 @@ end
 
 -- A strip of plants against the seawall, broken where doors and trails open.
 local function addGreenery(group: Group)
-	local wall = HillLayout.RampWidth / 2 - 1.6
+	local wall = HillLayout.getRampWidth() / 2 - 1.6
 	for _, side in { -1, 1 } do
 		local palms = 0
 		for distance = 6, HillLayout.RampLength - 6, 4 do

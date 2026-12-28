@@ -6,14 +6,10 @@ const RunService = game:GetService("RunService")
 
 const AnnouncerClientService = require("../SystemPackage/AnnouncerClientService")
 
+-- The last seconds only boop: the numbers are spoken right before a match.
 const LINES: { [number]: string? } = {
 	[30] = "Match starting in thirty seconds!",
 	[10] = "Ten seconds! Here we go!",
-	[5] = "Five",
-	[4] = "Four",
-	[3] = "Three",
-	[2] = "Two",
-	[1] = "One",
 }
 const TOP_LINE = "Somebody made it to the top!"
 const FIRST_BEEP = 5
@@ -38,7 +34,6 @@ local function update()
 	local phase = state:GetAttribute("Phase")
 	if phase ~= lastPhase then
 		local hasStarted = lastPhase == "Countdown" and phase == "Intro"
-			or lastPhase == "HeadStart" and phase == "Live"
 		if hasStarted and Players.LocalPlayer:GetAttribute("Activity") == "Round" then
 			AnnouncerClientService:BeepGo()
 		end
@@ -59,11 +54,6 @@ end
 function Module:Start()
 	AnnouncerClientService:Prepare({
 		LINES[10] :: string,
-		LINES[3] :: string,
-		LINES[2] :: string,
-		LINES[1] :: string,
-		LINES[5] :: string,
-		LINES[4] :: string,
 		LINES[30] :: string,
 		TOP_LINE,
 	})

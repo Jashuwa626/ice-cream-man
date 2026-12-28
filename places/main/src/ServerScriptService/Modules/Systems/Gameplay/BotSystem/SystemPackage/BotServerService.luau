@@ -1,10 +1,12 @@
 --!strict
 
+const PathfindingService = game:GetService("PathfindingService")
 const Players = game:GetService("Players")
 const RunService = game:GetService("RunService")
 
 const BotDriver = require("./BotDriver")
 const BotProfiles = require("./BotProfiles")
+const BotWarmup = require("./BotWarmup")
 const HillCourse = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillCourse"
 )
@@ -26,6 +28,10 @@ export type BotRunner = {
 
 export type BotWorld = {
 	AddRunner: (character: Model) -> BotRunner?,
+	-- Whether the match has yet to start.
+	IsWaiting: () -> boolean,
+	-- Whether the rockets have landed at the top.
+	HasRockets: () -> boolean,
 	GetRunners: () -> { BotRunner },
 	GetChassis: () -> BasePart?,
 	-- The driver, in the truck or on foot.
@@ -54,9 +60,22 @@ type Bot = {
 	MouthDistance: number?, -- up the slope to the trail mouth it waits at
 	SearchCount: number, -- havens it has looked in for a driver on foot
 	MovedAt: number,
+	Goal: Vector3?, -- where it is walking, and the nearest it has been to that
+	NearestToGoal: number,
+	SnagCount: number,
+	Way: { Vector3 }, -- around whatever it got stuck on
+	Pace: number, -- seconds it means to take for the whole hill
 	WeavesUntil: number,
 	WeaveSide: number,
-	RunTrack: AnimationTrack?,
+	-- Its habits, so no two bots play alike.
+	Warmup: BotWarmup.BotWarmup?, -- until the match starts
+	StartsAt: number, -- when it reacts to the start
+	Reaction: number,
+	Lane: number, -- how far beside the middle it likes to run
+	HopChance: number, -- each think, for no reason
+	FidgetsAt: number,
+	RunTrack: AnimationTrack,
+	JumpTrack: AnimationTrack,
 }
 
 const THINK_SECONDS = 0.1
@@ -83,12 +102,31 @@ const HUNT_FIRE_SHARE = 2
 const DANGER_DISTANCE = 70
 const DANGER_SPEED = 14
 const COVER_DISTANCE = 26
-const SNAG_SECONDS = 0.5
+const SNAG_SECONDS = 0.6
+const SIDESTEP = 7
+const WAY_AGENT = { AgentRadius = 1.6, AgentHeight = 5, AgentCanJump = true }
+-- Seconds in one haven: to keep to its pace, before it goes at the first gap, and
+-- before it goes whatever the truck does.
+const PACED_STAY = 3.5
+const LONG_STAY = 5
+const LONGEST_STAY = 9
+const CLEAR_DISTANCE = 45
+const HUNTER_PACE = NumberRange.new(62, 88)
+const STRAGGLER_PACE = NumberRange.new(85, 125)
 -- Hunters accept a tighter gap in front of the truck than their skill would.
 const HUNTER_CAUTION_SHARE = 0.75
 const HUNTER_PATIENCE = NumberRange.new(0.3, 1.5)
 const STRAGGLER_PATIENCE_SHARE = 1.5
 const RUN_ANIMATION = "rbxassetid://507767714"
+const IDLE_ANIMATION = "rbxassetid://507766388"
+const JUMP_ANIMATION = "rbxassetid://507765000"
+const REACTION_SECONDS = NumberRange.new(0.05, 1.1)
+const FIDGET_SECONDS = NumberRange.new(0.7, 3.2)
+const WIDEST_LANE = 2 -- still fits through a door
+const MOST_HOPS = 0.014
+-- On a longer run a bot drifts across the road on the way.
+const DRIFT_DISTANCE = 30
+const DRIFT_ACROSS = 24
 
 local Module = {}
 
@@ -101,6 +139,10 @@ local random = Random.new()
 local runnerDeck: { BotProfiles.SkillName } = {}
 local driverDeck: { BotProfiles.SkillName } = {}
 local roleDeck: { BotProfiles.Role } = {}
+local favoriteDeck: { BotWarmup.Activity } = {}
+-- Two for each thing in the way between two havens.
+const MOST_STEPS = 4
+
 local takenNames: { [string]: boolean? } = {}
 local driverSkill = BotProfiles.Skills["Regular" :: BotProfiles.SkillName]
 local driver = BotDriver.new(driverSkill)
@@ -109,12 +151,12 @@ local function getFlatDistance(from: Vector3, to: Vector3): number
 	return ((from - to) * Vector3.new(1, 0, 1)).Magnitude
 end
 
-local function getInside(index: number): Vector3
-	return HillLayout.getShopFront(HillLayout.getCubbies()[index]) * Vector3.new(0, 3, 7)
+local function getInside(index: number, lane: number): Vector3
+	return HillLayout.getShopFront(HillLayout.getCubbies()[index]) * Vector3.new(lane, 3, 7)
 end
 
-local function getDoor(index: number): Vector3
-	return HillLayout.getShopFront(HillLayout.getCubbies()[index]) * Vector3.new(0, 3, -4)
+local function getDoor(index: number, lane: number): Vector3
+	return HillLayout.getShopFront(HillLayout.getCubbies()[index]) * Vector3.new(lane, 3, -4)
 end
 
 -- Two havens can face each other, and then a bot picks either and skips the other.
@@ -131,27 +173,61 @@ local function pickNext(index: number): number
 	return #cubbies + 1
 end
 
+-- Where a runner goes next on the way to a goal, around whatever the road has in
+-- the middle of it. Both are in hill space.
+local function getStep(from: Vector3, goal: Vector3): Vector3
+	local course = HillCourse.getCurrent()
+	if #course.Terraces > 0 then
+		return HillCourse.getWayThroughTerraces(course, from, goal, "Runner")
+	end
+	return HillCourse.getWayAroundIsland(course, from, goal)
+end
+
+-- A spot off the straight line, so bots on the same trip spread over the road.
+local function pickDetour(from: Vector3, goal: Vector3): Vector3?
+	if math.abs(goal.Z - from.Z) < DRIFT_DISTANCE then
+		return nil
+	end
+	local spot = from:Lerp(goal, random:NextNumber(0.35, 0.65))
+	local edge = HillLayout.getRoadWidth() / 2 - 5
+	local across = spot.X + random:NextNumber(-DRIFT_ACROSS, DRIFT_ACROSS)
+	spot = Vector3.new(math.clamp(across, -edge, edge), 0, spot.Z)
+	local course = HillCourse.getCurrent()
+	local isBlocked = HillCourse.isInBed(course, spot.X, spot.Z, 3)
+		or HillCourse.isInTerrace(course, spot.X, spot.Z, 2)
+		or #course.Obstacles > 0 and HillCourse.getWayAroundIsland(course, from, spot) ~= spot
+	return if isBlocked then nil else HillLayout.toWorld(spot.X, 3, spot.Z)
+end
+
 local function getPathToNext(bot: Bot): { Vector3 }
 	local cubbies = HillLayout.getCubbies()
 	local path: { Vector3 } = {}
 	if bot.CubbyIndex > 0 and not bot.MouthDistance then
-		table.insert(path, getDoor(bot.CubbyIndex))
+		table.insert(path, getDoor(bot.CubbyIndex, bot.Lane))
 	elseif bot.MouthDistance then
 		local cubby = cubbies[bot.CubbyIndex]
-		local across = cubby.Side * (HillLayout.RampWidth / 2 - 4)
+		local across = cubby.Side * (HillLayout.getRampWidth() / 2 - 4)
 		table.insert(path, HillLayout.toWorld(across, 3, bot.MouthDistance))
 	end
 	bot.NextIndex = pickNext(bot.CubbyIndex)
 	if bot.NextIndex <= #cubbies then
-		local door = getDoor(bot.NextIndex)
+		local door = getDoor(bot.NextIndex, bot.Lane)
 		local goal = HillLayout.toHill(door)
 		local from = HillLayout.toHill(path[1] or bot.Runner.Root.Position)
-		local around = HillCourse.getWayAroundIsland(HillCourse.getCurrent(), from, goal)
-		if around ~= goal then
-			table.insert(path, HillLayout.toWorld(around.X, 3, around.Z))
+		for _ = 1, MOST_STEPS do
+			local step = getStep(from, goal)
+			if step == goal then
+				break
+			end
+			table.insert(path, HillLayout.toWorld(step.X, 3, step.Z))
+			from = step
+		end
+		local detour = pickDetour(from, goal)
+		if detour then
+			table.insert(path, detour)
 		end
 		table.insert(path, door)
-		table.insert(path, getInside(bot.NextIndex))
+		table.insert(path, getInside(bot.NextIndex, bot.Lane))
 	else
 		table.insert(path, HillLayout.toWorld(0, 3, HillLayout.RampLength))
 		table.insert(path, HillLayout.CrestPosition + Vector3.new(0, 3, -10))
@@ -200,6 +276,12 @@ local function isSafe(bot: Bot, destination: Vector3, chassis: BasePart?): boole
 	end
 	local needed = getFlatDistance(bot.Runner.Root.Position, destination) / RUNNER_SPEED
 	local waited = os.clock() - bot.ShelteredSince
+	local isNear = distance < CLEAR_DISTANCE and (nearest - truck) * truckSpeed > 0
+	-- Everybody has a nerve of their own, or bots in one haven would leave as a group.
+	local nerve = bot.Reaction * 2
+	if waited > LONGEST_STAY + nerve or waited > LONG_STAY + nerve and not isNear then
+		return true
+	end
 	if waited > bot.Patience + PARKED_PATIENCE and chassis.AssemblyLinearVelocity.Magnitude < 5 then
 		return true
 	end
@@ -215,11 +297,22 @@ local function drawPatience(role: BotProfiles.Role, skill: BotProfiles.Skill): n
 	return random:NextNumber(skill.Patience.Min, skill.Patience.Max) * STRAGGLER_PATIENCE_SHARE
 end
 
+-- Whether a bot is early for how far up it is, so some climb fast and some slowly.
+local function isAheadOfPace(bot: Bot): boolean
+	local share = bot.CubbyIndex / #HillLayout.getCubbies()
+	return os.clock() - bot.StartsAt < share * bot.Pace
+end
+
 -- At a haven's door a hunter runs right on to the next one when it can, without
 -- stopping inside.
 local function tryRunPast(bot: Bot, chassis: BasePart?): boolean
 	local index = bot.NextIndex
-	if bot.Role ~= "Hunter" or #bot.Path ~= 1 or index > #HillLayout.getCubbies() then
+	if
+		isAheadOfPace(bot)
+		or bot.Role ~= "Hunter"
+		or #bot.Path ~= 1
+		or index > #HillLayout.getCubbies()
+	then
 		return false
 	end
 	local from = bot.CubbyIndex
@@ -295,18 +388,76 @@ local function canSee(from: Vector3, target: BasePart): boolean
 	return workspace:Raycast(from, target.Position - from, params) == nil
 end
 
--- Walks somewhere, hopping over whatever holds the bot up.
+-- Runners fit through what only stops trucks, which the path finder can't tell.
+local function openTruckGuards()
+	local hill = workspace:FindFirstChild("Hill")
+	if not hill or hill:GetAttribute("HasOpenGuards") then
+		return
+	end
+	hill:SetAttribute("HasOpenGuards", true)
+	for _, part in hill:GetDescendants() do
+		if part:IsA("BasePart") and part.CollisionGroup == "TruckGuard" then
+			local modifier = Instance.new("PathfindingModifier")
+			modifier.PassThrough = true
+			modifier.Parent = part
+		end
+	end
+end
+
+local function findWayAsync(bot: Bot, goal: Vector3)
+	openTruckGuards()
+	local start = bot.Runner.Root.Position
+	local path = PathfindingService:CreatePath(WAY_AGENT)
+	-- Throws when the path finder is down.
+	local hasRun = pcall(function()
+		path:ComputeAsync(start, goal)
+	end)
+	if bot.Goal ~= goal then
+		return
+	end
+	table.clear(bot.Way)
+	if hasRun and path.Status == Enum.PathStatus.Success then
+		for index, waypoint in path:GetWaypoints() do
+			if index > 1 then
+				table.insert(bot.Way, waypoint.Position)
+			end
+		end
+	else
+		local turn = CFrame.Angles(0, random:NextNumber(-math.pi, math.pi), 0)
+		table.insert(bot.Way, start + turn.LookVector * SIDESTEP)
+	end
+end
+
+-- Walks somewhere. A bot that gets no nearer hops first, and then finds a way
+-- around.
 local function walkTo(bot: Bot, goal: Vector3)
 	local runner = bot.Runner
+	local position = runner.Root.Position
 	local now = os.clock()
-	local speed = (runner.Root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude
-	if speed > 3 or getFlatDistance(runner.Root.Position, goal) < 3 then
+	local distance = getFlatDistance(position, goal)
+	if not bot.Goal or getFlatDistance(bot.Goal, goal) > 4 then
+		bot.Goal = goal
+		bot.NearestToGoal = distance
 		bot.MovedAt = now
+		bot.SnagCount = 0
+		table.clear(bot.Way)
+	elseif distance < bot.NearestToGoal - 1 or distance < 3 then
+		bot.NearestToGoal = distance
+		bot.MovedAt = now
+		bot.SnagCount = 0
 	elseif now - bot.MovedAt > SNAG_SECONDS then
 		bot.MovedAt = now
+		bot.SnagCount += 1
 		runner.Humanoid.Jump = true
+		-- A way around takes it farther off at first, so it gets time to work.
+		if bot.SnagCount % 5 == 2 then
+			task.spawn(findWayAsync, bot, bot.Goal :: Vector3)
+		end
 	end
-	runner.Humanoid:MoveTo(goal)
+	while bot.Way[1] and getFlatDistance(position, bot.Way[1]) < 2 do
+		table.remove(bot.Way, 1)
+	end
+	runner.Humanoid:MoveTo(bot.Way[1] or goal)
 end
 
 local function getHavenAt(position: Vector3): number?
@@ -319,15 +470,11 @@ local function walkRoad(bot: Bot, goal: Vector3)
 	local position = bot.Runner.Root.Position
 	local haven = getHavenAt(position)
 	if haven then
-		walkTo(bot, getDoor(haven))
+		walkTo(bot, getDoor(haven, bot.Lane))
 		return
 	end
 	local goalOnHill = HillLayout.toHill(goal)
-	local around = HillCourse.getWayAroundIsland(
-		HillCourse.getCurrent(),
-		HillLayout.toHill(position),
-		goalOnHill
-	)
+	local around = getStep(HillLayout.toHill(position), goalOnHill)
 	walkTo(bot, if around == goalOnHill then goal else HillLayout.toWorld(around.X, 3, around.Z))
 end
 
@@ -343,7 +490,8 @@ local function searchHavens(bot: Bot, chassis: BasePart?)
 		end)
 		local index = havens[bot.SearchCount % #havens + 1].Index
 		bot.SearchCount += 1
-		bot.Path = { getDoor(index), getInside(index), getDoor(index) }
+		local door = getDoor(index, bot.Lane)
+		bot.Path = { door, getInside(index, bot.Lane), door }
 		return
 	end
 	if getFlatDistance(bot.Runner.Root.Position, target) > ARRIVE_DISTANCE then
@@ -382,7 +530,7 @@ local function takeCover(bot: Bot, chassis: BasePart)
 	local nearest: number? = nil
 	local nearestDistance = COVER_DISTANCE
 	for index = 1, #HillLayout.getCubbies() do
-		local distance = getFlatDistance(position, getDoor(index))
+		local distance = getFlatDistance(position, getDoor(index, bot.Lane))
 		if distance < nearestDistance then
 			nearest = index
 			nearestDistance = distance
@@ -390,12 +538,12 @@ local function takeCover(bot: Bot, chassis: BasePart)
 	end
 	if nearest then
 		local isAtDoor = nearestDistance < ARRIVE_DISTANCE * 2 or getHavenAt(position) == nearest
-		walkTo(bot, if isAtDoor then getInside(nearest) else getDoor(nearest))
+		walkTo(bot, if isAtDoor then getInside(nearest, bot.Lane) else getDoor(nearest, bot.Lane))
 		return
 	end
 	local spot = HillLayout.toHill(position)
 	local side = if spot.X > HillLayout.toHill(chassis.Position).X then 1 else -1
-	walkTo(bot, HillLayout.toWorld(side * (HillLayout.RampWidth / 2 - 4), 3, spot.Z))
+	walkTo(bot, HillLayout.toWorld(side * (HillLayout.getRampWidth() / 2 - 4), 3, spot.Z))
 end
 
 -- Goes down the road after the target and keeps moving once it is in range.
@@ -403,7 +551,7 @@ local function closeIn(bot: Bot, target: BasePart, isVisible: boolean)
 	local position = bot.Runner.Root.Position
 	local spot = HillLayout.toHill(position)
 	local quarry = HillLayout.toHill(target.Position)
-	local across = HillLayout.RampWidth / 2 - 8
+	local across = HillLayout.getRampWidth() / 2 - 8
 	if isVisible and (target.Position - position).Magnitude < CLOSE_RANGE then
 		-- Weaving from side to side, so it is hard to run over.
 		if os.clock() > bot.WeavesUntil then
@@ -426,6 +574,15 @@ local function hunt(bot: Bot)
 	local position = runner.Root.Position
 	local hasCrossed = HillLayout.hasCrossed(position)
 	local chassis = botWorld.GetChassis()
+	if hasCrossed and not botWorld.HasRockets() then
+		-- Early, so it hangs about where they will land.
+		if os.clock() > bot.FidgetsAt then
+			bot.FidgetsAt = os.clock() + random:NextNumber(FIDGET_SECONDS.Min, FIDGET_SECONDS.Max)
+			local offset = Vector3.new(random:NextNumber(-9, 9), 0, random:NextNumber(-5, 5))
+			runner.Humanoid:MoveTo(HillLayout.LauncherPosition + offset)
+		end
+		return
+	end
 	local launcher = if runner.HasLauncher then nil else botWorld.FindPickup("Launcher")
 	if launcher then
 		table.clear(bot.Path)
@@ -468,6 +625,56 @@ local function hunt(bot: Bot)
 	end
 end
 
+-- Nobody stands perfectly still in a hiding place.
+local function fidget(bot: Bot)
+	local now = os.clock()
+	if now < bot.FidgetsAt or bot.CubbyIndex == 0 then
+		return
+	end
+	bot.FidgetsAt = now + random:NextNumber(FIDGET_SECONDS.Min, FIDGET_SECONDS.Max)
+	local humanoid = bot.Runner.Humanoid
+	if random:NextNumber() < 0.35 then
+		humanoid.Jump = true
+	else
+		humanoid:MoveTo(getInside(bot.CubbyIndex, random:NextNumber(-3, 3)))
+	end
+end
+
+-- Messes about at the base. Returns whether the bot is still at it.
+local function warmUp(bot: Bot): boolean
+	assert(botWorld, "SetWorld must run first")
+	local warmup = bot.Warmup
+	if warmup and botWorld.IsWaiting() then
+		local taken: { [BotWarmup.Activity]: boolean? } = {}
+		local people: { BotWarmup.Person } = {}
+		for _, runner in botWorld.GetRunners() do
+			if runner.Player then
+				table.insert(people, { Root = runner.Root, Humanoid = runner.Humanoid })
+			end
+		end
+		for _, other in bots do
+			local runner = other.Runner
+			table.insert(
+				people,
+				{ Root = runner.Root, Humanoid = runner.Humanoid, Warmup = other.Warmup }
+			)
+			local activity = other.Warmup and other.Warmup.Activity
+			if other ~= bot and activity then
+				taken[activity :: BotWarmup.Activity] = true
+			end
+		end
+		warmup:Update(people, taken)
+		return true
+	end
+	if warmup then
+		warmup:Stop()
+		bot.Warmup = nil
+		bot.StartsAt = os.clock() + bot.Reaction
+		bot.ShelteredSince = os.clock() - random:NextNumber(5, 9) -- off right away
+	end
+	return os.clock() < bot.StartsAt
+end
+
 local function think(bot: Bot)
 	assert(botWorld, "SetWorld must run first")
 	local runner = bot.Runner
@@ -493,6 +700,9 @@ local function think(bot: Bot)
 	if target then
 		if getFlatDistance(position, target) > ARRIVE_DISTANCE then
 			walkTo(bot, target)
+			if random:NextNumber() < bot.HopChance then
+				runner.Humanoid.Jump = true
+			end
 			return
 		end
 		table.remove(bot.Path, 1)
@@ -521,6 +731,10 @@ local function think(bot: Bot)
 	if bot.CubbyIndex > #HillLayout.getCubbies() then
 		return
 	end
+	fidget(bot)
+	if isAheadOfPace(bot) and os.clock() - bot.ShelteredSince < PACED_STAY then
+		return
+	end
 	if bot.TakesTrail then
 		if os.clock() - bot.ShelteredSince > bot.Patience then
 			bot.Path, bot.MouthDistance = getTrailPath(bot.CubbyIndex)
@@ -535,10 +749,13 @@ end
 
 local function updateAnimation(bot: Bot)
 	local track = bot.RunTrack
-	if not track then
-		return
-	end
 	local speed = (bot.Runner.Root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude
+	local isInAir = bot.Runner.Humanoid.FloorMaterial == Enum.Material.Air
+	if isInAir and not bot.JumpTrack.IsPlaying then
+		bot.JumpTrack:Play(0.1)
+	elseif not isInAir and bot.JumpTrack.IsPlaying then
+		bot.JumpTrack:Stop(0.1)
+	end
 	if speed > 1 and not track.IsPlaying then
 		track:Play(0.15)
 	elseif speed <= 1 and track.IsPlaying then
@@ -550,7 +767,9 @@ end
 local function onHeartbeat()
 	for _, bot in bots do
 		if bot.Runner.IsAlive then
-			think(bot)
+			if not warmUp(bot) then
+				think(bot)
+			end
 			updateAnimation(bot)
 		end
 	end
@@ -608,6 +827,18 @@ function Module:PickDriver(): string
 	return profile.Name
 end
 
+local function loadTrack(
+	animator: Animator,
+	id: string,
+	priority: Enum.AnimationPriority
+): AnimationTrack
+	local animation = Instance.new("Animation")
+	animation.AnimationId = id
+	local track = animator:LoadAnimation(animation)
+	track.Priority = priority
+	return track
+end
+
 --[[
 	Adds a bot to the runners' team at the base.
 ]]
@@ -658,13 +889,16 @@ function Module:AddRunnerAsync(index: number): boolean
 
 	local animator = runner.Humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator")
 	animator.Parent = runner.Humanoid
-	local animation = Instance.new("Animation")
-	animation.AnimationId = RUN_ANIMATION
-	local track = animator:LoadAnimation(animation)
-	track.Looped = true
+	local idleTrack = loadTrack(animator, IDLE_ANIMATION, Enum.AnimationPriority.Idle)
+	idleTrack.Looped = true
+	idleTrack:Play()
+	local runTrack = loadTrack(animator, RUN_ANIMATION, Enum.AnimationPriority.Movement)
+	runTrack.Looped = true
+	local jumpTrack = loadTrack(animator, JUMP_ANIMATION, Enum.AnimationPriority.Movement)
 
 	local skill = BotProfiles.Skills[profile.Skill]
 	local role: BotProfiles.Role = BotProfiles.drawRole(roleDeck, random)
+	local pace = if role == "Hunter" then HUNTER_PACE else STRAGGLER_PACE
 	table.insert(bots, {
 		Runner = runner,
 		Skill = skill,
@@ -680,9 +914,26 @@ function Module:AddRunnerAsync(index: number): boolean
 		MouthDistance = nil,
 		SearchCount = #bots % 2,
 		MovedAt = os.clock(),
+		Goal = nil,
+		NearestToGoal = 0,
+		SnagCount = 0,
+		Way = {},
+		Pace = random:NextNumber(pace.Min, pace.Max),
 		WeavesUntil = 0,
 		WeaveSide = if #bots % 2 == 0 then 1 else -1,
-		RunTrack = track,
+		Warmup = BotWarmup.new(
+			{ Humanoid = runner.Humanoid, Root = runner.Root, Animator = animator },
+			HillLayout.BasePosition,
+			BotWarmup.drawFavorite(favoriteDeck, random),
+			Random.new()
+		),
+		StartsAt = 0,
+		Reaction = random:NextNumber(REACTION_SECONDS.Min, REACTION_SECONDS.Max),
+		Lane = random:NextNumber(-WIDEST_LANE, WIDEST_LANE),
+		HopChance = random:NextNumber() ^ 2 * MOST_HOPS,
+		FidgetsAt = 0,
+		RunTrack = runTrack,
+		JumpTrack = jumpTrack,
 	})
 	return true
 end
@@ -721,6 +972,7 @@ function Module:Clear()
 	table.clear(bots)
 	table.clear(runnerDeck)
 	table.clear(roleDeck)
+	table.clear(favoriteDeck)
 	table.clear(takenNames)
 	driver = BotDriver.new(driverSkill)
 end
@@ -733,6 +985,11 @@ function Module:Init()
 	local sinceThink = 0
 	RunService.Heartbeat:Connect(function(deltaTime: number)
 		sinceThink += deltaTime
+		for _, bot in bots do
+			if bot.Warmup and bot.Runner.IsAlive then
+				bot.Warmup:Turn(deltaTime)
+			end
+		end
 		if sinceThink >= THINK_SECONDS then
 			sinceThink = 0
 			onHeartbeat()

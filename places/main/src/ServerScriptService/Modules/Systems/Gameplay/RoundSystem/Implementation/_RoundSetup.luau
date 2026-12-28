@@ -21,6 +21,9 @@ const HubServerService = require(
 )
 const QueueRules =
 	require("@game/ServerScriptService/Modules/Systems/Gameplay/HubSystem/SystemPackage/QueueRules")
+const HillCourse = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillCourse"
+)
 const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
 )
@@ -49,6 +52,7 @@ const VehicleServerService = require(
 const HEAD_START_SECONDS = 5
 -- Keep in step with the shots in _IntroClientSetup.
 const INTRO_SECONDS = 8
+const GET_READY_SECONDS = 3
 -- Eight crossings take a bit over a minute of running, so this allows roughly
 -- 13 seconds of hiding at each stop.
 const ROUND_SECONDS = 180
@@ -56,6 +60,9 @@ const ROUND_SECONDS = 180
 -- short enough for the driver to try and wait it out.
 const SHORTEST_HUNT_SECONDS = 60
 const LONGEST_HUNT_SECONDS = 90
+-- A straight run up takes about 40 seconds. Nobody can end a match on that alone,
+-- because the rockets only land after this long.
+const ROCKET_SECONDS = 70
 const RESULTS_SECONDS = 4
 const TICK_SECONDS = 0.1
 -- Long enough for the launch to finish before the buttons appear.
@@ -105,16 +112,25 @@ local function placePickups()
 			PickupServerService:Place("RayGun", front * Vector3.new(-4, 0, 10))
 		end
 	end
+	local course = HillCourse.getCurrent()
 	for index, distance in HEALTH_PACK_DISTANCES do
 		local side = if index % 2 == 0 then 1 else -1
+		while HillCourse.isInTerrace(course, side * HEALTH_PACK_ACROSS, distance, 4) do
+			distance += 4
+		end
 		PickupServerService:Place(
 			"Heal",
 			HillLayout.toWorld(side * HEALTH_PACK_ACROSS, 0, distance),
 			HEALTH_PACK_RESPAWN_SECONDS
 		)
 	end
+end
+
+local function landRockets()
 	PickupServerService:Place("Launcher", HillLayout.LauncherPosition, LAUNCHER_RESPAWN_SECONDS)
 	PickupServerService:Place("GoldenOrb", HillLayout.GoalPosition, ORB_RESPAWN_SECONDS)
+	ReplicatedStorage.RoundState:SetAttribute("HasRockets", true)
+	ReplicatedStorage.Remotes.Effect:FireAllClients("RocketBlast", HillLayout.LauncherPosition)
 end
 
 local function chooseDriver(players: { Player }): Player?
@@ -254,11 +270,16 @@ end
 local function playLiveAsync()
 	local endsAt = os.clock() + ROUND_SECONDS
 	local isHunt = false
+	local hasRockets = false
 	while not RoundServerService:GetOutcome() do
 		admitLateJoiners()
 		trackClimbs()
 		updateRunnerCount()
-		local leader = if isHunt then nil else findFirstAtTop()
+		if not hasRockets and os.clock() - startedAt >= ROCKET_SECONDS then
+			hasRockets = true
+			landRockets()
+		end
+		local leader = if isHunt or not hasRockets then nil else findFirstAtTop()
 		if leader then
 			isHunt = true
 			local seconds =
@@ -284,13 +305,23 @@ local function playRoundAsync(players: { Player })
 	RoundServerService:SetRunnerCount(runnerTotal, runnerTotal)
 	highestClimb = 0
 	ReplicatedStorage.RoundState:SetAttribute("Highlight", nil)
+	ReplicatedStorage.RoundState:SetAttribute("HasRockets", nil)
+	ReplicatedStorage.RoundState:SetAttribute("RocketsAt", nil)
 
-	RunnerServerService:SetFrozen(true)
+	RunnerServerService:SetPlayersFrozen(true)
+	HillServerService:SetGateClosed(true)
 	RoundServerService:SetPhase("Intro", INTRO_SECONDS)
 	task.wait(INTRO_SECONDS)
-	RunnerServerService:SetFrozen(false)
+	RunnerServerService:SetPlayersFrozen(false)
+	RoundServerService:SetPhase("GetReady", GET_READY_SECONDS)
+	task.wait(GET_READY_SECONDS)
+	HillServerService:SetGateClosed(false)
 
 	startedAt = os.clock()
+	ReplicatedStorage.RoundState:SetAttribute(
+		"RocketsAt",
+		workspace:GetServerTimeNow() + ROCKET_SECONDS
+	)
 	RoundServerService:SetPhase("HeadStart", HEAD_START_SECONDS)
 	waitWhileJoinable(HEAD_START_SECONDS)
 	VehicleServerService:Release()

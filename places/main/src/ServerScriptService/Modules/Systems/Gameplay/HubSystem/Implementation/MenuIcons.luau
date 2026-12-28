@@ -18,7 +18,15 @@ const WAFFLE_LINE = Color3.fromRGB(188, 118, 60)
 const GOLD = Color3.fromRGB(255, 200, 74)
 const TEAL = Color3.fromRGB(62, 160, 152)
 
-export type IconName = "Play" | "Shop" | "Skills" | "Boxes" | "MyStuff" | "Quests" | "Settings"
+export type IconName =
+	"Play"
+	| "Shop"
+	| "Skills"
+	| "Boxes"
+	| "MyStuff"
+	| "Quests"
+	| "Settings"
+	| "Wheel"
 
 const BUILDERS: { [IconName]: (model: Model) -> () } = {
 	Play = function(model)
@@ -45,6 +53,16 @@ const BUILDERS: { [IconName]: (model: Model) -> () } = {
 			block(model, Vector3.new(0.72, 1, 1.5), at(x, 0.75, 0.2), color)
 			disc(model, 0.72, 1.5, at(x, 0.25, 0.2), color)
 		end
+	end,
+	Wheel = function(model)
+		const FLAVORS = { RED, CREAM, GOLD, TEAL }
+		disc(model, 4.3, 0.5, at(0, 0, -0.5), WAFFLE_LINE)
+		for slice = 0, 7 do
+			local turn = CFrame.Angles(0, 0, math.rad(slice * 45))
+			triangle(model, 1.65, 2, turn * at(0, 1, 0, 180), FLAVORS[slice % 4 + 1])
+		end
+		disc(model, 1, 1.2, at(0, 0, 0.2), CREAM)
+		triangle(model, 1, 1, at(0, 2.2, 0.6, 180), PLUM)
 	end,
 	Skills = function(model)
 		for point = 0, 4 do

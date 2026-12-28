@@ -17,7 +17,7 @@ const HillLayout = require(
 
 local function isOnRoad(spot: Vector3): boolean
 	local across = math.abs(HillLayout.toHill(spot).X)
-	return across <= HillLayout.RoadWidth / 2 and HillLayout.isOnRamp(spot)
+	return across <= HillLayout.getRoadWidth() / 2 and HillLayout.isOnRamp(spot)
 end
 
 local function isOnTrail(spot: Vector3): boolean

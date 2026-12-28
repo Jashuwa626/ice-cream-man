@@ -5,6 +5,9 @@ const Players = game:GetService("Players")
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 const BurnTitleClientService = require("../SystemPackage/BurnTitleClientService")
+const HillCourse = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillCourse"
+)
 const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
 )
@@ -29,6 +32,17 @@ local player = Players.LocalPlayer
 local function getShots(): { Shot }
 	local at = HillLayout.toWorld
 	local crest = HillLayout.CrestPosition
+	-- Houses stand in the way of the usual low shot, so it flies up the stairs.
+	local hasStairs = #HillCourse.getCurrent().Terraces > 0
+	local street = if hasStairs
+		then {
+			From = { Eye = at(0, 13, 48), Target = at(0, 13, 130) },
+			To = { Eye = at(0, 15, 140), Target = at(0, 13, 230) },
+		}
+		else {
+			From = { Eye = at(16, 9, 85), Target = at(-34, 9, 118) },
+			To = { Eye = at(16, 9, 135), Target = at(-34, 9, 168) },
+		}
 	return {
 		-- A drone coming in over the start and up the hill.
 		{
@@ -41,8 +55,8 @@ local function getShots(): { Shot }
 		{
 			Seconds = 2,
 			FieldOfView = 60,
-			From = { Eye = at(16, 9, 85), Target = at(-34, 9, 118) },
-			To = { Eye = at(16, 9, 135), Target = at(-34, 9, 168) },
+			From = street.From,
+			To = street.To,
 		},
 		-- Straight down on the whole route.
 		{

@@ -53,12 +53,6 @@ const SOUNDS = {
 		HighestSpeed = 0.9,
 		RollOffMaxDistance = 100,
 	},
-	Mushroom = {
-		Id = "rbxassetid://12222124",
-		Volume = 0.8,
-		LowestSpeed = 0.7,
-		HighestSpeed = 0.85,
-	},
 	Pop = { Id = "rbxassetid://9117848644", Volume = 0.8, LowestSpeed = 0.9, HighestSpeed = 1.2 },
 	Squeak = {
 		Id = "rbxassetid://9125994773",

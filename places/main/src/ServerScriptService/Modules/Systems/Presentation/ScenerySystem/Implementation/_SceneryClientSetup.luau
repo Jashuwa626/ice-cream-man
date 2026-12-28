@@ -5,6 +5,7 @@ const CityScenery = require("./CityScenery")
 const ForestScenery = require("./ForestScenery")
 const HubScenery = require("./HubScenery")
 const SceneryClientService = require("../SystemPackage/SceneryClientService")
+const TownScenery = require("./TownScenery")
 const VolcanoScenery = require("./VolcanoScenery")
 
 const BUILDERS: { [string]: ((group: SceneryClientService.Group) -> ())? } = {
@@ -12,6 +13,7 @@ const BUILDERS: { [string]: ((group: SceneryClientService.Group) -> ())? } = {
 	SunnyPier = BeachScenery.buildAsync,
 	SanFrancisco = CityScenery.buildAsync,
 	MountKaboom = VolcanoScenery.buildAsync,
+	StarfallSteps = TownScenery.buildAsync,
 }
 
 local Module = {}

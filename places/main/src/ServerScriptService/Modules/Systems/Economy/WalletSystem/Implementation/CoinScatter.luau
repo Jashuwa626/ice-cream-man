@@ -34,6 +34,7 @@ local function isFree(spot: Vector2, taken: { Vector2 }, course: HillCourse.Cour
 		end
 	end
 	return not HillCourse.isInBed(course, spot.X, spot.Y, 2)
+		and not HillCourse.isInTerrace(course, spot.X, spot.Y, 2)
 end
 
 local function addTrailSpots(random: Random, spots: { Vector3 })
@@ -57,7 +58,7 @@ end
 function Module.getSpots(random: Random, course: HillCourse.Course): { Vector3 }
 	local taken: { Vector2 } = {}
 	local spots: { Vector3 } = {}
-	local reach = HillLayout.RoadWidth / 2 - EDGE_MARGIN
+	local reach = HillLayout.getRoadWidth() / 2 - EDGE_MARGIN
 	for _ = 1, ROAD_COINS * TRIES_PER_COIN do
 		if #spots == ROAD_COINS then
 			break

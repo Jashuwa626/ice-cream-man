@@ -13,7 +13,7 @@ const VehicleCatalog = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleCatalog"
 )
 
-const MAPS = { "StorybookForest", "SunnyPier", "SanFrancisco", "MountKaboom" }
+const MAPS = { "StorybookForest", "SunnyPier", "SanFrancisco", "MountKaboom", "StarfallSteps" }
 
 -- Goes through every haven of every map.
 local function forEachHaven(visit: (haven: HillLayout.Cubby, name: string) -> ())
@@ -108,7 +108,7 @@ describe("HillLayout", function()
 	it("leaves every vehicle room to turn around in the street", function()
 		local offenders = {}
 		for _, vehicle in VehicleCatalog.Vehicles do
-			if vehicle.Stats.TurnRadius * 2 + vehicle.Size.X > HillLayout.RampWidth then
+			if vehicle.Stats.TurnRadius * 2 + vehicle.Size.X > HillLayout.getRampWidth() then
 				table.insert(offenders, vehicle.Id)
 			end
 		end
@@ -206,6 +206,7 @@ describe("HillLayout", function()
 			SunnyPier = 2,
 			SanFrancisco = 2,
 			MountKaboom = 2,
+			StarfallSteps = 2,
 		})
 	end)
 

@@ -1,5 +1,7 @@
 --!strict
 
+const ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 const BotServerService = require("../SystemPackage/BotServerService")
 const MineServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/TrapSystem/SystemPackage/MineServerService"
@@ -20,6 +22,13 @@ function Module:Init()
 	BotServerService:SetWorld({
 		AddRunner = function(character)
 			return RunnerServerService:Add(character, nil)
+		end,
+		IsWaiting = function()
+			local phase = ReplicatedStorage.RoundState:GetAttribute("Phase")
+			return phase ~= "HeadStart" and phase ~= "Live" and phase ~= "Results"
+		end,
+		HasRockets = function()
+			return ReplicatedStorage.RoundState:GetAttribute("HasRockets") == true
 		end,
 		GetRunners = function()
 			return RunnerServerService:GetAlive() :: { any }

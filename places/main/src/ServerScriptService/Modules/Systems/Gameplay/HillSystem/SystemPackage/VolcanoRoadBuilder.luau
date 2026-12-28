@@ -71,7 +71,7 @@ local function addCrack(parent: Instance, across: number, distance: number)
 		local length = random:NextNumber(3, 6)
 		local step = Vector2.new(math.cos(heading), math.sin(heading)) * length
 		local middle = spot + step / 2
-		if math.abs(middle.X) < HillLayout.RoadWidth / 2 - 2 then
+		if math.abs(middle.X) < HillLayout.getRoadWidth() / 2 - 2 then
 			local turn = CFrame.Angles(0, heading, 0)
 			local at = onSlope(middle.X, 0, middle.Y) * turn
 			local width = random:NextNumber(0.35, 0.8)
@@ -95,7 +95,7 @@ end
 	Breaks up the bare road with glowing cracks, drifts of ash, and rubble.
 ]]
 function Module.dress(parent: Instance)
-	local half = HillLayout.RoadWidth / 2
+	local half = HillLayout.getRoadWidth() / 2
 	local length = HillLayout.RampLength
 	for index = 1, CRACKS do
 		addCrack(

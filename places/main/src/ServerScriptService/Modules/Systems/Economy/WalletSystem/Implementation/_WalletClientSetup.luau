@@ -9,6 +9,9 @@ const TweenService = game:GetService("TweenService")
 const HudView = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/HudSystem/SystemPackage/HudView"
 )
+const WheelPanel = require(
+	"@game/ServerScriptService/Modules/Systems/Economy/WheelSystem/Implementation/WheelPanel"
+)
 const formatNumber = require("@game/ServerScriptService/Modules/Utilities/formatNumber")
 
 const GOLD = Color3.fromRGB(255, 205, 84)
@@ -147,7 +150,7 @@ function Module:Start()
 		RunService.RenderStepped:Connect(function(deltaTime: number)
 			spinCoins()
 			local coins = player:GetAttribute("Coins")
-			if typeof(coins) ~= "number" then
+			if typeof(coins) ~= "number" or WheelPanel.isSpinning() then
 				return
 			end
 			-- The number rolls up to its new value.

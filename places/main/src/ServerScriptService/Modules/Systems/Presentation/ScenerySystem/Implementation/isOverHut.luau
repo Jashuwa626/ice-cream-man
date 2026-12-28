@@ -11,7 +11,7 @@ const HillLayout = require(
 local function isOverHut(across: number, distance: number, clearance: number): boolean
 	for _, cubby in HillLayout.getCubbies() do
 		local depth = HillLayout.getHavenDepth(cubby)
-		local isBeside = math.abs(across) < HillLayout.RampWidth / 2 + depth + clearance
+		local isBeside = math.abs(across) < HillLayout.getRampWidth() / 2 + depth + clearance
 		local isLevel = math.abs(cubby.Distance - distance)
 			< HillLayout.CubbyHalfLength + clearance + 2
 		if cubby.Side == math.sign(across) and isBeside and isLevel then

@@ -16,7 +16,7 @@ const HOUSES_END = 61 -- studs from the middle of the road
 local Module = {}
 
 -- Flush with the shops runners can enter, so the street reads as one row.
-Module.FrontAcross = HillLayout.RampWidth / 2 + 2.4
+Module.FrontAcross = HillLayout.StreetWidth / 2 + 2.4
 -- Room behind the front row for the trails to wander.
 Module.BackAcross = Module.FrontAcross + 58
 Module.LotLength = LOT_LENGTH

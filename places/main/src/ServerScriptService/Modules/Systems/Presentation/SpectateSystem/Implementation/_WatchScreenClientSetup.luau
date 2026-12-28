@@ -179,7 +179,7 @@ local function updateMarkers(screen: Screen, isOn: boolean)
 		end
 		local hill = HillLayout.toHill(spot.Position)
 		local along = math.clamp(hill.Z / HillLayout.RampLength, 0, 1)
-		local across = math.clamp(hill.X / HillLayout.RampWidth + 0.5, -0.1, 1.1)
+		local across = math.clamp(hill.X / HillLayout.getRampWidth() + 0.5, -0.1, 1.1)
 		if marker then
 			marker.Frame.Position = UDim2.fromScale(along, across)
 		end

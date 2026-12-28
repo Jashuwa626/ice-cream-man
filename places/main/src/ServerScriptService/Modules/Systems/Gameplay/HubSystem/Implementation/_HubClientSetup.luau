@@ -38,7 +38,7 @@ local function update()
 		else
 			HubClientService:SetRing("Ready", `Starting in {seconds}`, `Next up: {mapName}`)
 		end
-	elseif phase == "Intro" then
+	elseif phase == "Intro" or phase == "GetReady" then
 		HubClientService:SetRing("Ready", "Starting now!", "Stay in the ring to join")
 	elseif phase == "HeadStart" or phase == "Live" then
 		if state:GetAttribute("CanJoinLate") then
