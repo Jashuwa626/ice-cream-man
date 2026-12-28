@@ -363,6 +363,21 @@ local function getGoalText(phase: unknown, isDriving: boolean, isRunner: boolean
 	if phase ~= "HeadStart" and phase ~= "Live" then
 		return ""
 	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local boxClosesAt = state:GetAttribute("BoxClosesAt")
+	if
+		isRunner
+		and root
+		and root:IsA("BasePart")
+		and typeof(boxClosesAt) == "number"
+		and HillLayout.isInBox(root.Position)
+	then
+		local left = math.max(math.ceil(boxClosesAt - workspace:GetServerTimeNow()), 0)
+		return `Leave the box! It closes in {left}`
+	end
+	if isRunner and state:GetAttribute("IsDriverAway") then
+		return "The driver lost connection. Keep running!"
+	end
 	if phase == "HeadStart" and (isDriving or isRunner) then
 		return if isDriving
 			then "Your engine is warming up..."

@@ -72,6 +72,12 @@ local activeTrack: Track? = nil
 local defeatedHandlers: { () -> () } = {}
 local ultimate: ((player: Player?) -> ())? = nil
 local driverPlayer: Player? = nil
+-- Decides whether the truck waits for a driver who left the server.
+local seatKeeper: ((player: Player) -> boolean)? = nil
+local isDriverAway = false
+local wasLive = false
+local lastWalkerSpot: CFrame? = nil
+local walkerSpot: CFrame? = nil -- where a driver on foot was when they left
 local canExit = false
 local isDefeated = false
 
@@ -137,6 +143,10 @@ local function recoverLostTruck(vehicle: ActiveVehicle, track: Track)
 end
 
 local function onPreSimulation(deltaTime: number)
+	local walkingRoot = Module:GetWalkingRoot()
+	if walkingRoot then
+		lastWalkerSpot = walkingRoot.CFrame
+	end
 	local vehicle = active
 	local track = activeTrack
 	if not vehicle or not track or not vehicle.IsLive then
@@ -234,6 +244,10 @@ end
 ]]
 function Module:Release()
 	local vehicle = active
+	if isDriverAway then
+		wasLive = true
+		return
+	end
 	if not vehicle or vehicle.IsLive then
 		return
 	end
@@ -256,6 +270,8 @@ function Module:Clear()
 	driverPlayer = nil
 	canExit = false
 	isDefeated = false
+	isDriverAway = false
+	walkerSpot = nil
 end
 
 --[[
@@ -310,7 +326,7 @@ function Module:GetDriverPlayer(): Player?
 end
 
 function Module:IsDriverOut(): boolean
-	return driverPlayer ~= nil and (not active or active.IsDriverOut)
+	return isDriverAway or (driverPlayer ~= nil and (not active or active.IsDriverOut))
 end
 
 --[[
@@ -328,7 +344,9 @@ end
 	Whether there is still a driver to beat. A bot is gone with its truck.
 ]]
 function Module:HasDriver(): boolean
-	if not driverPlayer then
+	if isDriverAway then
+		return true
+	elseif not driverPlayer then
 		return active ~= nil
 	end
 	local humanoid = getWalker()
@@ -343,6 +361,20 @@ function Module:AllowExit()
 	if active then
 		active.Model:SetAttribute("CanExit", true)
 	end
+end
+
+local function prepareWalker(character: Model, humanoid: Humanoid)
+	for _, descendant in character:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.CollisionGroup = "Walker"
+			descendant.Massless = false
+		end
+	end
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+	humanoid.WalkSpeed = WALKER_SPEED
+	humanoid.UseJumpPower = false
+	humanoid.JumpHeight = WALKER_JUMP_HEIGHT
+	character:SetAttribute("IsDriverOnFoot", true)
 end
 
 local function leaveTruck(vehicle: ActiveVehicle)
@@ -363,17 +395,7 @@ local function leaveTruck(vehicle: ActiveVehicle)
 	end
 	vehicle.Seat.Disabled = true
 	humanoid.Sit = false
-	for _, descendant in character:GetDescendants() do
-		if descendant:IsA("BasePart") then
-			descendant.CollisionGroup = "Walker"
-			descendant.Massless = false
-		end
-	end
-	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
-	humanoid.WalkSpeed = WALKER_SPEED
-	humanoid.UseJumpPower = false
-	humanoid.JumpHeight = WALKER_JUMP_HEIGHT
-	character:SetAttribute("IsDriverOnFoot", true)
+	prepareWalker(character, humanoid)
 	-- Out on the side nearer the middle of the road, clear of any wall.
 	local side = if chassis.CFrame.RightVector.X * chassis.Position.X > 0 then -1 else 1
 	local door = chassis.CFrame * Vector3.new(side * (chassis.Size.X / 2 + 3), 1, 0)
@@ -397,6 +419,82 @@ local function returnToTruck(vehicle: ActiveVehicle, player: Player)
 	vehicle.Chassis.Anchored = false
 	vehicle.Chassis:SetNetworkOwner(player)
 	vehicle.Model:SetAttribute("IsDriverOut", nil)
+end
+
+--[[
+	Sets who decides, when a driver leaves the server, whether their truck waits.
+]]
+function Module:SetSeatKeeper(keeper: (player: Player) -> boolean)
+	seatKeeper = keeper
+end
+
+-- Stops the truck where it is, and puts it to sleep until its driver returns.
+local function parkForDriver()
+	local vehicle = active
+	isDriverAway = true
+	wasLive = vehicle ~= nil and vehicle.IsLive
+	if not vehicle then
+		return
+	end
+	vehicle.IsLive = false
+	vehicle.Model:SetAttribute("IsLive", false)
+	-- Its driver's client would take the wheel while they are still in the hub.
+	vehicle.Model:SetAttribute("IsDriverOut", true)
+	vehicle.Chassis.AssemblyLinearVelocity = Vector3.zero
+	vehicle.Chassis.AssemblyAngularVelocity = Vector3.zero
+	vehicle.Chassis.Anchored = true
+end
+
+--[[
+	Gives a driver who is back in the server their game back: at the wheel, or on
+	foot where they stood.
+]]
+function Module:ReturnDriver(player: Player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not isDriverAway or not character or not humanoid then
+		return
+	end
+	isDriverAway = false
+	driverPlayer = player
+	local vehicle = active
+	if vehicle then
+		vehicle.Driver = { Player = player, Character = character }
+		vehicle.IsLive = wasLive
+		vehicle.Model:SetAttribute("IsLive", wasLive)
+	end
+	if walkerSpot then
+		prepareWalker(character, humanoid)
+		character:PivotTo(walkerSpot)
+		walkerSpot = nil
+		return
+	end
+	if not vehicle then
+		return
+	end
+	character:PivotTo(vehicle.Chassis.CFrame + Vector3.yAxis * 6)
+	prepareDriverCharacter(character)
+	seatDriver(vehicle)
+	if wasLive then
+		vehicle.Chassis.Anchored = false
+		vehicle.Chassis:SetNetworkOwner(player)
+	end
+	vehicle.Model:SetAttribute("IsDriverOut", nil)
+end
+
+local function onDriverLeaving(player: Player)
+	-- Read before the keeper runs, while their body may still be there.
+	local isOut = Module:IsDriverOut()
+	local character = player.Character
+	local spot = if character then character:GetPivot() else nil
+	if isDefeated or not seatKeeper or not seatKeeper(player) then
+		Module:Clear()
+		return
+	end
+	if isOut then
+		walkerSpot = spot or lastWalkerSpot
+	end
+	parkForDriver()
 end
 
 local function onExitRequested(player: Player)
@@ -681,8 +779,8 @@ function Module:Init()
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
-		if driverPlayer == player then
-			Module:Clear()
+		if driverPlayer == player and not isDriverAway then
+			onDriverLeaving(player)
 		end
 	end)
 end

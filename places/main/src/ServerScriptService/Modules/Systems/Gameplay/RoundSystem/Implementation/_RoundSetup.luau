@@ -10,6 +10,7 @@ const DriverRotation = require("../SystemPackage/DriverRotation")
 const BananaServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/TrapSystem/SystemPackage/BananaServerService"
 )
+const HeldSpots = require("./HeldSpots")
 const HillServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillServerService"
 )
@@ -37,6 +38,7 @@ const PickupServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/PickupSystem/SystemPackage/PickupServerService"
 )
 const RoundServerService = require("../SystemPackage/RoundServerService")
+const RunnersBox = require("./RunnersBox")
 const RunnerServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/RunnerServerService"
 )
@@ -49,7 +51,7 @@ const VehicleServerService = require(
 
 -- Runners need 8 to 10 seconds to reach the first haven, and the fastest truck needs
 -- about 5 to come down to it, so a shorter head start than this would be unfair.
-const HEAD_START_SECONDS = 5
+const HEAD_START_SECONDS = 3
 -- Keep in step with the shots in _IntroClientSetup.
 const INTRO_SECONDS = 8
 const GET_READY_SECONDS = 3
@@ -67,6 +69,11 @@ const RESULTS_SECONDS = 4
 const TICK_SECONDS = 0.1
 -- Long enough for the launch to finish before the buttons appear.
 const KNOCKOUT_VIEW_SECONDS = 3.4
+-- A returning runner looks around before the truck can hurt them again.
+const RETURN_SAFE_SECONDS = 3
+const LEFT_CHECK_SECONDS = 1
+-- What a player has on, which a new connection starts without.
+const WORN_ATTRIBUTES = { "PetId", "GadgetId", "MoveId", "SuitId", "VehicleId", "IsShowingBanana" }
 
 -- Bots fill the team up to this size, so the game plays with one person.
 const MINIMUM_RUNNERS = 4
@@ -87,8 +94,9 @@ local roundNumber = 0
 local runnerTotal = 0
 local startedAt = 0
 local highestClimb = 0
+local heldRunnerCount = 0
 -- Everybody who has had a turn this round, so nobody gets a second life.
-local hasPlayed: { [Player]: boolean? } = {}
+local hasPlayed: { [number]: boolean? } = {}
 
 local function clearMatch()
 	VehicleServerService:Clear()
@@ -98,6 +106,8 @@ local function clearMatch()
 	PickupServerService:Clear()
 	BotServerService:Clear()
 	RunnerServerService:Clear()
+	HeldSpots.clear()
+	heldRunnerCount = 0
 end
 
 local function placePickups()
@@ -146,7 +156,8 @@ local function chooseDriver(players: { Player }): Player?
 end
 
 local function updateRunnerCount()
-	local alive = #RunnerServerService:GetAlive()
+	-- Runners who may still reconnect keep the match going.
+	local alive = #RunnerServerService:GetAlive() + heldRunnerCount
 	RoundServerService:SetRunnerCount(alive, runnerTotal)
 	if alive == 0 then
 		RoundServerService:Finish("RunnersDown")
@@ -164,21 +175,16 @@ local function findFirstAtTop(): RunnerServerService.Runner?
 	return nil
 end
 
-local function getBaseSpot(index: number): CFrame
-	local offset = Vector3.new((index - 1) % 5 * 7 - 14, 4, (index - 1) // 5 * -5 + 4)
-	return CFrame.lookAlong(HillLayout.BasePosition + offset, -Vector3.zAxis)
-end
-
 -- The hub character comes along, so nobody waits for an avatar to load.
-local function addPlayerRunner(player: Player, spot: CFrame): boolean
+local function addPlayerRunner(player: Player, spot: CFrame): RunnerServerService.Runner?
 	local character = player.Character
 	if not character then
-		return false
+		return nil
 	end
-	hasPlayed[player] = true
+	hasPlayed[player.UserId] = true
 	HubServerService:SetActivity(player, "Round")
 	character:PivotTo(spot)
-	return RunnerServerService:Add(character, player) ~= nil
+	return RunnerServerService:Add(character, player)
 end
 
 local function setUpMatchAsync(players: { Player })
@@ -186,7 +192,7 @@ local function setUpMatchAsync(players: { Player })
 	local driver = chooseDriver(players)
 	runnerTotal = 0
 	for _, player in players do
-		if player ~= driver and addPlayerRunner(player, getBaseSpot(runnerTotal + 1)) then
+		if player ~= driver and addPlayerRunner(player, RunnersBox.getSpot(runnerTotal + 1)) then
 			runnerTotal += 1
 		end
 	end
@@ -201,7 +207,7 @@ local function setUpMatchAsync(players: { Player })
 	)
 	local driverCharacter = driver and driver.Character
 	if driver and driverCharacter then
-		hasPlayed[driver] = true
+		hasPlayed[driver.UserId] = true
 		HubServerService:SetActivity(driver, "Round")
 		driverCharacter:PivotTo(HillLayout.VehicleSpawn + Vector3.yAxis * 6)
 		VehicleServerService:Spawn(VehicleServerService:GetChoice(driver), {
@@ -220,6 +226,8 @@ end
 -- Lets anybody who steps into the ring mid-round play at once, in a bot's
 -- place when there is one.
 local function admitLateJoiners()
+	RunnersBox.update()
+	HeldSpots.update()
 	local secondsIn = os.clock() - startedAt
 	local hasBot = BotServerService:CanTakeOver()
 	ReplicatedStorage.RoundState:SetAttribute(
@@ -230,14 +238,16 @@ local function admitLateJoiners()
 		local canJoin = QueueRules.canJoinLate(
 			secondsIn,
 			BotServerService:CanTakeOver(),
-			hasPlayed[player] == true
+			hasPlayed[player.UserId] == true
 		)
 		if not canJoin then
 			continue
 		end
 		local botSpot = BotServerService:TakeOver()
 		local isEarly = secondsIn <= QueueRules.LateJoinSeconds
-		local spot = if botSpot and not isEarly then botSpot else getBaseSpot(math.random(10))
+		local spot = if botSpot and not isEarly
+			then botSpot
+			else RunnersBox.getSpot(math.random(10))
 		if addPlayerRunner(player, spot) and not botSpot then
 			runnerTotal += 1
 		end
@@ -302,21 +312,23 @@ local function playLiveAsync()
 end
 
 local function playRoundAsync(players: { Player })
+	-- First, because it decides where the runners start.
+	RunnersBox.lock()
 	setUpMatchAsync(players)
 	RoundServerService:SetRunnerCount(runnerTotal, runnerTotal)
 	highestClimb = 0
 	ReplicatedStorage.RoundState:SetAttribute("Highlight", nil)
 	ReplicatedStorage.RoundState:SetAttribute("HasRockets", nil)
 	ReplicatedStorage.RoundState:SetAttribute("RocketsAt", nil)
+	ReplicatedStorage.RoundState:SetAttribute("IsDriverAway", nil)
 
 	RunnerServerService:SetPlayersFrozen(true)
-	HillServerService:SetGateClosed(true)
 	RoundServerService:SetPhase("Intro", INTRO_SECONDS)
 	task.wait(INTRO_SECONDS)
 	RunnerServerService:SetPlayersFrozen(false)
 	RoundServerService:SetPhase("GetReady", GET_READY_SECONDS)
 	task.wait(GET_READY_SECONDS)
-	HillServerService:SetGateClosed(false)
+	RunnersBox.open()
 
 	startedAt = os.clock()
 	ReplicatedStorage.RoundState:SetAttribute(
@@ -410,9 +422,89 @@ local function announceElimination(runner: RunnerServerService.Runner)
 	)
 end
 
+local function getWorn(player: Player): { [string]: any }
+	local worn: { [string]: any } = {}
+	for _, name in WORN_ATTRIBUTES do
+		worn[name] = player:GetAttribute(name)
+	end
+	return worn
+end
+
+local function wear(player: Player, worn: { [string]: any })
+	for name, value in worn do
+		player:SetAttribute(name, value)
+	end
+end
+
+local function isMatchOn(): boolean
+	local phase = ReplicatedStorage.RoundState:GetAttribute("Phase")
+	return RoundServerService:GetOutcome() == nil
+		and (phase == "Intro" or phase == "GetReady" or phase == "HeadStart" or phase == "Live")
+end
+
+local function holdRunner(runner: RunnerServerService.Runner, player: Player)
+	local spot = runner.Root.CFrame
+	local worn = getWorn(player)
+	local belongings = RunnerServerService:GetBelongings(runner)
+	heldRunnerCount += 1
+	HeldSpots.hold(player.UserId, {
+		Claim = function(returning)
+			heldRunnerCount -= 1
+			wear(returning, worn)
+			local isInShutBox = HillLayout.isInBox(spot.Position) and not RunnersBox.isOpen()
+			local returned = addPlayerRunner(
+				returning,
+				if isInShutBox then RunnersBox.getSpot(math.random(5)) else spot
+			)
+			if returned then
+				RunnerServerService:SetBelongings(returned, belongings)
+				RunnerServerService:Shield(returned, RETURN_SAFE_SECONDS)
+			end
+		end,
+		Expire = function()
+			heldRunnerCount -= 1
+			announceElimination(runner)
+		end,
+	})
+end
+
+local function holdDriver(player: Player): boolean
+	if not isMatchOn() then
+		return false
+	end
+	local worn = getWorn(player)
+	local state = ReplicatedStorage.RoundState
+	state:SetAttribute("IsDriverAway", true)
+	HeldSpots.hold(player.UserId, {
+		Claim = function(returning)
+			state:SetAttribute("IsDriverAway", nil)
+			wear(returning, worn)
+			hasPlayed[returning.UserId] = true
+			HubServerService:SetActivity(returning, "Round")
+			VehicleServerService:ReturnDriver(returning)
+		end,
+		Expire = function()
+			state:SetAttribute("IsDriverAway", nil)
+			VehicleServerService:Clear()
+		end,
+	})
+	return true
+end
+
 local function onDowned(runner: RunnerServerService.Runner)
-	announceElimination(runner)
 	local player = runner.Player
+	if player and runner.HasLeft and isMatchOn() then
+		holdRunner(runner, player)
+		task.delay(LEFT_CHECK_SECONDS, function()
+			-- They lost their body some other way, which counts as a knockout.
+			if player.Parent and HeldSpots.isHeld(player.UserId) then
+				HeldSpots.expire(player.UserId)
+				HubServerService:SetActivity(player, "Watching")
+			end
+		end)
+		return
+	end
+	announceElimination(runner)
 	if not player then
 		return
 	end
@@ -429,9 +521,10 @@ function Module:Init()
 		RoundServerService:Finish("DriverDefeated")
 	end)
 	RunnerServerService:OnDowned(onDowned)
+	VehicleServerService:SetSeatKeeper(holdDriver)
+	HeldSpots.watch()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		timesDriven[player] = nil
-		hasPlayed[player] = nil
 	end)
 end
 

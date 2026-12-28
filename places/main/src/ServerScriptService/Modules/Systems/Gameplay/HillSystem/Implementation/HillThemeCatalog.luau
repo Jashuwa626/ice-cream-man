@@ -46,7 +46,6 @@ const STORYBOOK_FOREST = {
 	Curb = surface(152, 124, 96, Enum.Material.Ground),
 	Sauce = Color3.fromRGB(92, 66, 52),
 	Brush = Color3.fromRGB(92, 136, 66),
-	Post = surface(112, 88, 66, Enum.Material.Wood),
 } :: HillTypes.HillTheme
 
 const SUNNY_PIER = {
@@ -92,7 +91,6 @@ const SUNNY_PIER = {
 	Curb = surface(198, 192, 180, Enum.Material.Concrete),
 	Sauce = Color3.fromRGB(122, 90, 66),
 	Brush = Color3.fromRGB(104, 142, 74),
-	Post = surface(142, 116, 92, Enum.Material.Wood),
 } :: HillTypes.HillTheme
 
 const SAN_FRANCISCO = {
@@ -138,7 +136,6 @@ const SAN_FRANCISCO = {
 	Curb = surface(196, 190, 178, Enum.Material.Concrete),
 	Sauce = Color3.fromRGB(100, 72, 60),
 	Brush = Color3.fromRGB(96, 134, 70),
-	Post = surface(70, 72, 76, Enum.Material.Metal),
 } :: HillTypes.HillTheme
 
 const MOUNT_KABOOM = {
@@ -170,7 +167,6 @@ const MOUNT_KABOOM = {
 	Curb = surface(76, 68, 70, Enum.Material.Basalt),
 	Sauce = Color3.fromRGB(196, 78, 30),
 	Brush = Color3.fromRGB(70, 62, 66), -- loose rock, up here
-	Post = surface(64, 56, 60, Enum.Material.Basalt),
 } :: HillTypes.HillTheme
 
 const STARFALL_STEPS = {
@@ -203,7 +199,6 @@ const STARFALL_STEPS = {
 	Curb = surface(222, 214, 200, Enum.Material.Limestone),
 	Sauce = Color3.fromRGB(120, 84, 66),
 	Brush = Color3.fromRGB(196, 66, 128), -- bougainvillea
-	Post = surface(234, 230, 220, Enum.Material.Plaster),
 } :: HillTypes.HillTheme
 
 local Module = {}

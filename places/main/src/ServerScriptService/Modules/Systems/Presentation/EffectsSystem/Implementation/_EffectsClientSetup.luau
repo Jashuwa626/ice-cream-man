@@ -135,6 +135,10 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 		BurstClientService:Word(position + Vector3.yAxis * 8, "GULP!", LEAF, 1.8)
 		SceneryClientService:Jiggle(position, 6, 90)
 	end,
+	BoxPush = function(position)
+		playSound("Pop", position)
+		BurstClientService:Word(position + Vector3.yAxis * 4, "OUT!", PINK, 1.2)
+	end,
 	SpitOut = function(position)
 		playSound("Pop", position)
 		BurstClientService:Pop(position, { LEAF, WHITE }, 12, 14)
