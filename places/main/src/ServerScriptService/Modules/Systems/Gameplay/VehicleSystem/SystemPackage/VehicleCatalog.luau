@@ -16,15 +16,22 @@ export type VehicleStats = {
 	TurnRadius: number, -- studs, at low speed
 	TurnRate: number, -- radians per second, the most at low speed
 	HighSpeedTurnRate: number,
-	-- From the driver's skills, and 1 without any.
+	-- From the driver's skills or the vehicle itself, and 1 without either.
 	ControlShare: number?, -- how fast the truck answers the wheel
 	UnsettledShare: number?, -- how long spins and throws last
 }
 
-export type Mouth = "Grin" | "BuckTeeth" | "Yawn" | "Grit"
+export type Mouth = "Grin" | "BuckTeeth" | "Yawn" | "Grit" | "Pout"
 
 -- The shape of the coachwork, apart from size and color.
-export type BodyStyle = "Van" | "Buggy" | "Hauler" | "Tank" | "FireEngine" | "Roadster"
+export type BodyStyle =
+	"Van"
+	| "Buggy"
+	| "Hauler"
+	| "Tank"
+	| "FireEngine"
+	| "Roadster"
+	| "Cabriolet"
 
 export type Face = {
 	Eyes: Eyes.EyeLook,
@@ -43,7 +50,7 @@ export type Vehicle = {
 	BodyColor: Color3,
 	TrimColor: Color3,
 	FenderColor: Color3?, -- the trim color unless told otherwise
-	Topper: "Cone" | "Scoops" | "Cherry" | "Turret" | "Hose" | "Wing",
+	Topper: "Cone" | "Scoops" | "Cherry" | "Turret" | "Hose" | "Wing" | "Bow",
 	Face: Face,
 	HasTreads: boolean?,
 	CannonReloadSeconds: number?, -- nil for a vehicle without a cannon
@@ -58,7 +65,7 @@ const VEHICLES: { Vehicle } = {
 	{
 		Id = "IceCreamVan",
 		Name = "Ice Cream Van",
-		Tagline = "Good at everything",
+		Tagline = "For everyone. Good at everything",
 		Size = Vector3.new(7.4, 5.4, 12.5),
 		Body = "Van",
 		BodyColor = Color3.fromRGB(250, 240, 220),
@@ -96,7 +103,7 @@ const VEHICLES: { Vehicle } = {
 		Id = "ScoopBuggy",
 		Name = "Scoop Buggy",
 		Price = { Coins = 15000, Robux = 249 },
-		Tagline = "Small and turns tight",
+		Tagline = "For explorers. Small and turns tight",
 		Size = Vector3.new(6.8, 4.8, 10.5),
 		Body = "Buggy",
 		BodyColor = Color3.fromRGB(54, 146, 190),
@@ -126,7 +133,7 @@ const VEHICLES: { Vehicle } = {
 		Id = "BigDipper",
 		Name = "Big Dipper",
 		Price = { Coins = 20000, Robux = 299 },
-		Tagline = "Fast, but turns wide",
+		Tagline = "For road bosses. Fast, but turns wide",
 		Size = Vector3.new(8.2, 5.8, 14.5),
 		Body = "Hauler",
 		BodyColor = Color3.fromRGB(126, 84, 62),
@@ -164,7 +171,7 @@ const VEHICLES: { Vehicle } = {
 		Id = "SundaeTank",
 		Name = "Sundae Tank",
 		Price = { Coins = 35000, Robux = 499 },
-		Tagline = "Slow, with a big shot every 30 seconds!",
+		Tagline = "For commanders. A big shot every 30 seconds!",
 		Size = Vector3.new(8.2, 5, 12),
 		Body = "Tank",
 		BodyColor = Color3.fromRGB(122, 182, 138),
@@ -205,7 +212,7 @@ const VEHICLES: { Vehicle } = {
 		Id = "FireTruck",
 		Name = "Splash Engine",
 		Price = { Coins = 40000, Robux = 549 },
-		Tagline = "A fire truck with one tank of water!",
+		Tagline = "For heroes. One tank of water to spray!",
 		Size = Vector3.new(8, 5.8, 14.5),
 		Body = "FireEngine",
 		BodyColor = Color3.fromRGB(208, 48, 44),
@@ -247,7 +254,7 @@ const VEHICLES: { Vehicle } = {
 		Id = "LemonBolt",
 		Name = "Lemon Bolt",
 		Price = { Coins = 60000, Robux = 799 },
-		Tagline = "The fastest of all, and hard to steer",
+		Tagline = "For show-offs. Fastest of all, hard to steer",
 		-- Lower than every truck, so a well-timed jump clears it more easily.
 		Size = Vector3.new(7.6, 4.2, 13.5),
 		Body = "Roadster",
@@ -281,6 +288,49 @@ const VEHICLES: { Vehicle } = {
 			TurnRadius = 17,
 			TurnRate = 1.7,
 			HighSpeedTurnRate = 0.68,
+		},
+	},
+	{
+		Id = "BonbonDiva",
+		Name = "Bonbon Diva",
+		Price = { Coins = 70000, Robux = 899 },
+		Tagline = "For stars. Quick and sharp, but hits hurt more",
+		Size = Vector3.new(7.2, 4.8, 12),
+		Body = "Cabriolet",
+		BodyColor = Color3.fromRGB(232, 122, 164),
+		TrimColor = Color3.fromRGB(250, 236, 222),
+		FenderColor = Color3.fromRGB(214, 98, 144),
+		Topper = "Bow",
+		Face = {
+			Eyes = {
+				Kind = "Open",
+				Width = 1.05,
+				Height = 1.15,
+				Iris = Color3.fromRGB(128, 92, 190),
+				Pupil = 0.6,
+				Droop = 0.22,
+				Tilt = -0.16,
+				Lid = Color3.fromRGB(196, 104, 178),
+				HasLashes = true,
+			},
+			EyeSize = 1.8,
+			EyeSpread = 0.3,
+			EyeHeight = 0,
+			Mouth = "Pout",
+		},
+		-- Better than most at everything, so spins and throws last longer for her.
+		Stats = {
+			DownhillSpeed = 51,
+			UphillSpeed = 39,
+			ReverseSpeed = 30,
+			Acceleration = 25.5,
+			Braking = 72,
+			Grip = 5.2,
+			DriftGrip = 1.9,
+			TurnRadius = 14.5,
+			TurnRate = 1.95,
+			HighSpeedTurnRate = 0.98,
+			UnsettledShare = 1.5,
 		},
 	},
 }

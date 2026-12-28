@@ -160,7 +160,10 @@ local function update(deltaTime: number)
 		and disabledUntil > workspace:GetServerTimeNow()
 	poseWheels(model, chassis, speed, step)
 	poseTreads(model, chassis, speed, step)
-	poseBody(model, chassis, speed, isDizzy, step)
+	-- A sleeping truck breathes instead, which its face looks after.
+	if model:GetAttribute("IsLive") then
+		poseBody(model, chassis, speed, isDizzy, step)
+	end
 	updateExtras(model, chassis, speed, isDizzy)
 end
 

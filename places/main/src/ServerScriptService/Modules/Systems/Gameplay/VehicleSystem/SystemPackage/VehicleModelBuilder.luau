@@ -28,6 +28,8 @@ const VANILLA_COLOR = Color3.fromRGB(255, 242, 208)
 const STRAWBERRY_COLOR = Color3.fromRGB(250, 134, 164)
 const MINT_COLOR = Color3.fromRGB(128, 220, 186)
 const CHERRY_COLOR = Color3.fromRGB(222, 48, 58)
+const LIPSTICK_COLOR = Color3.fromRGB(206, 48, 96)
+const GOLD_COLOR = Color3.fromRGB(226, 182, 96)
 const LEMON_COLOR = Color3.fromRGB(255, 240, 150)
 
 local Module = {}
@@ -282,16 +284,43 @@ local function addWing(model: Model, pivot: BasePart, vehicle: VehicleCatalog.Ve
 	)
 end
 
+-- A strawberry scoop with an enormous ribbon tied on top.
+local function addBow(model: Model, pivot: BasePart, vehicle: VehicleCatalog.Vehicle)
+	addPart(model, pivot, CFrame.new(0, 0.15, 0), Vector3.new(3, 0.3, 3), WAFFLE_COLOR)
+	addScoop(model, pivot, Vector3.new(0, 0.95, 0), 3.2, 1.7, STRAWBERRY_COLOR)
+	const ribbon = vehicle.TrimColor
+	for _, side in { -1, 1 } do
+		const loop = CFrame.new(side * 1.25, 2.6, 0) * CFrame.Angles(0, 0, side * 0.3)
+		addPart(model, pivot, loop, Vector3.new(1.5, 1, 0.7), ribbon)
+		addPart(
+			model,
+			pivot,
+			loop * CFrame.new(side * 0.85, 0, 0),
+			Vector3.new(0.6, 1.7, 0.75),
+			ribbon
+		)
+		addPart(
+			model,
+			pivot,
+			CFrame.new(side * 0.6, 1.75, -0.3) * CFrame.Angles(0, 0, side * 0.5),
+			Vector3.new(0.6, 1.4, 0.3),
+			ribbon
+		)
+	end
+	addPart(model, pivot, CFrame.new(0, 2.5, 0), Vector3.new(0.8, 0.9, 0.9), GOLD_COLOR)
+end
+
 -- Where the topper stands, from the middle of the body.
 local function getTopperSpot(vehicle: VehicleCatalog.Vehicle): Vector3
 	local height = if vehicle.Topper == "Turret" or vehicle.Topper == "Hose"
 		then 0.46
 		elseif vehicle.Topper == "Scoops" then 0.2
-		elseif vehicle.Topper == "Wing" then 0.3
+		elseif vehicle.Topper == "Wing" or vehicle.Topper == "Bow" then 0.3
 		else 0.67
 	local back = if vehicle.Topper == "Turret"
 		then 0.06
 		elseif vehicle.Topper == "Hose" then 0.15
+		elseif vehicle.Topper == "Bow" then 0.36
 		else 0.2
 	return Vector3.new(0, vehicle.Size.Y * height, vehicle.Size.Z * back)
 end
@@ -338,6 +367,8 @@ local function addTopper(model: Model, pivot: BasePart, vehicle: VehicleCatalog.
 		addHose(model, pivot, getTopperSpot(vehicle))
 	elseif vehicle.Topper == "Wing" then
 		addWing(model, pivot, vehicle)
+	elseif vehicle.Topper == "Bow" then
+		addBow(model, pivot, vehicle)
 	else
 		addPart(model, pivot, CFrame.new(0, 0.3, 0.6), Vector3.new(5.4, 0.6, 5.4), WAFFLE_COLOR)
 		addScoop(model, pivot, Vector3.new(0, 1.3, 0.6), 5.4, 1.8, VANILLA_COLOR)
@@ -357,9 +388,26 @@ local function addGrille(model: Model, pivot: BasePart, size: Vector3, mouth: Ve
 			pieceSize,
 			color,
 			Enum.Material.Metal
-		)
+		).Name =
+			"MouthAwake"
 	end
-	if mouth == "Grin" then
+	-- An open mouth to snore with, hidden until clients put the truck to sleep.
+	local snore = addPart(
+		model,
+		pivot,
+		CFrame.new(0, -size.Y * 0.27, front - 0.12),
+		Vector3.new(1.5, 1.1, 0.4),
+		PUPIL_COLOR
+	)
+	snore.Name = "MouthAsleep"
+	snore.Transparency = 1
+	if mouth == "Pout" then
+		for _, side in { -1, 1 } do
+			add(side * 0.42, 0.22, -0.1, Vector3.new(0.8, 0.42, 0.4), LIPSTICK_COLOR)
+		end
+		add(0, 0, -0.08, Vector3.new(1.9, 0.12, 0.4), PUPIL_COLOR)
+		add(0, -0.24, -0.12, Vector3.new(1.3, 0.4, 0.4), LIPSTICK_COLOR)
+	elseif mouth == "Grin" then
 		add(0, 0, -0.05, Vector3.new(3.4, 0.9, 0.3), PUPIL_COLOR)
 		for _, side in { -1, 1 } do
 			add(side * 1.95, 0.3, -0.05, Vector3.new(0.6, 0.9, 0.3), PUPIL_COLOR)
@@ -383,6 +431,87 @@ local function addGrille(model: Model, pivot: BasePart, size: Vector3, mouth: Ve
 	end
 end
 
+-- A shut lid with a line of lashes, hidden until clients close the eye.
+local function addClosedEye(
+	model: Model,
+	pivot: BasePart,
+	eye: CFrame,
+	vehicle: VehicleCatalog.Vehicle,
+	side: number
+)
+	local look = vehicle.Face.Eyes
+	local wide = (look.Width or 1) * vehicle.Face.EyeSize * 0.92
+	local tall = (look.Height or 1) * vehicle.Face.EyeSize * 0.92
+	local pieces = {
+		addPart(
+			model,
+			pivot,
+			eye,
+			Vector3.new(wide, tall, 0.9),
+			look.Lid or vehicle.FenderColor or vehicle.BodyColor
+		),
+	}
+	for bend = -1, 1 do
+		table.insert(
+			pieces,
+			addPart(
+				model,
+				pivot,
+				eye
+					* CFrame.new(bend * wide * 0.27, tall * (math.abs(bend) * 0.09 - 0.2), -0.45)
+					* CFrame.Angles(0, 0, bend * 0.5),
+				Vector3.new(wide * 0.34, 0.18, 0.2),
+				PUPIL_COLOR
+			)
+		)
+		if look.HasLashes then
+			table.insert(
+				pieces,
+				addPart(
+					model,
+					pivot,
+					eye
+						* CFrame.new(bend * wide * 0.36, tall * -0.36, -0.45)
+						* CFrame.Angles(0, 0, bend * 0.5),
+					Vector3.new(0.14, 0.4, 0.2),
+					PUPIL_COLOR
+				)
+			)
+		end
+	end
+	for _, piece in pieces do
+		piece.Name = "EyeShut"
+		piece.Transparency = 1
+		piece:SetAttribute("Side", side)
+	end
+end
+
+-- Lashes that fan out past the frame. Those of a round eye would be buried in a
+-- square one.
+local function addBigLashes(
+	model: Model,
+	pivot: BasePart,
+	eye: CFrame,
+	vehicle: VehicleCatalog.Vehicle,
+	side: number
+)
+	local size = vehicle.Face.EyeSize
+	for index = 0, 2 do
+		local lean = -side * (0.1 + index * 0.42)
+		local root =
+			CFrame.new(side * (0.1 + index * 0.22) * size, (0.52 - index * 0.1) * size, -0.6)
+		local lash = addPart(
+			model,
+			pivot,
+			eye * root * CFrame.Angles(0, 0, lean) * CFrame.new(0, size * 0.2, 0),
+			Vector3.new(0.24, size * 0.5, 0.24),
+			PUPIL_COLOR
+		)
+		lash.Name = "EyeOpen"
+		lash:SetAttribute("Side", side)
+	end
+end
+
 -- Square headlights with pupils and heavy lids, set in dark frames.
 local function addFace(model: Model, pivot: BasePart, vehicle: VehicleCatalog.Vehicle)
 	local size = vehicle.Size
@@ -396,11 +525,18 @@ local function addFace(model: Model, pivot: BasePart, vehicle: VehicleCatalog.Ve
 			pivot,
 			eye * CFrame.new(0, 0, 0.05),
 			Vector3.new((look.Width or 1) * 1.22, (look.Height or 1) * 1.22, 0.4) * face.EyeSize,
-			PUPIL_COLOR
+			-- Dark lashes would vanish against a dark frame.
+			if look.HasLashes then vehicle.TrimColor else PUPIL_COLOR
 		)
 		for _, piece in Eyes.getPieces(look, face.EyeSize * 0.92, side) do
-			addPart(model, pivot, eye * piece.Offset, piece.Size, piece.Color)
+			local part = addPart(model, pivot, eye * piece.Offset, piece.Size, piece.Color)
+			part.Name = "EyeOpen"
+			part:SetAttribute("Side", side)
 		end
+		if look.HasLashes then
+			addBigLashes(model, pivot, eye, vehicle, side)
+		end
+		addClosedEye(model, pivot, eye, vehicle, side)
 	end
 	addGrille(model, pivot, size, face.Mouth)
 end
@@ -902,6 +1038,72 @@ local function addRoadsterBody(model: Model, pivot: BasePart, vehicle: VehicleCa
 	end
 end
 
+-- A little convertible in two colors: a short stepped hood, quilted seats, the roof
+-- folded down, and a flower in a vase on the dashboard.
+local function addCabrioletBody(model: Model, pivot: BasePart, vehicle: VehicleCatalog.Vehicle)
+	local size = vehicle.Size
+	local paint = vehicle.BodyColor
+	local trim = vehicle.TrimColor
+	local function add(offset: Vector3, partSize: Vector3, color: Color3, material: Enum.Material?)
+		addPart(model, pivot, CFrame.new(offset * size), partSize * size, color, material)
+	end
+	add(Vector3.new(0, -0.12, 0), Vector3.new(0.98, 0.42, 1), paint)
+	add(Vector3.new(0, -0.38, 0), Vector3.new(1, 0.12, 1.01), trim)
+	add(Vector3.new(0, -0.3, 0), Vector3.new(1.01, 0.04, 1.02), GOLD_COLOR, Enum.Material.Metal)
+	-- The hood and the tail, each sloped at its end.
+	add(Vector3.new(0, 0.17, -0.31), Vector3.new(0.7, 0.18, 0.2), paint)
+	add(Vector3.new(0, 0.17, 0.3), Vector3.new(0.84, 0.24, 0.24), paint)
+	addWedge(
+		model,
+		pivot,
+		CFrame.new(Vector3.new(0, 0.17, -0.455) * size),
+		Vector3.new(0.7, 0.18, 0.09) * size,
+		paint
+	)
+	addWedge(
+		model,
+		pivot,
+		CFrame.new(Vector3.new(0, 0.17, 0.46) * size) * CFrame.Angles(0, math.pi, 0),
+		Vector3.new(0.84, 0.24, 0.08) * size,
+		paint
+	)
+	add(Vector3.new(0, 0.27, -0.32), Vector3.new(0.08, 0.03, 0.22), trim)
+	addWindshield(
+		model,
+		pivot,
+		Vector3.new(0, 0.1, -0.17) * size,
+		Vector3.new(0.86, 0.46, 0.1) * size,
+		trim
+	)
+	-- The folded roof behind the seats.
+	add(Vector3.new(0, 0.33, 0.17), Vector3.new(0.86, 0.12, 0.09), trim)
+	add(Vector3.new(0, 0.42, 0.18), Vector3.new(0.8, 0.06, 0.07), trim)
+	for _, side in { -1, 1 } do
+		add(Vector3.new(side * 0.2, 0.26, 0.09), Vector3.new(0.3, 0.34, 0.05), trim)
+		add(Vector3.new(side * 0.2, 0.3, 0.062), Vector3.new(0.24, 0.04, 0.012), LIPSTICK_COLOR)
+		add(
+			Vector3.new(side * 0.5, 0, 0.05),
+			Vector3.new(0.03, 0.04, 0.09),
+			GOLD_COLOR,
+			Enum.Material.Metal
+		)
+	end
+	local vase = CFrame.new(Vector3.new(0.3, 0.24, -0.08) * size)
+	addColumn(model, pivot, vase, 0.5, 1.1, GLASS_COLOR, Enum.Material.Glass)
+	addColumn(model, pivot, vase * CFrame.new(0, 1, 0), 0.12, 1.2, MINT_COLOR)
+	local bloom = vase * CFrame.new(0, 1.8, 0)
+	for petal = 0, 2 do
+		addPart(
+			model,
+			pivot,
+			bloom * CFrame.Angles(0, 0, petal * math.pi / 3),
+			Vector3.new(1.3, 0.4, 0.2),
+			WHITE
+		)
+	end
+	addPart(model, pivot, bloom, Vector3.new(0.5, 0.5, 0.36), GOLD_COLOR)
+end
+
 const BODIES: { [VehicleCatalog.BodyStyle]: (Model, BasePart, VehicleCatalog.Vehicle) -> () } = {
 	Van = addVanBody,
 	Buggy = addBuggyBody,
@@ -909,6 +1111,7 @@ const BODIES: { [VehicleCatalog.BodyStyle]: (Model, BasePart, VehicleCatalog.Veh
 	Tank = addTankBody,
 	FireEngine = addFireEngineBody,
 	Roadster = addRoadsterBody,
+	Cabriolet = addCabrioletBody,
 }
 
 local function addBody(model: Model, pivot: BasePart, vehicle: VehicleCatalog.Vehicle)

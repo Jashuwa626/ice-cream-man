@@ -8,6 +8,7 @@ const BurstClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/EffectsSystem/SystemPackage/BurstClientService"
 )
 const PetClientService = require("../SystemPackage/PetClientService")
+const PetTemperament = require("../SystemPackage/PetTemperament")
 const playSound = require("@game/ServerScriptService/Modules/Utilities/playSound")
 
 -- Each pet sounds like what it is. One with two sounds picks between them.
@@ -34,6 +35,8 @@ const VOICES: { [string]: { string }? } = {
 	Nova = { "PetTwinkle" },
 }
 const SLEEPY = Color3.fromRGB(190, 220, 255)
+const LINE_HEIGHT = 4.2
+const SPOKEN = Color3.fromRGB(255, 250, 240)
 const ALARMED = Color3.fromRGB(255, 214, 90)
 
 local Module = {}
@@ -43,14 +46,17 @@ function Module:Start()
 		local above = event.Position + Vector3.yAxis * 2
 		if event.Mood == "Nap" then
 			playSound("PetSnore", event.Position)
-			BurstClientService:Word(above, "z", SLEEPY, 0.22)
+			BurstClientService:Doze(above, SLEEPY, 0.5)
 			return
 		end
 		local voices = VOICES[event.PetId]
 		if voices then
 			playSound(voices[math.random(#voices)], event.Position)
 		end
-		if event.Mood == "Scared" then
+		if event.IsWaking then
+			local spot = event.Position + Vector3.yAxis * LINE_HEIGHT
+			BurstClientService:Say(spot, PetTemperament.get(event.PetId).Line, SPOKEN, 0.6)
+		elseif event.Mood == "Scared" then
 			BurstClientService:Word(above, "!", ALARMED, 0.35)
 		end
 	end)

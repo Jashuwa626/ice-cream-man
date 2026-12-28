@@ -6,6 +6,9 @@ const TweenService = game:GetService("TweenService")
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 
 const FONT = Enum.Font.FredokaOne
+const DOZE_SECONDS = 2.4
+const SAY_SECONDS = 2.6
+const SAY_RANGE = 170
 
 local Module = {}
 
@@ -110,6 +113,94 @@ function Module:Word(position: Vector3, text: string, color: Color3, scale: numb
 		TweenService:Create(label, TweenInfo.new(0.35), { TextTransparency = 1 }):Play()
 		TweenService:Create(stroke, TweenInfo.new(0.35), { Transparency = 1 }):Play()
 	end)
+end
+
+-- A line of text that floats at a spot. Its size is in studs.
+local function addText(anchor: BasePart, text: string, color: Color3, size: UDim2): TextLabel
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = size
+	billboard.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = FONT
+	label.Text = text
+	label.TextScaled = true
+	label.TextColor3 = color
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2.5
+	stroke.Color = Color3.fromRGB(52, 36, 48)
+	stroke.Parent = label
+	label.Parent = billboard
+	billboard.Parent = anchor
+	return label
+end
+
+local function fade(label: TextLabel, seconds: number)
+	local stroke = label:FindFirstChildOfClass("UIStroke")
+	TweenService:Create(label, TweenInfo.new(seconds), { TextTransparency = 1 }):Play()
+	if stroke then
+		TweenService:Create(stroke, TweenInfo.new(seconds), { Transparency = 1 }):Play()
+	end
+end
+
+local function addZ(position: Vector3, color: Color3, scale: number, step: number)
+	local anchor =
+		Shapes.block("Z", Vector3.one * 0.1, CFrame.new(position), color, { Transparency = 1 })
+	show(anchor, DOZE_SECONDS)
+	local size = scale * (1.3 + step * 0.7)
+	local label =
+		addText(anchor, if step == 0 then "z" else "Z", color, UDim2.fromScale(size, size))
+	label.Rotation = -16
+	-- Each one swings the other way as it climbs, like smoke.
+	local side = if step % 2 == 0 then 1 else -1
+	local peak = position + Vector3.new(side * scale * 0.9, scale * (3.4 + step * 1.3), 0)
+	TweenService
+		:Create(anchor, TweenInfo.new(DOZE_SECONDS, Enum.EasingStyle.Sine), { Position = peak })
+		:Play()
+	TweenService:Create(label, TweenInfo.new(DOZE_SECONDS), { Rotation = 16 }):Play()
+	task.delay(DOZE_SECONDS * 0.6, fade, label, DOZE_SECONDS * 0.4)
+end
+
+--[[
+	Lets three Zs drift up from a sleeper, each bigger than the last.
+]]
+function Module:Doze(position: Vector3, color: Color3, scale: number)
+	for step = 0, 2 do
+		task.delay(step * 0.45, addZ, position, color, scale, step)
+	end
+end
+
+--[[
+	Shows something said out loud, over a part or at a spot in the world. A new
+	line on the same part replaces the last one.
+]]
+function Module:Say(source: BasePart | Vector3, text: string, color: Color3, scale: number)
+	local anchor: BasePart
+	if typeof(source) == "Vector3" then
+		local spot =
+			Shapes.block("Say", Vector3.one * 0.1, CFrame.new(source), color, { Transparency = 1 })
+		show(spot, SAY_SECONDS)
+		anchor = spot
+	else
+		anchor = source
+		local last = anchor:FindFirstChild("Say")
+		if last then
+			last:Destroy()
+		end
+	end
+	local label = addText(anchor, text, color, UDim2.fromScale(1, 0.2))
+	local billboard = label.Parent :: BillboardGui
+	billboard.Name = "Say"
+	billboard.MaxDistance = SAY_RANGE
+	if typeof(source) ~= "Vector3" then
+		billboard.StudsOffsetWorldSpace = Vector3.yAxis * (anchor.Size.Y / 2 + 8)
+	end
+	TweenService:Create(billboard, TweenInfo.new(0.25, Enum.EasingStyle.Back), {
+		Size = UDim2.fromScale(15 * scale, 2.2 * scale),
+	}):Play()
+	task.delay(SAY_SECONDS - 0.4, fade, label, 0.35)
+	Debris:AddItem(billboard, SAY_SECONDS)
 end
 
 --[[
