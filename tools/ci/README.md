@@ -115,8 +115,9 @@ the new version number.
 - **A job fails with a `places.json:` message:** the message names the entry or folder to fix.
   Every folder in `places/` with a `default.project.json` needs an entry, and once an
   experience's universe is set, every place needs its id there.
-- **Specs fail with "ROBLOX_API_KEY is not set" on a pull request from a fork or Dependabot:**
-  GitHub withholds secrets from those runs.
+- **Specs skip with "No ROBLOX_API_KEY in this run":** the secret isn't stored yet, or the pull
+  request comes from a fork or Dependabot, where GitHub withholds secrets. Run those specs in
+  Studio before merging. The staging publish waits for the specs, so it skips too.
 - **Specs fail with "ROBLOX_API_KEY has spaces, line breaks, or control characters inside it",
   or with "failed to parse header value" in an older copy of these scripts:** the secret holds
   more than the key, usually from pasting it into GitHub's web form. Store it again with

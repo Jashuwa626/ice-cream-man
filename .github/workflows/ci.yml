@@ -27,6 +27,7 @@ jobs:
     outputs:
       ci: ${{ steps.read.outputs.ci }}
       staging: ${{ steps.read.outputs.staging }}
+      key: ${{ steps.key.outputs.set }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,6 +44,16 @@ jobs:
               echo "places.json has no $environment universe yet, so its jobs skip (tools/ci/README.md)."
             fi
           done
+      # GitHub withholds secrets from pull requests from forks, so this is false there.
+      - name: Check for the Roblox key
+        id: key
+        run: |
+          echo "set=$HAS_KEY" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_KEY" != "true" ]; then
+            echo "::warning::No ROBLOX_API_KEY in this run, so the specs and the staging publish skip."
+          fi
+        env:
+          HAS_KEY: ${{ secrets.ROBLOX_API_KEY != '' }}
 
   checks:
     name: Checks
@@ -88,8 +99,8 @@ jobs:
   specs:
     name: Specs
     needs: [places, checks]
-    # Skipped until places.json has the CI experience (tools/ci/README.md).
-    if: needs.places.outputs.ci == 'true'
+    # Skipped without the CI experience in places.json or the Roblox key (tools/ci/README.md).
+    if: needs.places.outputs.ci == 'true' && needs.places.outputs.key == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Luau Execution allows 5 task creates per minute per key owner, so a

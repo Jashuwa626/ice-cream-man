@@ -1,6 +1,6 @@
 {
-  "universes": { "ci": null, "staging": null, "production": null },
+  "universes": { "ci": 10796109044, "staging": 10796109516, "production": 10796109898 },
   "places": {
-    "main": { "ci": null, "staging": null, "production": null }
+    "main": { "ci": 73411639949973, "staging": 95856664233552, "production": 79189567691334 }
   }
 }
