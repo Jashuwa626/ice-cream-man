@@ -8,11 +8,14 @@ export type Impact = {
 	TruckSize: Vector3,
 	TopSpeed: number, -- the fastest the truck can go where it is heading
 	IsAirborne: boolean,
+	IsDriven: boolean, -- false while its engine is off, when only its speed can hurt
 }
 
 const ROOT_TO_FEET = 3
 const ROOT_TO_HEAD = 2
-const RUNNER_REACH = 1.7
+-- Covers the bumper and fenders, which stick out of the truck's box, and half a
+-- runner. Any less and the two visibly touch without a hit.
+const RUNNER_REACH = 2.5
 -- Feet this far below the roof still count as landing on it.
 const ROOF_FORGIVENESS = 1
 
@@ -23,16 +26,20 @@ const FULL_SHARE = 0.95
 const LETHAL_DAMAGE = 1000
 -- Just under full speed, out of a runner's 100.
 const MOST_DAMAGE = 90
-const GRAZE_DAMAGE = 15
+const TOUCH_DAMAGE = 30
 const AIRBORNE_SHARE = 0.45
 
 local Module = {}
 
-function Module.isTouching(impact: Impact): boolean
+--[[
+	Whether the truck touches the runner. Slack widens its reach by some studs.
+]]
+function Module.isTouching(impact: Impact, slack: number?): boolean
+	local reach = RUNNER_REACH + (slack or 0)
 	local position = impact.LocalPosition
 	local half = impact.TruckSize / 2
-	return math.abs(position.X) <= half.X + RUNNER_REACH
-		and math.abs(position.Z) <= half.Z + RUNNER_REACH
+	return math.abs(position.X) <= half.X + reach
+		and math.abs(position.Z) <= half.Z + reach
 		and position.Y - ROOT_TO_FEET < half.Y - ROOF_FORGIVENESS
 		and position.Y + ROOT_TO_HEAD > -half.Y - 1
 end
@@ -40,7 +47,7 @@ end
 --[[
 	Returns the damage a touching truck deals. A hit at full speed is always
 	lethal. Below that it grows with the speed, and a jump takes away over half.
-	Sliding past only grazes.
+	However slow it is, or whichever side it is, a driven truck always hurts.
 ]]
 function Module.getDamage(impact: Impact): number
 	local position = impact.LocalPosition
@@ -58,8 +65,8 @@ function Module.getDamage(impact: Impact): number
 	end
 	local strength = math.max((share - HARMLESS_SHARE) / (FULL_SHARE - HARMLESS_SHARE), 0)
 	local damage = strength * MOST_DAMAGE
-	if isAtSide and velocity.Magnitude > HARMLESS_SHARE * impact.TopSpeed then
-		damage = math.max(damage, GRAZE_DAMAGE)
+	if impact.IsDriven then
+		damage = math.max(damage, TOUCH_DAMAGE)
 	end
 	return if impact.IsAirborne then damage * AIRBORNE_SHARE else damage
 end
