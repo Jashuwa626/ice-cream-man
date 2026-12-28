@@ -54,15 +54,6 @@ Module.InviteStand = CENTER + Vector3.new(-20, 0, 40)
 -- One on each side of the ring, clear of the walk to it and of the boards behind.
 Module.WheelStand = CFrame.lookAlong(CENTER + Vector3.new(-31, 0, 7), Vector3.new(31, 0, 40))
 Module.BigButton = CENTER + Vector3.new(31, 0, 7)
-Module.KeyCount = 8
-
---[[
-	Returns where a floor key lies. They run across the walk to the ring, so nobody
-	can miss them.
-]]
-function Module.getKey(key: number): CFrame
-	return CFrame.new(CENTER + Vector3.new((key - (Module.KeyCount + 1) / 2) * 4.4, 0.2, 31))
-end
 
 --[[
 	Whether a position is inside the glowing ring.

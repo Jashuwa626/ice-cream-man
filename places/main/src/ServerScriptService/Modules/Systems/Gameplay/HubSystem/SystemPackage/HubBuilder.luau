@@ -27,16 +27,6 @@ const WHEEL_COLORS = {
 	Color3.fromRGB(128, 200, 186),
 	Color3.fromRGB(240, 194, 90),
 }
-const KEY_COLORS = {
-	Color3.fromRGB(214, 92, 92),
-	Color3.fromRGB(230, 148, 84),
-	Color3.fromRGB(238, 200, 92),
-	Color3.fromRGB(128, 190, 110),
-	Color3.fromRGB(96, 176, 200),
-	Color3.fromRGB(126, 126, 206),
-	Color3.fromRGB(196, 118, 190),
-	Color3.fromRGB(236, 140, 166),
-}
 const BUTTON_RED = Color3.fromRGB(214, 48, 48)
 
 local Module = {}
@@ -147,7 +137,6 @@ function Module.build(): Folder
 	Module.addLeaderboards(folder)
 	Module.addInviteStand(folder)
 	Module.addWheelStand(folder)
-	Module.addKeys(folder)
 	Module.addBigButton(folder)
 
 	local spawnLocation = Instance.new("SpawnLocation")
@@ -357,21 +346,6 @@ function Module.addWheelStand(parent: Instance)
 	local prompt = Module.addPrompt(rim, "Lucky wheel", "Spin", 14, function() end)
 	prompt.Parent = foot
 	prompt:AddTag("WheelPrompt")
-end
-
--- A row of floor keys that sing when somebody steps on them. Clients play them.
-function Module.addKeys(parent: Instance)
-	for key = 1, HubLayout.KeyCount do
-		local pad = Shapes.block(
-			"MusicKey",
-			Vector3.new(4, 0.5, 7),
-			HubLayout.getKey(key),
-			KEY_COLORS[(key - 1) % #KEY_COLORS + 1]
-		)
-		pad:SetAttribute("Key", key)
-		pad:AddTag("MusicKey")
-		pad.Parent = parent
-	end
 end
 
 function Module.addBigButton(parent: Instance)

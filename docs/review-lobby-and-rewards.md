@@ -12,9 +12,9 @@ No. Roblox [bans gambling with in-game items or currency](https://about.roblox.c
 
 | Advice | In this game |
 |---|---|
-| Fun in the first five minutes ([Roblox](https://create.roblox.com/docs/production/analytics/engagement)) | The first screen shows a piano to run across, a button to press, a wheel, and the ring to play |
+| Fun in the first five minutes ([Roblox](https://create.roblox.com/docs/production/analytics/engagement)) | The first screen shows a button to press, a wheel, and the ring to play |
 | Teach by doing, not by reading ([Roblox](https://create.roblox.com/docs/production/game-design/onboarding)) | Every toy works on the first touch |
-| Give waiting players something to do together ([developers](https://devforum.roblox.com/t/creating-lobbies-engagement-and-what-to-include/328575), [more](https://devforum.roblox.com/t/what-makes-a-lobby-interesting-to-players/364481)) | Everybody hears the piano and sees the button go off |
+| Give waiting players something to do together ([developers](https://devforum.roblox.com/t/creating-lobbies-engagement-and-what-to-include/328575), [more](https://devforum.roblox.com/t/what-makes-a-lobby-interesting-to-players/364481)) | Everybody sees the button go off |
 
 ## Levels with a purpose
 
