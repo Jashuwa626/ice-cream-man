@@ -96,6 +96,7 @@ function Module:SendToHubAsync(player: Player)
 	humanoid.WalkSpeed = HUB_WALK_SPEED
 	humanoid.UseJumpPower = false
 	humanoid.JumpHeight = HUB_JUMP_HEIGHT
+	character:SetAttribute("IsSettled", true)
 	if startsInRing then
 		placeInRing(character)
 	end

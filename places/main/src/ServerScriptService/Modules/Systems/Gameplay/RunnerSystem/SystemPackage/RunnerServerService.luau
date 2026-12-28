@@ -32,6 +32,19 @@ export type Runner = {
 	HeldItem: RunnerItems.ItemName?, -- what a player swapped to, nil for a bot
 	ProtectedUntil: number, -- from every bump except the front of the truck
 	DodgingUntil: number, -- from every bump
+	HasLeft: boolean, -- their body vanished without a knockout
+}
+
+-- What a runner carries, to give back after a lost connection.
+export type Belongings = {
+	Health: number,
+	HammerCharges: number,
+	Bananas: number,
+	RayShots: number,
+	GrappleShots: number,
+	HasLauncher: boolean,
+	VanishReadyAt: number,
+	RayReadyAt: number,
 }
 
 -- From skills, as shares of what is normal.
@@ -201,6 +214,7 @@ function Module:Add(character: Model, player: Player?): Runner?
 		HeldItem = nil,
 		ProtectedUntil = 0,
 		DodgingUntil = 0,
+		HasLeft = false,
 	}
 	humanoid.MaxHealth = MAX_HEALTH
 	humanoid.Health = MAX_HEALTH
@@ -219,6 +233,7 @@ function Module:Add(character: Model, player: Player?): Runner?
 	end)
 	character.AncestryChanged:Connect(function()
 		if not character:IsDescendantOf(workspace) then
+			runner.HasLeft = runner.IsAlive and humanoid.Health > 0
 			setDowned(runner)
 		end
 	end)
@@ -408,12 +423,43 @@ function Module:Protect(runner: Runner, seconds: number)
 end
 
 --[[
+	Keeps the truck from hurting a runner at all for a moment.
+]]
+function Module:Shield(runner: Runner, seconds: number)
+	runner.DodgingUntil = math.max(runner.DodgingUntil, workspace:GetServerTimeNow() + seconds)
+end
+
+function Module:GetBelongings(runner: Runner): Belongings
+	return {
+		Health = runner.Humanoid.Health,
+		HammerCharges = runner.HammerCharges,
+		Bananas = runner.Bananas,
+		RayShots = runner.RayShots,
+		GrappleShots = runner.GrappleShots,
+		HasLauncher = runner.HasLauncher,
+		VanishReadyAt = runner.VanishReadyAt,
+		RayReadyAt = runner.RayReadyAt,
+	}
+end
+
+function Module:SetBelongings(runner: Runner, belongings: Belongings)
+	runner.Humanoid.Health = belongings.Health
+	runner.VanishReadyAt = belongings.VanishReadyAt
+	Module:SetRayReadyAt(runner, belongings.RayReadyAt)
+	Module:SetHammerCharges(runner, belongings.HammerCharges)
+	Module:SetBananas(runner, belongings.Bananas)
+	Module:SetRayShots(runner, belongings.RayShots)
+	Module:SetGrappleShots(runner, belongings.GrappleShots)
+	Module:SetLauncher(runner, belongings.HasLauncher)
+end
+
+--[[
 	Keeps the truck from hurting a player's runner at all for a moment.
 ]]
 function Module:Dodge(player: Player, seconds: number)
 	local runner = getRunner(player)
 	if runner then
-		runner.DodgingUntil = workspace:GetServerTimeNow() + seconds
+		Module:Shield(runner, seconds)
 	end
 end
 

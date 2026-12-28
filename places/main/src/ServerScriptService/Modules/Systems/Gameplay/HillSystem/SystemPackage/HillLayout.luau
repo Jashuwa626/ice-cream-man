@@ -498,15 +498,19 @@ function Module.isOnRamp(position: Vector3): boolean
 		and hillPosition.Z <= Module.RampLength
 end
 
+function Module.isInBox(position: Vector3): boolean
+	local offset = position - Module.BasePosition
+	return math.abs(offset.X) < Module.SafePadSize.X / 2
+		and math.abs(offset.Z) < Module.SafePadSize.Z / 2
+end
+
 --[[
 	Whether a runner at this position is out of the truck's reach: in a shop, on
 	the spawn pad, or past the finish line.
 ]]
 function Module.isSheltered(position: Vector3): boolean
 	if position.Z > 0 then
-		local offset = position - Module.BasePosition
-		return math.abs(offset.X) < Module.SafePadSize.X / 2
-			and math.abs(offset.Z) < Module.SafePadSize.Z / 2
+		return Module.isInBox(position)
 	end
 	return Module.hasCrossed(position)
 		or math.abs(position.X) > Module.getRampWidth() / 2 + 1

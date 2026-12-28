@@ -1,5 +1,6 @@
 --!strict
 
+const Players = game:GetService("Players")
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 
@@ -37,14 +38,18 @@ const RUNNER_WINS = { DriverDefeated = true, DriverLeft = true }
 
 local Module = {}
 
-local games: { [Player]: Game? } = {}
+-- By user id, so a player who reconnects keeps what they earned.
+local games: { [number]: Game? } = {}
 
 local function startGame(player: Player, role: Role)
-	games[player] = { Role = role, Exp = PLAY_EXP, Havens = {}, HasReachedTop = false }
+	if games[player.UserId] then
+		return
+	end
+	games[player.UserId] = { Role = role, Exp = PLAY_EXP, Havens = {}, HasReachedTop = false }
 end
 
 local function trackRunner(player: Player, position: Vector3)
-	local current = games[player]
+	local current = games[player.UserId]
 	if not current then
 		return
 	end
@@ -61,9 +66,10 @@ end
 
 local function payEverybody(outcome: string)
 	local hasRunnerWon = RUNNER_WINS[outcome] == true
-	for player, value in games do
+	for userId, value in games do
 		local current = value :: Game
-		if not player.Parent then
+		local player = Players:GetPlayerByUserId(userId)
+		if not player then
 			continue
 		end
 		-- Waiting at the bottom while others win doesn't count as winning.
@@ -86,7 +92,7 @@ function Module:Init()
 		end
 	end)
 	RunnerServerService:OnDowned(function(_runner, byPlayer: Player?)
-		local current = byPlayer and games[byPlayer]
+		local current = byPlayer and games[byPlayer.UserId]
 		if current and current.Role == "Driver" then
 			current.Exp += KNOCKOUT_EXP
 		end

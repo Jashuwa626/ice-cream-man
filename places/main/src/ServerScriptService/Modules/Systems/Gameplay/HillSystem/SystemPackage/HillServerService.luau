@@ -1,5 +1,7 @@
 --!strict
 
+const TweenService = game:GetService("TweenService")
+
 const CableCarServerService = require("./CableCarServerService")
 const ForestHavenBuilder = require("./ForestHavenBuilder")
 const HavenShell = require("./HavenShell")
@@ -60,13 +62,14 @@ const TRUCK_WALL_HEIGHT = 90
 const CORNER_CUT = 13
 const CORNER_GUARD_HEIGHT = 24
 
-const POST_SPACING = 6.6
--- The ribbon across the start, that far in front of the middle of the base.
-const GATE_DISTANCE = 16
-const GATE_HEIGHT = 80
-const RIBBON = Color3.fromRGB(226, 62, 66)
-const RIBBON_PALE = Color3.fromRGB(255, 246, 226)
-const RIBBON_STRIPES = 16
+const BOX_HEIGHT = 4
+const BOX_DECK = Color3.fromRGB(178, 170, 154)
+const BOX_FRAME = Color3.fromRGB(62, 64, 74)
+const BOX_ACCENT = Color3.fromRGB(214, 170, 82)
+const BOX_GLASS = Color3.fromRGB(178, 210, 220)
+const BOX_GLASS_TRANSPARENCY = 0.6
+const GATE_DROP = 5
+const GATE_TWEEN = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 
 local Module = {}
 
@@ -104,12 +107,13 @@ local function onSlope(across: number, height: number, distance: number): CFrame
 end
 
 -- Stops only runners, so a thrown truck still sails into the forest.
-local function addRunnerWall(cframe: CFrame, size: Vector3)
+local function addRunnerWall(cframe: CFrame, size: Vector3): Part
 	local wall = Shapes.block("RunnerWall", size, cframe, Color3.new(1, 1, 1), { Transparency = 1 })
 	wall.CanCollide = true
 	wall.CollisionGroup = "RunnerWall"
 	wall.CastShadow = false
 	wall.Parent = map
+	return wall
 end
 
 -- Stops only the truck.
@@ -890,53 +894,87 @@ local function buildSummit(theme: HillTheme)
 	buildArsenal(theme)
 end
 
-local function buildSafePad(theme: HillTheme)
+-- The same box on every map, so runners always know where a match begins.
+local function buildSafePad()
 	local center = HillLayout.BasePosition
-	local size = HillLayout.SafePadSize
+	local half = HillLayout.SafePadSize / 2
 
-	local function addPost(x: number, z: number)
-		local position = center + Vector3.new(x, 0, z)
-		addBlock(
-			"Post",
-			CFrame.new(position + Vector3.yAxis * 2),
-			Vector3.new(1.6, 4, 1.6),
-			theme.Post
-		)
-		addChunk(
-			"PostCap",
-			CFrame.new(position + Vector3.yAxis * 4.2),
-			Vector3.new(2.1, 0.5, 2.1),
-			theme.Curb
-		)
+	local function addPiece(name: string, position: Vector3, size: Vector3, color: Color3): Part
+		local piece = Shapes.block(name, size, CFrame.new(center + position), color)
+		piece.Parent = map
+		return piece
 	end
 
-	local columns = math.round(size.X / POST_SPACING)
-	for column = 0, columns do
-		local x = -size.X / 2 + size.X * column / columns
-		addPost(x, -size.Z / 2)
-		addPost(x, size.Z / 2)
+	local function addPost(x: number, z: number, height: number)
+		addPiece("BoxPost", Vector3.new(x, height / 2, z), Vector3.new(1.2, height, 1.2), BOX_FRAME)
+		addPiece("BoxCap", Vector3.new(x, height + 0.15, z), Vector3.new(1.6, 0.3, 1.6), BOX_ACCENT)
 	end
-	local rows = math.round(size.Z / POST_SPACING)
-	for row = 1, rows - 1 do
-		local z = -size.Z / 2 + size.Z * row / rows
-		addPost(-size.X / 2, z)
-		addPost(size.X / 2, z)
+
+	-- A side of the box: posts with glass between them, under a rail.
+	local function addSide(from: Vector3, to: Vector3, panels: number)
+		local along = to - from
+		local middle = (from + to) / 2
+		local across = Vector3.new(math.abs(along.X), 0, math.abs(along.Z))
+		local glass = addPiece(
+			"BoxGlass",
+			middle + Vector3.yAxis * (BOX_HEIGHT / 2),
+			across + Vector3.new(0.3, BOX_HEIGHT, 0.3),
+			BOX_GLASS
+		)
+		glass.Transparency = BOX_GLASS_TRANSPARENCY
+		glass.CanCollide = true
+		addPiece(
+			"BoxRail",
+			middle + Vector3.yAxis * BOX_HEIGHT,
+			across + Vector3.new(0.6, 0.3, 0.6),
+			BOX_DECK
+		)
+		for panel = 1, panels - 1 do
+			local spot = from + along * (panel / panels)
+			addPost(spot.X, spot.Z, BOX_HEIGHT)
+		end
+	end
+
+	addPiece("BoxDeck", Vector3.yAxis * 0.05, Vector3.new(half.X * 2, 0.3, half.Z * 2), BOX_DECK)
+	addPiece(
+		"BoxStart",
+		Vector3.new(0, 0.1, -half.Z + 0.6),
+		Vector3.new(half.X * 2, 0.3, 1.2),
+		BOX_ACCENT
+	)
+	-- Arrows that point uphill.
+	for row = 0, 2 do
+		for _, side in { -1, 1 } do
+			Shapes.block(
+				"BoxArrow",
+				Vector3.new(5, 0.3, 0.9),
+				CFrame.new(center + Vector3.new(side * 1.6, 0.1, row * 4 - 3))
+					* CFrame.Angles(0, math.rad(side * -40), 0),
+				BOX_FRAME
+			).Parent =
+				map
+		end
+	end
+
+	local backLeft = Vector3.new(-half.X, 0, half.Z)
+	local backRight = Vector3.new(half.X, 0, half.Z)
+	local frontLeft = Vector3.new(-half.X, 0, -half.Z)
+	local frontRight = Vector3.new(half.X, 0, -half.Z)
+	addSide(backLeft, backRight, 4)
+	addSide(frontLeft, backLeft, 2)
+	addSide(frontRight, backRight, 2)
+	for _, corner in { backLeft, backRight } do
+		addPost(corner.X, corner.Z, BOX_HEIGHT)
+	end
+	for _, corner in { frontLeft, frontRight } do
+		addPost(corner.X, corner.Z, BOX_HEIGHT + 2.6)
 	end
 
 	-- One smooth block in place of the posts, or a truck snags on each of them.
 	addTruckGuard(
 		CFrame.new(center + Vector3.yAxis * (CORNER_GUARD_HEIGHT / 2 - 2)),
-		Vector3.new(size.X + 2, CORNER_GUARD_HEIGHT, size.Z + 2)
+		Vector3.new(half.X * 2 + 2, CORNER_GUARD_HEIGHT, half.Z * 2 + 2)
 	)
-
-	Shapes.block(
-		"StartMat",
-		Vector3.new(size.X - 6, 0.4, size.Z - 8),
-		CFrame.new(center - Vector3.yAxis * 0.1),
-		theme.HutScoops[1],
-		{ Material = Enum.Material.Fabric }
-	).Parent =
-		map
 end
 
 local function buildBase(theme: HillTheme)
@@ -968,7 +1006,7 @@ local function buildBase(theme: HillTheme)
 		cutCorner(CFrame.new(side * (halfWidth - 1), 0, length - 1), -side, -1)
 		cutCorner(CFrame.new(side * (halfWidth - 1), 0, 1), -side, 1)
 	end
-	buildSafePad(theme)
+	buildSafePad()
 end
 
 --[[
@@ -998,53 +1036,73 @@ function Module:Build(theme: HillTheme): Folder
 	return folder
 end
 
+-- The glass across the front of the box, which sinks into the ground to open.
+local function moveGate(isClosed: boolean)
+	assert(map, "Build a map before moving its gate")
+	local gate = map:FindFirstChild("BoxGate")
+	if not gate then
+		local folder = Instance.new("Folder")
+		folder.Name = "BoxGate"
+		local width = HillLayout.SafePadSize.X - 1.2
+		local front = HillLayout.BasePosition - Vector3.zAxis * HillLayout.SafePadSize.Z / 2
+		local sunk = front - Vector3.yAxis * GATE_DROP
+		local glass = Shapes.block(
+			"GateGlass",
+			Vector3.new(width, BOX_HEIGHT, 0.3),
+			CFrame.new(sunk + Vector3.yAxis * (BOX_HEIGHT / 2)),
+			BOX_GLASS,
+			{ Transparency = BOX_GLASS_TRANSPARENCY }
+		)
+		glass.Parent = folder
+		Shapes.block(
+			"GateRail",
+			Vector3.new(width, 0.4, 0.6),
+			CFrame.new(sunk + Vector3.yAxis * BOX_HEIGHT),
+			BOX_ACCENT
+		).Parent =
+			folder
+		folder.Parent = map
+		gate = folder
+	end
+	for _, part in (gate :: Instance):GetChildren() do
+		if part:IsA("BasePart") then
+			local height = if part.Name == "GateRail" then BOX_HEIGHT else BOX_HEIGHT / 2
+			local y = HillLayout.BasePosition.Y + height - (if isClosed then 0 else GATE_DROP)
+			local goal = Vector3.new(part.Position.X, y, part.Position.Z)
+			TweenService:Create(part, GATE_TWEEN, { Position = goal }):Play()
+		end
+	end
+end
+
 --[[
-	Holds the runners behind a ribbon until the match starts. The wall it hangs
-	in is taller than any jump or grapple.
+	Shuts the runners' box, with whoever is inside still in it, or opens it. The
+	walls around a shut box are taller than any jump or grapple.
 ]]
-function Module:SetGateClosed(isClosed: boolean)
-	assert(map, "Build a map before closing its gate")
-	local old = map:FindFirstChild("StartGate")
-	if old then
-		old:Destroy()
+function Module:SetBoxClosed(isClosed: boolean)
+	assert(map, "Build a map before closing its box")
+	moveGate(isClosed)
+	for _, wall in map:GetChildren() do
+		if wall.Name == "BoxWall" then
+			wall:Destroy()
+		end
 	end
 	if not isClosed then
 		return
 	end
-	local gate = Instance.new("Folder")
-	gate.Name = "StartGate"
-	local spot = Vector3.new(0, 0, HillLayout.BasePosition.Z - GATE_DISTANCE)
-	local wall = Shapes.block(
-		"Wall",
-		Vector3.new(HillLayout.BaseHalfWidth * 2, GATE_HEIGHT, 1),
-		CFrame.new(spot + Vector3.yAxis * GATE_HEIGHT / 2),
-		RIBBON,
-		{ Transparency = 1 }
-	)
-	wall.CanCollide = true
-	wall.Parent = gate
-	local reach = HillLayout.SafePadSize.X / 2 + 3
-	for stripe = 0, RIBBON_STRIPES - 1 do
-		local length = reach * 2 / RIBBON_STRIPES
-		local ribbon = Shapes.block(
-			"Ribbon",
-			Vector3.new(length, 0.9, 0.15),
-			CFrame.new(spot + Vector3.new(-reach + (stripe + 0.5) * length, 3.2, 0)),
-			if stripe % 2 == 0 then RIBBON else RIBBON_PALE
-		)
-		ribbon.Parent = gate
-	end
+	local size = HillLayout.SafePadSize
+	local middle = HillLayout.BasePosition + Vector3.yAxis * (RUNNER_WALL_HEIGHT / 2)
 	for _, side in { -1, 1 } do
-		local post = Shapes.column(
-			"Post",
-			0.8,
-			4.4,
-			CFrame.new(spot + Vector3.new(side * reach, 2.2, 0)),
-			RIBBON_PALE
-		)
-		post.Parent = gate
+		addRunnerWall(
+			CFrame.new(middle + Vector3.xAxis * side * size.X / 2),
+			Vector3.new(1, RUNNER_WALL_HEIGHT, size.Z + 1)
+		).Name =
+			"BoxWall"
+		addRunnerWall(
+			CFrame.new(middle + Vector3.zAxis * side * size.Z / 2),
+			Vector3.new(size.X + 1, RUNNER_WALL_HEIGHT, 1)
+		).Name =
+			"BoxWall"
 	end
-	gate.Parent = map
 end
 
 return Module

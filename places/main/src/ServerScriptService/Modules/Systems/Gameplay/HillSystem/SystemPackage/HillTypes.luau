@@ -49,7 +49,6 @@ export type HillTheme = {
 	Curb: Surface,
 	Sauce: Color3,
 	Brush: Color3, -- leaves over the trail mouths and in the flower beds
-	Post: Surface, -- around the start area
 }
 
 return {}
