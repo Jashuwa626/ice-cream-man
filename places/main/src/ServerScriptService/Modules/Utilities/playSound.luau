@@ -8,9 +8,10 @@ const DEFAULT_ROLL_OFF = 280
 const LONGEST_SECONDS = 6
 
 --[[
-	Plays a catalog sound once from a part, or from a point in the world.
+	Plays a catalog sound once from a part, or from a point in the world, and
+	returns it.
 ]]
-local function playSound(name: string, source: BasePart | Vector3)
+local function playSound(name: string, source: BasePart | Vector3): Sound
 	local entry = SoundCatalog[name]
 	assert(entry, "Unknown sound")
 
@@ -39,6 +40,7 @@ local function playSound(name: string, source: BasePart | Vector3)
 	sound.Parent = parent
 	sound:Play()
 	Debris:AddItem(sound, LONGEST_SECONDS)
+	return sound
 end
 
 return playSound

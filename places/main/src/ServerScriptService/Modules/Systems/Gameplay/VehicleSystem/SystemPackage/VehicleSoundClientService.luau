@@ -14,6 +14,7 @@ const ENGINES: { [VehicleCatalog.BodyStyle]: string } = {
 	Tank = "EngineTank",
 	FireEngine = "EngineFire",
 	Roadster = "EngineRoadster",
+	Cabriolet = "EngineCabriolet",
 }
 const FULL_SPEED = 60
 const ENGINE_RISE = 0.9 -- how much faster the engine runs at full speed

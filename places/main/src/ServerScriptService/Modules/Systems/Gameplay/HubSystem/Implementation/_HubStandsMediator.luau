@@ -81,6 +81,7 @@ local function addTruckStand(vehicle: VehicleCatalog.Vehicle, position: Vector3,
 	local toRing = (HubLayout.Center - position) * Vector3.new(1, 0, 1)
 	local model = VehicleModelBuilder.build(vehicle, CFrame.identity)
 	model.Name = "TruckDisplay"
+	model:AddTag("TruckDisplay")
 	model:ScaleTo(TRUCK_SCALE)
 	local lift = vehicle.Size.Y / 2 * TRUCK_SCALE + 3.4
 	model:PivotTo(CFrame.lookAlong(position + Vector3.yAxis * lift, toRing))

@@ -6,6 +6,7 @@ const RunService = game:GetService("RunService")
 
 const PetModelBuilder = require("./PetModelBuilder")
 const PetPieces = require("./PetPieces")
+const PetTemperament = require("./PetTemperament")
 
 type Pet = PetModelBuilder.Pet
 
@@ -16,6 +17,17 @@ export type PetEvent = {
 	PetId: string,
 	Position: Vector3,
 	Mood: Mood,
+	IsWaking: boolean?,
+}
+
+type Display = {
+	PetId: string,
+	Pet: Pet,
+	CFrame: CFrame,
+	NapShare: number,
+	IsAsleep: boolean,
+	AwakeUntil: number,
+	SnoresAt: number,
 }
 
 type Follower = {
@@ -39,18 +51,18 @@ const LOST_DISTANCE = 60
 const FLAP_SPEED = 13
 const VANISHED_TO_OWNER = 0.65
 const CURIOUS_SECONDS = 1.6
-const NAP_SECONDS = 5
 const STILL_SPEED = 1.5
 const WANDER_REACH = 4.5
 const SCARE_RANGE = 60
 const SCARE_SPEED = 25
 const HIDE_OFFSET = Vector3.new(0, -3, 2.6)
--- A dragon stands its ground.
-const BRAVE_PET = "Toasty"
 const QUIETEST_SECONDS = 9
 const LOUDEST_SECONDS = 20
 const SNORE_SECONDS = 3.2
-const BLINK_EVERY_SECONDS = 3.6
+-- A pet in the shop wakes up when a player comes this close.
+const WAKE_RANGE = 22
+const AWAKE_SECONDS = 5
+const NAP_RESPONSE = 5
 const BLINK_SECONDS = 0.13
 const STEP_ANGLE = 0.6
 const ARM_ANGLE = 0.16
@@ -64,7 +76,7 @@ const OWNER_TAG = "PetOwner"
 local Module = {}
 
 local followers: { [Instance]: Follower? } = {}
-local displays: { { Pet: Pet, CFrame: CFrame } } = {}
+local displays: { Display } = {}
 local voiceHandlers: { (event: PetEvent) -> () } = {}
 local random = Random.new()
 local vanished: { [Model]: boolean? } = {}
@@ -93,8 +105,8 @@ local function getCharacter(owner: Instance): Model?
 end
 
 -- A quick blink every few seconds, out of step with other pets.
-local function getBlink(phase: number): number
-	local time = (os.clock() + phase * 3) % BLINK_EVERY_SECONDS
+local function getBlink(petId: string, phase: number): number
+	local time = (os.clock() + phase * 3) % PetTemperament.get(petId).BlinkSeconds
 	return if time < BLINK_SECONDS then 1 else 0
 end
 
@@ -189,7 +201,7 @@ local function getMood(follower: Follower, root: BasePart): Mood
 		follower.StillSince = os.clock()
 	end
 	local stillFor = os.clock() - follower.StillSince
-	if stillFor > NAP_SECONDS then
+	if stillFor > PetTemperament.get(follower.PetId).NapSeconds then
 		return "Nap"
 	end
 	if stillFor > CURIOUS_SECONDS then
@@ -200,21 +212,25 @@ end
 
 local function getGoal(follower: Follower, root: BasePart): CFrame
 	local time = os.clock() * 0.7 + follower.Phase
-	if follower.Mood == "Scared" and follower.PetId ~= BRAVE_PET then
+	local temperament = PetTemperament.get(follower.PetId)
+	if follower.Mood == "Scared" and not temperament.IsBrave then
 		local shiver = Vector3.xAxis * math.sin(os.clock() * 45) * 0.12
 		return root.CFrame * CFrame.new(HIDE_OFFSET + shiver)
 	elseif follower.Mood == "Curious" then
-		local wander = Vector3.new(math.sin(time * 1.7), 0, math.cos(time)) * WANDER_REACH
+		local wander = Vector3.new(math.sin(time * 1.7), 0, math.cos(time))
+			* WANDER_REACH
+			* temperament.Wander
 		return root.CFrame * CFrame.new(FOLLOW_OFFSET + wander * Vector3.new(0.4, 1, 0.6))
 	end
 	return root.CFrame * CFrame.new(FOLLOW_OFFSET)
 end
 
-local function speak(follower: Follower)
+local function speak(petId: string, position: Vector3, mood: Mood, isWaking: boolean?)
 	local event: PetEvent = {
-		PetId = follower.PetId,
-		Position = follower.Position,
-		Mood = follower.Mood,
+		PetId = petId,
+		Position = position,
+		Mood = mood,
+		IsWaking = isWaking,
 	}
 	for _, handler in voiceHandlers do
 		handler(event)
@@ -225,17 +241,21 @@ local function updateMood(follower: Follower, root: BasePart)
 	local mood: Mood = getMood(follower, root)
 	local now = os.clock()
 	if mood ~= follower.Mood then
+		local wasNapping = follower.Mood == "Nap"
 		follower.Mood = mood :: Mood
 		follower.MoodSince = now
+		if wasNapping and mood ~= "Scared" then
+			speak(follower.PetId, follower.Position, mood, true)
+		end
 		if mood == "Scared" then
-			speak(follower)
+			speak(follower.PetId, follower.Position, mood)
 			follower.SpeaksAt = now + QUIETEST_SECONDS
 		elseif mood == "Nap" then
 			follower.SpeaksAt = now + SNORE_SECONDS
 		end
 	end
 	if now >= follower.SpeaksAt then
-		speak(follower)
+		speak(follower.PetId, follower.Position, mood)
 		follower.SpeaksAt = now
 			+ (
 				if mood == "Nap"
@@ -317,7 +337,7 @@ local function updateFollower(
 		parts,
 		cframes,
 		napShare,
-		if isNapping then 1 else getBlink(current.Phase),
+		if isNapping then 1 else getBlink(current.PetId, current.Phase),
 		speed / 4
 	)
 end
@@ -353,6 +373,27 @@ local function updateVanished()
 	end
 end
 
+-- Shop pets sleep until somebody comes to look at them.
+local function updateDisplay(display: Display, deltaTime: number)
+	local now = os.clock()
+	local character = Players.LocalPlayer.Character
+	local position = display.CFrame.Position
+	if character and (character:GetPivot().Position - position).Magnitude < WAKE_RANGE then
+		display.AwakeUntil = now + AWAKE_SECONDS
+	end
+	local isAsleep = now > display.AwakeUntil
+	if display.IsAsleep and not isAsleep then
+		speak(display.PetId, position, "Happy", true)
+	end
+	display.IsAsleep = isAsleep
+	local goal = if isAsleep then 1 else 0
+	display.NapShare += (goal - display.NapShare) * (1 - math.exp(-NAP_RESPONSE * deltaTime))
+	if isAsleep and now >= display.SnoresAt then
+		display.SnoresAt = now + SNORE_SECONDS
+		speak(display.PetId, position, "Nap")
+	end
+end
+
 local function update(deltaTime: number)
 	local parts: { BasePart } = {}
 	local cframes: { CFrame } = {}
@@ -365,15 +406,17 @@ local function update(deltaTime: number)
 		if (display.CFrame.Position - eye).Magnitude > FARTHEST_POSE then
 			continue
 		end
-		local turn = CFrame.Angles(0, math.sin(now * 0.8 + index) * 0.5, 0)
+		updateDisplay(display, deltaTime)
+		local awake = 1 - display.NapShare
+		local turn = CFrame.Angles(0, math.sin(now * 0.8 + index) * 0.5 * awake, 0)
 		pose(
 			display.Pet,
 			display.CFrame * turn,
-			now * 2.4 + index,
+			now * (if display.IsAsleep then 1.8 else 2.4) + index,
 			parts,
 			cframes,
-			0,
-			getBlink(index),
+			display.NapShare,
+			if display.IsAsleep then 1 else getBlink(display.PetId, index),
 			0
 		)
 	end
@@ -382,13 +425,22 @@ local function update(deltaTime: number)
 end
 
 --[[
-	Keeps a pet hopping in one place, for shops.
+	Keeps a pet in one place, for shops. It naps while nobody is near.
 ]]
 function Module:AddDisplay(petId: string, cframe: CFrame)
 	local pet = PetModelBuilder.build(petId)
 	if pet then
 		pet.Model.Parent = workspace
-		table.insert(displays, { Pet = pet, CFrame = cframe })
+		table.insert(displays, {
+			PetId = petId,
+			Pet = pet,
+			CFrame = cframe,
+			NapShare = 1,
+			IsAsleep = true,
+			AwakeUntil = 0,
+			-- Out of step, or they would snore as a choir.
+			SnoresAt = os.clock() + random:NextNumber(0, SNORE_SECONDS),
+		})
 	end
 end
 

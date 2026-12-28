@@ -29,7 +29,7 @@ function Module.tune(stats: VehicleStats, getPoints: (id: string) -> number): Ve
 	tuned.TurnRate *= turning
 	tuned.HighSpeedTurnRate *= turning
 	tuned.Grip *= 1 + getShare("Traction")
-	tuned.UnsettledShare = 1 - getShare("Suspension")
+	tuned.UnsettledShare = (stats.UnsettledShare or 1) * (1 - getShare("Suspension"))
 	return tuned
 end
 
