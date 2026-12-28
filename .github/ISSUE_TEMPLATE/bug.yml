@@ -1,0 +1,39 @@
+name: Something is broken
+description: Report a bug in the game
+labels: [bug]
+body:
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: Say what you expected, too. You can drag in a screenshot or video.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen again?
+      placeholder: |
+        1. Start as the driver on Mount Kaboom
+        2. ...
+  - type: dropdown
+    id: map
+    attributes:
+      label: Where were you?
+      options:
+        - Town (lobby)
+        - Storybook Forest
+        - Sunny Pier
+        - San Francisco
+        - Mount Kaboom (volcano)
+        - Not sure
+  - type: dropdown
+    id: device
+    attributes:
+      label: What were you playing on?
+      options:
+        - Computer
+        - Phone
+        - Tablet
+        - Console
+        - Not sure

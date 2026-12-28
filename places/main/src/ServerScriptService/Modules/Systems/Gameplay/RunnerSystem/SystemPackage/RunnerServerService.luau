@@ -1,0 +1,463 @@
+--!strict
+
+const ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+const CollisionGroups = require("@game/ServerScriptService/Modules/Utilities/CollisionGroups")
+const RunnerItems = require("./RunnerItems")
+const ToyBuilder = require("./ToyBuilder")
+
+export type Runner = {
+	Character: Model,
+	Humanoid: Humanoid,
+	Root: BasePart,
+	Player: Player?, -- nil for a bot
+	IsAlive: boolean,
+	HammerCharges: number,
+	PoweredUntil: number, -- workspace server time
+	BoostedUntil: number,
+	LastHitAt: number,
+	LastAttackAt: number,
+	ChargingSince: number?,
+	RayReadyAt: number, -- workspace server time
+	Toy: Model?,
+	SpeedShare: number, -- from a pet
+	JumpShare: number,
+	Training: Training,
+	GrappleShots: number,
+	VanishReadyAt: number, -- workspace server time
+	Bananas: number,
+	RayShots: number,
+	HasLauncher: boolean,
+	HeldItem: RunnerItems.ItemName?, -- what a player swapped to, nil for a bot
+	ProtectedUntil: number, -- from every bump except the front of the truck
+}
+
+-- From skills, as shares of what is normal.
+export type Training = {
+	Speed: number,
+	Jump: number,
+	Stun: number, -- how long a fall lasts
+}
+
+export type ActionHandler = (runner: Runner, direction: Vector3) -> ()
+
+const WALK_SPEED = 14
+const POWER_SPEED_SHARE = 1.5
+const POWER_JUMP_SHARE = 1.3
+const BOOST_SPEED_SHARE = 1.6
+-- With the world's low gravity this gives about a second of air, enough to
+-- clear a truck.
+const JUMP_HEIGHT = 11
+const CHARGE_SPEED_SHARE = 0.6
+const KNOCKOUT_SECONDS = 4.5
+const SWING_ANIMATION = "rbxassetid://522635514"
+const HOLD_ANIMATION = "rbxassetid://507768375"
+const MAX_HEALTH = 100
+const LAUNCH_STUN_SECONDS = 1
+
+local Module = {}
+
+local runners: { Runner } = {}
+local actionHandlers: { [string]: ActionHandler? } = {}
+local downedHandlers: { (runner: Runner, byPlayer: Player?) -> () } = {}
+local addedHandlers: { (runner: Runner) -> () } = {}
+
+local function refreshSpeed(runner: Runner)
+	local speed = WALK_SPEED * runner.SpeedShare * runner.Training.Speed
+	if runner.BoostedUntil > workspace:GetServerTimeNow() then
+		speed *= BOOST_SPEED_SHARE
+	end
+	if Module:IsPowered(runner) then
+		speed *= POWER_SPEED_SHARE
+	end
+	if runner.ChargingSince then
+		speed *= CHARGE_SPEED_SHARE
+	end
+	runner.Humanoid.WalkSpeed = speed
+end
+
+local function refreshJump(runner: Runner)
+	local power = if Module:IsPowered(runner) then POWER_JUMP_SHARE else 1
+	runner.Humanoid.JumpHeight = JUMP_HEIGHT * runner.JumpShare * runner.Training.Jump * power
+end
+
+local function setDowned(runner: Runner, byPlayer: Player?)
+	if not runner.IsAlive then
+		return
+	end
+	runner.IsAlive = false
+	runner.Character:SetAttribute("IsRunner", false)
+	for _, handler in downedHandlers do
+		handler(runner, byPlayer)
+	end
+end
+
+local function holdToy(runner: Runner)
+	local hand = runner.Character:FindFirstChild("RightHand")
+	if not hand or not hand:IsA("BasePart") then
+		return
+	end
+	if runner.Toy then
+		runner.Toy:Destroy()
+	end
+	-- The same item in "before" and "now" makes this pick what is chosen, or the
+	-- first one left.
+	local counts = RunnerItems.getCounts(runner.Character)
+	local item = RunnerItems.choose(counts, counts, runner.HeldItem)
+	if item == "Launcher" then
+		runner.Toy = ToyBuilder.giveLauncher(hand)
+	elseif item == "Hammer" then
+		runner.Toy = ToyBuilder.giveHammer(hand)
+	elseif item == "RayGun" then
+		runner.Toy = ToyBuilder.giveRayGun(hand)
+	elseif item == "Banana" then
+		runner.Toy = ToyBuilder.giveBanana(hand)
+	else
+		-- The plunger blaster is worn on the back.
+		runner.Toy = nil
+	end
+end
+
+local function playAnimation(humanoid: Humanoid, id: string, isLooped: boolean)
+	local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator")
+	animator.Parent = humanoid
+	local animation = Instance.new("Animation")
+	animation.AnimationId = id
+	local track = animator:LoadAnimation(animation)
+	track.Looped = isLooped
+	-- A swing plays over the arm that holds the toy up.
+	track.Priority = if isLooped
+		then Enum.AnimationPriority.Action
+		else Enum.AnimationPriority.Action2
+	track:Play()
+end
+
+local function getRunner(player: Player): Runner?
+	for _, runner in runners do
+		if runner.Player == player and runner.IsAlive then
+			return runner
+		end
+	end
+	return nil
+end
+
+local function onRunnerAction(player: Player, action: unknown, direction: unknown)
+	if typeof(action) ~= "string" or typeof(direction) ~= "Vector3" then
+		return
+	end
+	-- A NaN or zero vector fails this check and has no usable direction.
+	if not (direction.Magnitude > 0.5 and direction.Magnitude < 1.5) then
+		return
+	end
+	local runner = getRunner(player)
+	if runner then
+		Module:Act(runner, action, direction.Unit)
+	end
+end
+
+local function onItemSelected(player: Player, itemName: unknown)
+	local runner = getRunner(player)
+	if runner and RunnerItems.isItem(itemName) then
+		runner.HeldItem = itemName :: RunnerItems.ItemName
+		holdToy(runner)
+	end
+end
+
+--[[
+	Turns a character into a runner: slow, floaty, and without regeneration.
+]]
+function Module:Add(character: Model, player: Player?): Runner?
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not root or not root:IsA("BasePart") then
+		return nil
+	end
+	local runner: Runner = {
+		Character = character,
+		Humanoid = humanoid,
+		Root = root,
+		Player = player,
+		IsAlive = true,
+		HammerCharges = 0,
+		PoweredUntil = 0,
+		BoostedUntil = 0,
+		LastHitAt = 0,
+		LastAttackAt = 0,
+		ChargingSince = nil,
+		RayReadyAt = 0,
+		Toy = nil,
+		SpeedShare = 1,
+		JumpShare = 1,
+		Training = { Speed = 1, Jump = 1, Stun = 1 },
+		GrappleShots = 0,
+		VanishReadyAt = 0,
+		Bananas = 0,
+		RayShots = 0,
+		HasLauncher = false,
+		HeldItem = nil,
+		ProtectedUntil = 0,
+	}
+	humanoid.MaxHealth = MAX_HEALTH
+	humanoid.Health = MAX_HEALTH
+	humanoid.UseJumpPower = false
+	humanoid.JumpHeight = JUMP_HEIGHT
+	refreshSpeed(runner)
+	character:SetAttribute("IsRunner", true)
+	for _, descendant in character:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.CollisionGroup = "Runner"
+		end
+	end
+
+	humanoid.Died:Connect(function()
+		setDowned(runner)
+	end)
+	character.AncestryChanged:Connect(function()
+		if not character:IsDescendantOf(workspace) then
+			setDowned(runner)
+		end
+	end)
+	holdToy(runner)
+	playAnimation(humanoid, HOLD_ANIMATION, true)
+	table.insert(runners, runner)
+	for _, handler in addedHandlers do
+		handler(runner)
+	end
+	return runner
+end
+
+--[[
+	Forgets every runner without counting them as downed.
+]]
+function Module:Clear()
+	for _, runner in runners do
+		runner.IsAlive = false
+	end
+	table.clear(runners)
+end
+
+function Module:GetAlive(): { Runner }
+	local alive: { Runner } = {}
+	for _, runner in runners do
+		if runner.IsAlive then
+			table.insert(alive, runner)
+		end
+	end
+	return alive
+end
+
+--[[
+	Holds every runner in place, or lets them all go.
+]]
+function Module:SetFrozen(isFrozen: boolean)
+	for _, runner in Module:GetAlive() do
+		runner.Root.Anchored = isFrozen
+		if not isFrozen and not runner.Player then
+			runner.Root:SetNetworkOwner(nil)
+		end
+	end
+end
+
+function Module:Damage(runner: Runner, amount: number)
+	runner.Humanoid.Health = math.max(runner.Humanoid.Health - amount, 1)
+end
+
+function Module:GetHealth(runner: Runner): number
+	return runner.Humanoid.Health
+end
+
+--[[
+	Takes a runner out of the round. Clients send the body flying, so the server
+	only freezes it and clears it away afterward.
+]]
+function Module:KnockOut(runner: Runner, direction: Vector3, byPlayer: Player?)
+	if not runner.IsAlive then
+		return
+	end
+	local character = runner.Character
+	setDowned(runner, byPlayer)
+	local name = if runner.Player then runner.Player.DisplayName else character.Name
+	Module:SendFlying(character, name, direction, byPlayer)
+end
+
+--[[
+	Has every client send a body flying, then clears it away.
+]]
+function Module:SendFlying(character: Model, name: string, direction: Vector3, byPlayer: Player?)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not root or not root:IsA("BasePart") or not humanoid then
+		return
+	end
+	root.Anchored = true
+	humanoid.PlatformStand = true
+	ReplicatedStorage.Remotes.RunnerKnockout:FireAllClients(
+		character,
+		root.CFrame,
+		direction,
+		name,
+		byPlayer
+	)
+	task.delay(KNOCKOUT_SECONDS, function()
+		character:Destroy()
+	end)
+end
+
+function Module:Heal(runner: Runner, amount: number)
+	runner.Humanoid.Health = math.min(runner.Humanoid.Health + amount, MAX_HEALTH)
+end
+
+function Module:IsHurt(runner: Runner): boolean
+	return runner.Humanoid.Health < MAX_HEALTH
+end
+
+--[[
+	Knocks a runner off their feet for some seconds, wherever their physics run.
+]]
+function Module:Launch(runner: Runner, velocity: Vector3, stunSeconds: number?)
+	local seconds = (stunSeconds or LAUNCH_STUN_SECONDS) * runner.Training.Stun
+	if runner.Player then
+		ReplicatedStorage.Remotes.RunnerLaunch:FireClient(runner.Player, velocity, seconds)
+		return
+	end
+	runner.Humanoid.PlatformStand = true
+	runner.Root.AssemblyLinearVelocity = velocity
+	runner.Root.AssemblyAngularVelocity = Vector3.new(9, 4, -7)
+	task.delay(seconds, function()
+		if runner.IsAlive then
+			runner.Humanoid.PlatformStand = false
+		end
+	end)
+end
+
+function Module:SetHammerCharges(runner: Runner, charges: number)
+	runner.HammerCharges = charges
+	runner.Character:SetAttribute("HammerCharges", charges)
+	holdToy(runner)
+end
+
+function Module:SetBananas(runner: Runner, count: number)
+	runner.Bananas = count
+	runner.Character:SetAttribute("Bananas", count)
+	holdToy(runner)
+end
+
+function Module:SetRayShots(runner: Runner, shots: number)
+	runner.RayShots = shots
+	runner.Character:SetAttribute("RayShots", shots)
+	holdToy(runner)
+end
+
+function Module:SetLauncher(runner: Runner, hasLauncher: boolean)
+	runner.HasLauncher = hasLauncher
+	runner.Character:SetAttribute("HasLauncher", hasLauncher)
+	holdToy(runner)
+end
+
+function Module:SetRocketReadyAt(runner: Runner, readyAt: number)
+	runner.Character:SetAttribute("RocketReadyAt", readyAt)
+end
+
+function Module:PlaySwing(runner: Runner)
+	playAnimation(runner.Humanoid, SWING_ANIMATION, false)
+end
+
+--[[
+	Applies a pet's perk as a share of the normal speed and jump.
+]]
+function Module:SetPerks(runner: Runner, speedShare: number, jumpShare: number)
+	runner.SpeedShare = speedShare
+	runner.JumpShare = jumpShare
+	refreshJump(runner)
+	refreshSpeed(runner)
+end
+
+--[[
+	Applies what a player's skills change, on top of any pet.
+]]
+function Module:SetTraining(runner: Runner, training: Training)
+	runner.Training = training
+	refreshJump(runner)
+	refreshSpeed(runner)
+end
+
+function Module:SetGrappleShots(runner: Runner, shots: number)
+	runner.GrappleShots = shots
+	runner.Character:SetAttribute("GrappleShots", shots)
+end
+
+--[[
+	Keeps the truck's roof and sides from hurting a runner for a moment.
+]]
+function Module:Protect(runner: Runner, seconds: number)
+	runner.ProtectedUntil = workspace:GetServerTimeNow() + seconds
+end
+
+function Module:OnAdded(handler: (runner: Runner) -> ())
+	table.insert(addedHandlers, handler)
+end
+
+function Module:SetCharging(runner: Runner, isCharging: boolean)
+	runner.ChargingSince = if isCharging then workspace:GetServerTimeNow() else nil
+	runner.Character:SetAttribute("ChargingSince", runner.ChargingSince)
+	refreshSpeed(runner)
+end
+
+function Module:SetRayReadyAt(runner: Runner, readyAt: number)
+	runner.RayReadyAt = readyAt
+	runner.Character:SetAttribute("RayReadyAt", readyAt)
+end
+
+function Module:Power(runner: Runner, seconds: number)
+	runner.PoweredUntil = workspace:GetServerTimeNow() + seconds
+	runner.Character:SetAttribute("PoweredUntil", runner.PoweredUntil)
+	refreshJump(runner)
+	refreshSpeed(runner)
+	task.delay(seconds + 0.05, function()
+		if runner.IsAlive then
+			refreshJump(runner)
+			refreshSpeed(runner)
+		end
+	end)
+end
+
+function Module:IsPowered(runner: Runner): boolean
+	return runner.PoweredUntil > workspace:GetServerTimeNow()
+end
+
+function Module:Boost(runner: Runner, seconds: number)
+	runner.BoostedUntil = workspace:GetServerTimeNow() + seconds
+	refreshSpeed(runner)
+	task.delay(seconds + 0.05, function()
+		if runner.IsAlive then
+			refreshSpeed(runner)
+		end
+	end)
+end
+
+--[[
+	Sets what an action does. Players trigger it through the RunnerAction
+	remote, and bots through Act.
+]]
+function Module:RegisterAction(action: string, handler: ActionHandler)
+	actionHandlers[action] = handler
+end
+
+function Module:Act(runner: Runner, action: string, direction: Vector3)
+	local handler = actionHandlers[action]
+	if handler and runner.IsAlive then
+		handler(runner, direction)
+	end
+end
+
+function Module:OnDowned(handler: (runner: Runner, byPlayer: Player?) -> ())
+	table.insert(downedHandlers, handler)
+end
+
+function Module:Init()
+	CollisionGroups.register()
+	ReplicatedStorage.Remotes.RunnerAction.OnServerEvent:Connect(onRunnerAction)
+	ReplicatedStorage.Remotes.ItemSelect.OnServerEvent:Connect(onItemSelected)
+end
+
+return Module

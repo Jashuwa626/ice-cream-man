@@ -1,0 +1,461 @@
+--!strict
+
+const Players = game:GetService("Players")
+const ReplicatedStorage = game:GetService("ReplicatedStorage")
+const RunService = game:GetService("RunService")
+const StarterGui = game:GetService("StarterGui")
+const UserInputService = game:GetService("UserInputService")
+
+const HoseRules = require("./HoseRules")
+const VehicleCatalog = require("./VehicleCatalog")
+const VehicleDriveModel = require("./VehicleDriveModel")
+
+const CAMERA_STEP_NAME = "TruckCamera"
+const CAMERA_DISTANCE = 27
+const CAMERA_HEIGHT = 13
+const CAMERA_TURN_RESPONSE = 6
+const CAMERA_FIELD_OF_VIEW = 75
+
+const HOSE_SEND_SECONDS = 0.1
+
+const TUNE_NOTE_SECONDS = 0.21
+-- "Pop Goes the Weasel", a public domain tune, in semitones from C. A rest is
+-- false.
+const JINGLE: { number | false } = {
+	0,
+	false,
+	0,
+	2,
+	false,
+	2,
+	4,
+	7,
+	4,
+	0,
+	false,
+	false,
+	0,
+	false,
+	0,
+	2,
+	false,
+	2,
+	4,
+	false,
+	false,
+	0,
+	false,
+	false,
+	0,
+	false,
+	0,
+	2,
+	false,
+	2,
+	4,
+	7,
+	4,
+	0,
+	false,
+	false,
+	9,
+	false,
+	false,
+	2,
+	false,
+	5,
+	4,
+	false,
+	false,
+	0,
+	false,
+	false,
+} -- stylua: ignore
+-- Two rounds of "nee-naw", then a rest, so it never drones on.
+const SIREN: { number | false } = {
+	5,
+	5,
+	5,
+	0,
+	0,
+	0,
+	5,
+	5,
+	5,
+	0,
+	0,
+	0,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+} -- stylua: ignore
+const JINGLE_VOLUME = 0.35
+const SIREN_VOLUME = 0.22
+
+local Module = {}
+
+local player = Players.LocalPlayer
+local controls: any = nil
+local driveModel: VehicleDriveModel.DriveModel? = nil
+local drivenModel: Model? = nil
+local cameraLook = Vector3.zAxis
+local isDriftButtonHeld = false
+-- Each button that holds the hose, so letting go of one leaves the others.
+local hoseHolds: { [string]: boolean? } = {}
+local hoseSentAt = 0
+
+local function getTruck(): (Model?, BasePart?)
+	local model = workspace:FindFirstChild("Truck") :: Model?
+	local chassis = model and model:FindFirstChild("Chassis") :: BasePart?
+	return model, chassis
+end
+
+local function readInput(): VehicleDriveModel.DriveInput
+	local move = if controls then controls:GetMoveVector() :: Vector3 else Vector3.zero
+	local throttle = -move.Z
+	local isDrifting = isDriftButtonHeld
+		or UserInputService:IsKeyDown(Enum.KeyCode.Space)
+		or UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonX)
+
+	for _, input in UserInputService:GetGamepadState(Enum.UserInputType.Gamepad1) do
+		if input.KeyCode == Enum.KeyCode.ButtonR2 and input.Position.Z > 0.1 then
+			throttle = input.Position.Z
+		elseif input.KeyCode == Enum.KeyCode.ButtonL2 and input.Position.Z > 0.1 then
+			throttle = -input.Position.Z
+		end
+	end
+	-- A thumbstick pushed mostly forward should still give full power.
+	if math.abs(throttle) > 0.6 then
+		throttle = math.sign(throttle)
+	end
+	return {
+		Throttle = math.clamp(throttle, -1, 1),
+		Steer = math.clamp(move.X, -1, 1),
+		IsDrifting = isDrifting,
+	}
+end
+
+local tuneStats: ((stats: VehicleCatalog.VehicleStats) -> VehicleCatalog.VehicleStats)? = nil
+local limitCamera: ((position: Vector3) -> Vector3)? = nil
+
+local function updateCamera(deltaTime: number)
+	local _, chassis = getTruck()
+	local camera = workspace.CurrentCamera
+	if not chassis or not camera then
+		return
+	end
+	local look = chassis.CFrame.LookVector * Vector3.new(1, 0, 1)
+	-- Mid-somersault the nose points everywhere, so the camera holds still.
+	if look.Magnitude > 0.1 and chassis.CFrame.UpVector.Y > 0.6 then
+		cameraLook = cameraLook:Lerp(look.Unit, 1 - math.exp(-CAMERA_TURN_RESPONSE * deltaTime))
+		if cameraLook.Magnitude < 0.05 then
+			cameraLook = look.Unit
+		end
+	end
+	local focus = chassis.Position + Vector3.yAxis * 4
+	-- Tilting with the slope keeps the runners below in view on the way down.
+	local slope = math.clamp(chassis.CFrame.LookVector.Y, -0.3, 0.3)
+	local back = cameraLook.Unit * -CAMERA_DISTANCE
+	local position = focus + back + Vector3.yAxis * (CAMERA_HEIGHT - slope * CAMERA_DISTANCE)
+	if limitCamera then
+		position = limitCamera(position)
+	end
+	camera.CameraType = Enum.CameraType.Scriptable
+	camera.FieldOfView = CAMERA_FIELD_OF_VIEW
+	camera.CFrame = CFrame.lookAt(position, focus + cameraLook.Unit * 12)
+end
+
+local function stopDriving()
+	driveModel = nil
+	drivenModel = nil
+	table.clear(hoseHolds)
+	RunService:UnbindFromRenderStep(CAMERA_STEP_NAME)
+	local camera = workspace.CurrentCamera
+	if camera then
+		camera.CameraType = Enum.CameraType.Custom
+		camera.FieldOfView = 70
+	end
+	StarterGui:SetCore("ResetButtonCallback", true)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+		humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+	end
+end
+
+local function startDriving(model: Model, chassis: BasePart)
+	local definition = VehicleCatalog.find(model:GetAttribute("VehicleId"))
+	local hill = workspace:FindFirstChild("Hill")
+	if not definition or not hill then
+		return
+	end
+	drivenModel = model
+	local stats = if tuneStats then tuneStats(definition.Stats) else definition.Stats
+	driveModel = VehicleDriveModel.new(chassis, stats, hill)
+	cameraLook = chassis.CFrame.LookVector
+	RunService:BindToRenderStep(
+		CAMERA_STEP_NAME,
+		Enum.RenderPriority.Camera.Value + 1,
+		updateCamera
+	)
+	StarterGui:SetCore("ResetButtonCallback", false)
+
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		-- Jumping is how a seat is left, and the driver has a button for that.
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+	end
+end
+
+local function updateDriver()
+	local model, chassis = getTruck()
+	local isOut = model ~= nil and model:GetAttribute("IsDriverOut") == true
+	if drivenModel and (drivenModel ~= model or isOut) then
+		stopDriving()
+	end
+	if
+		model
+		and chassis
+		and not drivenModel
+		and not isOut
+		and model:GetAttribute("DriverUserId") == player.UserId
+	then
+		startDriving(model, chassis)
+	end
+end
+
+-- Where the mouse points on the truck's own ground.
+local function getMouseSpot(chassis: BasePart): Vector3?
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return nil
+	end
+	local point = UserInputService:GetMouseLocation()
+	local ray = camera:ViewportPointToRay(point.X, point.Y)
+	local up = chassis.CFrame.UpVector
+	local slope = ray.Direction:Dot(up)
+	-- Pointing at the sky never meets the ground, so any far spot does.
+	if slope > -0.02 then
+		return ray.Origin + ray.Direction * 1000
+	end
+	return ray.Origin + ray.Direction * ((chassis.Position - ray.Origin):Dot(up) / slope)
+end
+
+-- Without a mouse the gun turns itself to the nearest runner it can reach.
+local function getNearestRunnerYaw(chassis: BasePart): number
+	local nearest = HoseRules.Range
+	local yaw = 0
+	for _, character in workspace:GetChildren() do
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if not character:GetAttribute("IsRunner") or not root or not root:IsA("BasePart") then
+			continue
+		end
+		local distance = (root.Position - chassis.Position).Magnitude
+		local turn = HoseRules.getYawTo(chassis.CFrame, root.Position)
+		if distance < nearest and math.abs(turn) < HoseRules.MostYaw then
+			nearest = distance
+			yaw = turn
+		end
+	end
+	return yaw
+end
+
+local function updateHose()
+	local _, chassis = getTruck()
+	local water = drivenModel and drivenModel:GetAttribute("Water")
+	if
+		next(hoseHolds) == nil
+		or not chassis
+		or typeof(water) ~= "number"
+		or water <= 0
+		or os.clock() - hoseSentAt < HOSE_SEND_SECONDS
+	then
+		return
+	end
+	hoseSentAt = os.clock()
+	local hasMouse = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+	local spot = if hasMouse then getMouseSpot(chassis) else nil
+	local yaw = if spot
+		then HoseRules.getYawTo(chassis.CFrame, spot)
+		else getNearestRunnerYaw(chassis)
+	ReplicatedStorage.Remotes.HoseSpray:FireServer(yaw)
+end
+
+local function onPreSimulation(deltaTime: number)
+	updateDriver()
+	updateHose()
+	local _, chassis = getTruck()
+	if driveModel and drivenModel and chassis and not chassis.Anchored then
+		local input = readInput()
+		local disabledUntil = drivenModel:GetAttribute("DisabledUntil")
+		input.IsDisabled = typeof(disabledUntil) == "number"
+			and disabledUntil > workspace:GetServerTimeNow()
+		local turboUntil = drivenModel:GetAttribute("TurboUntil")
+		input.IsBoosting = typeof(turboUntil) == "number"
+			and turboUntil > workspace:GetServerTimeNow()
+		driveModel:Step(input, deltaTime)
+	end
+end
+
+local function playTuneAsync()
+	local noteIndex = 0
+	while true do
+		task.wait(TUNE_NOTE_SECONDS)
+		local model, chassis = getTruck()
+		if not chassis or chassis.Anchored then
+			noteIndex = 0
+			continue
+		end
+		local vehicle = VehicleCatalog.find(model and model:GetAttribute("VehicleId"))
+		local hasSiren = vehicle ~= nil and vehicle.HasSiren == true
+		local tune = if hasSiren then SIREN else JINGLE
+		noteIndex = noteIndex % #tune + 1
+		local semitone = tune[noteIndex]
+		if typeof(semitone) ~= "number" then
+			continue
+		end
+		local sound = Instance.new("Sound")
+		sound.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+		sound.PlaybackSpeed = 2 ^ (semitone / 12)
+		sound.Volume = if hasSiren then SIREN_VOLUME else JINGLE_VOLUME
+		sound.RollOffMaxDistance = 260
+		sound.RollOffMinDistance = 25
+		sound.PlayOnRemove = true
+		sound.Parent = chassis
+		sound:Destroy()
+	end
+end
+
+--[[
+	Whether this player is in the driver's seat.
+]]
+function Module:IsDriving(): boolean
+	return drivenModel ~= nil
+end
+
+--[[
+	Sets what keeps the chase camera inside the map. It gets the spot the
+	camera wants and returns the one it may have.
+]]
+function Module:SetCameraLimit(limit: (position: Vector3) -> Vector3)
+	limitCamera = limit
+end
+
+--[[
+	Sets what changes a truck's stats for this driver as they get in.
+]]
+function Module:SetTuner(tuner: (stats: VehicleCatalog.VehicleStats) -> VehicleCatalog.VehicleStats)
+	tuneStats = tuner
+end
+
+function Module:SetDriftHeld(isHeld: boolean)
+	isDriftButtonHeld = isHeld
+end
+
+function Module:RequestReset()
+	ReplicatedStorage.Remotes.VehicleReset:FireServer()
+end
+
+--[[
+	Asks to leave the truck, or to get back in beside it.
+]]
+function Module:ToggleSeat()
+	ReplicatedStorage.Remotes.VehicleExit:FireServer()
+end
+
+--[[
+	Whether this player drives this round and is out on foot.
+]]
+function Module:IsOnFoot(): boolean
+	local character = player.Character
+	return character ~= nil and character:GetAttribute("IsDriverOnFoot") == true
+end
+
+--[[
+	Fires the cannon of a vehicle that has one.
+]]
+function Module:FireCannon()
+	local readyAt = drivenModel and drivenModel:GetAttribute("CannonReadyAt")
+	if typeof(readyAt) == "number" and workspace:GetServerTimeNow() >= readyAt then
+		ReplicatedStorage.Remotes.CannonFire:FireServer()
+	end
+end
+
+--[[
+	Holds or lets go of the hose with one button, on a vehicle that has one.
+]]
+function Module:SetHoseHeld(button: string, isHeld: boolean)
+	hoseHolds[button] = if isHeld then true else nil
+end
+
+function Module:Honk()
+	ReplicatedStorage.Remotes.VehicleHonk:FireServer()
+end
+
+function Module:Init()
+	RunService.PreSimulation:Connect(onPreSimulation)
+	ReplicatedStorage.Remotes.VehicleLaunch.OnClientEvent:Connect(
+		function(velocity: Vector3?, seconds: number, flipAxis: Vector3?)
+			if not driveModel then
+				return
+			elseif not velocity then
+				driveModel:SpinOut()
+			elseif flipAxis then
+				driveModel:Flip(velocity, flipAxis, seconds)
+			else
+				driveModel:Launch(velocity, seconds)
+			end
+		end
+	)
+	UserInputService.InputBegan:Connect(function(input: InputObject, isHandled: boolean)
+		if isHandled then
+			return
+		end
+		local isSeatKey = input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonB
+		if isSeatKey and (drivenModel or Module:IsOnFoot()) then
+			Module:ToggleSeat()
+		end
+		if not drivenModel then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.R or input.KeyCode == Enum.KeyCode.ButtonY then
+			Module:RequestReset()
+		elseif input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonR1 then
+			Module:FireCannon()
+			Module:SetHoseHeld(input.KeyCode.Name, true)
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
+			Module:SetHoseHeld("Mouse", true)
+		elseif input.KeyCode == Enum.KeyCode.H or input.KeyCode == Enum.KeyCode.ButtonL3 then
+			Module:Honk()
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			Module:SetHoseHeld("Mouse", false)
+		else
+			Module:SetHoseHeld(input.KeyCode.Name, false)
+		end
+	end)
+	task.spawn(function()
+		local playerModule = player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule")
+		controls = (require :: any)(playerModule):GetControls()
+	end)
+	task.spawn(playTuneAsync)
+end
+
+return Module

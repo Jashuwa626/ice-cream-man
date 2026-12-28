@@ -1,0 +1,384 @@
+--!strict
+
+const Players = game:GetService("Players")
+const ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+const BotServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/BotSystem/SystemPackage/BotServerService"
+)
+const DriverRotation = require("../SystemPackage/DriverRotation")
+const BananaServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/TrapSystem/SystemPackage/BananaServerService"
+)
+const HillServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillServerService"
+)
+const HillThemeCatalog = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/Implementation/HillThemeCatalog"
+)
+const HubServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/HubSystem/SystemPackage/HubServerService"
+)
+const QueueRules =
+	require("@game/ServerScriptService/Modules/Systems/Gameplay/HubSystem/SystemPackage/QueueRules")
+const HillLayout = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
+)
+const PickupServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/PickupSystem/SystemPackage/PickupServerService"
+)
+const RoundServerService = require("../SystemPackage/RoundServerService")
+const RunnerServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/RunnerServerService"
+)
+const VehicleCatalog = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleCatalog"
+)
+const VehicleServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleServerService"
+)
+
+-- Runners need 7 to 9 seconds to reach the first haven, and the fastest truck needs
+-- about 5 to come down to it, so a shorter head start than this would be unfair.
+const HEAD_START_SECONDS = 5
+-- Keep in step with the shots in _IntroClientSetup.
+const INTRO_SECONDS = 8
+-- Eight crossings take about a minute of running, so this allows roughly 15
+-- seconds of hiding at each stop.
+const ROUND_SECONDS = 180
+-- The clock after somebody reaches the top: enough to hunt the driver down, and
+-- short enough for the driver to try and wait it out.
+const SHORTEST_HUNT_SECONDS = 60
+const LONGEST_HUNT_SECONDS = 90
+const RESULTS_SECONDS = 4
+const TICK_SECONDS = 0.1
+-- Long enough for the launch to finish before the buttons appear.
+const KNOCKOUT_VIEW_SECONDS = 3.4
+
+-- Bots fill the team up to this size, so the game plays with one person.
+const MINIMUM_RUNNERS = 4
+-- Out on the road, on alternating sides, so getting one takes some nerve.
+const HEALTH_PACK_DISTANCES = { 160, 320 }
+const HEALTH_PACK_ACROSS = 17
+const HEALTH_PACK_RESPAWN_SECONDS = 40
+const LAUNCHER_RESPAWN_SECONDS = 4
+const ORB_RESPAWN_SECONDS = 20
+
+-- Stands in for a bot in the driver rotation while one person tests alone.
+const BOT_DRIVER = "Bot"
+
+local Module = {}
+
+local timesDriven: { [any]: number? } = {}
+local roundNumber = 0
+local runnerTotal = 0
+local startedAt = 0
+local highestClimb = 0
+-- Everybody who has had a turn this round, so nobody gets a second life.
+local hasPlayed: { [Player]: boolean? } = {}
+
+local function clearMatch()
+	VehicleServerService:Clear()
+	BananaServerService:Clear()
+	PickupServerService:Clear()
+	BotServerService:Clear()
+	RunnerServerService:Clear()
+end
+
+local function placePickups()
+	const SECRET_Z = HillLayout.CubbyDepth + HillLayout.SecretRoomDepth / 2
+	for _, cubby in HillLayout.getCubbies() do
+		local front = HillLayout.getShopFront(cubby)
+		if cubby.HasSecretRoom then
+			PickupServerService:Place("Hammer", front * Vector3.new(0, 0, SECRET_Z))
+		elseif cubby.Index % 4 == 1 then
+			PickupServerService:Place("Boost", front * Vector3.new(4, 0, 9))
+		elseif cubby.Index == 7 then
+			PickupServerService:Place("RayGun", front * Vector3.new(-4, 0, 10))
+		end
+	end
+	for index, distance in HEALTH_PACK_DISTANCES do
+		local side = if index % 2 == 0 then 1 else -1
+		PickupServerService:Place(
+			"Heal",
+			HillLayout.toWorld(side * HEALTH_PACK_ACROSS, 0, distance),
+			HEALTH_PACK_RESPAWN_SECONDS
+		)
+	end
+	PickupServerService:Place("Launcher", HillLayout.LauncherPosition, LAUNCHER_RESPAWN_SECONDS)
+	PickupServerService:Place("GoldenOrb", HillLayout.GoalPosition, ORB_RESPAWN_SECONDS)
+end
+
+local function chooseDriver(players: { Player }): Player?
+	local candidates: { any } = table.clone(players) :: { any }
+	if #players == 1 then
+		table.insert(candidates, BOT_DRIVER)
+	end
+	local choice = DriverRotation.pick(candidates, timesDriven, math.random())
+	if choice then
+		timesDriven[choice] = (timesDriven[choice] or 0) + 1
+	end
+	return if choice == BOT_DRIVER then nil else choice
+end
+
+local function updateRunnerCount()
+	local alive = #RunnerServerService:GetAlive()
+	RoundServerService:SetRunnerCount(alive, runnerTotal)
+	if alive == 0 then
+		RoundServerService:Finish("RunnersDown")
+	end
+end
+
+-- Somebody at the top starts the hunt: rockets for the runners, and a way out
+-- of the truck for the driver.
+local function findFirstAtTop(): RunnerServerService.Runner?
+	for _, runner in RunnerServerService:GetAlive() do
+		if HillLayout.hasCrossed(runner.Root.Position) then
+			return runner
+		end
+	end
+	return nil
+end
+
+local function getBaseSpot(index: number): CFrame
+	local offset = Vector3.new((index - 1) % 5 * 7 - 14, 4, (index - 1) // 5 * -5 + 4)
+	return CFrame.lookAlong(HillLayout.BasePosition + offset, -Vector3.zAxis)
+end
+
+-- The hub character comes along, so nobody waits for an avatar to load.
+local function addPlayerRunner(player: Player, spot: CFrame): boolean
+	local character = player.Character
+	if not character then
+		return false
+	end
+	hasPlayed[player] = true
+	HubServerService:SetActivity(player, "Round")
+	character:PivotTo(spot)
+	return RunnerServerService:Add(character, player) ~= nil
+end
+
+local function setUpMatchAsync(players: { Player })
+	table.clear(hasPlayed)
+	local driver = chooseDriver(players)
+	runnerTotal = 0
+	for _, player in players do
+		if player ~= driver and addPlayerRunner(player, getBaseSpot(runnerTotal + 1)) then
+			runnerTotal += 1
+		end
+	end
+	for index = runnerTotal + 1, MINIMUM_RUNNERS do
+		if BotServerService:AddRunnerAsync(index) then
+			runnerTotal += 1
+		end
+	end
+
+	RoundServerService:SetMatch(
+		if driver then driver.DisplayName else BotServerService:PickDriver()
+	)
+	local driverCharacter = driver and driver.Character
+	if driver and driverCharacter then
+		hasPlayed[driver] = true
+		HubServerService:SetActivity(driver, "Round")
+		driverCharacter:PivotTo(HillLayout.VehicleSpawn + Vector3.yAxis * 6)
+		VehicleServerService:Spawn(VehicleServerService:GetChoice(driver), {
+			Player = driver,
+			Character = driverCharacter,
+		})
+	else
+		VehicleServerService:Spawn(VehicleCatalog.Default, {
+			GetInput = BotServerService.getDriverInput,
+		})
+	end
+	placePickups()
+end
+
+-- Lets anybody who steps into the ring mid-round play at once, in a bot's
+-- place when there is one.
+local function admitLateJoiners()
+	local secondsIn = os.clock() - startedAt
+	local hasBot = BotServerService:CanTakeOver()
+	ReplicatedStorage.RoundState:SetAttribute(
+		"CanJoinLate",
+		QueueRules.canJoinLate(secondsIn, hasBot, false)
+	)
+	for _, player in HubServerService:GetQueued() do
+		local canJoin = QueueRules.canJoinLate(
+			secondsIn,
+			BotServerService:CanTakeOver(),
+			hasPlayed[player] == true
+		)
+		if not canJoin then
+			continue
+		end
+		local botSpot = BotServerService:TakeOver()
+		local isEarly = secondsIn <= QueueRules.LateJoinSeconds
+		local spot = if botSpot and not isEarly then botSpot else getBaseSpot(math.random(10))
+		if addPlayerRunner(player, spot) and not botSpot then
+			runnerTotal += 1
+		end
+	end
+end
+
+local function waitWhileJoinable(seconds: number)
+	local endsAt = os.clock() + seconds
+	while os.clock() < endsAt do
+		admitLateJoiners()
+		task.wait(TICK_SECONDS)
+	end
+end
+
+-- Remembers who got the farthest, for the results.
+local function trackClimbs()
+	for _, runner in RunnerServerService:GetAlive() do
+		local climb = HillLayout.toHill(runner.Root.Position).Z / HillLayout.RampLength
+		if climb > highestClimb then
+			highestClimb = climb
+			local name = if runner.Player then runner.Player.DisplayName else runner.Character.Name
+			local percent = math.min(math.round(climb * 100), 100)
+			ReplicatedStorage.RoundState:SetAttribute(
+				"Highlight",
+				`{name} climbed the highest: {percent}%`
+			)
+		end
+	end
+end
+
+local function playLiveAsync()
+	local endsAt = os.clock() + ROUND_SECONDS
+	local isHunt = false
+	while not RoundServerService:GetOutcome() do
+		admitLateJoiners()
+		trackClimbs()
+		updateRunnerCount()
+		local leader = if isHunt then nil else findFirstAtTop()
+		if leader then
+			isHunt = true
+			local seconds =
+				math.clamp(endsAt - os.clock(), SHORTEST_HUNT_SECONDS, LONGEST_HUNT_SECONDS)
+			endsAt = os.clock() + seconds
+			RoundServerService:StartHunt(
+				if leader.Player then leader.Player.DisplayName else leader.Character.Name,
+				seconds
+			)
+			VehicleServerService:AllowExit()
+		end
+		if not VehicleServerService:HasDriver() then
+			RoundServerService:Finish("DriverLeft")
+		elseif os.clock() >= endsAt then
+			RoundServerService:Finish("TimeUp")
+		end
+		task.wait(TICK_SECONDS)
+	end
+end
+
+local function playRoundAsync(players: { Player })
+	setUpMatchAsync(players)
+	RoundServerService:SetRunnerCount(runnerTotal, runnerTotal)
+	highestClimb = 0
+	ReplicatedStorage.RoundState:SetAttribute("Highlight", nil)
+
+	RunnerServerService:SetFrozen(true)
+	RoundServerService:SetPhase("Intro", INTRO_SECONDS)
+	task.wait(INTRO_SECONDS)
+	RunnerServerService:SetFrozen(false)
+
+	startedAt = os.clock()
+	RoundServerService:SetPhase("HeadStart", HEAD_START_SECONDS)
+	waitWhileJoinable(HEAD_START_SECONDS)
+	VehicleServerService:Release()
+
+	RoundServerService:SetPhase("Live", ROUND_SECONDS)
+	playLiveAsync()
+
+	ReplicatedStorage.RoundState:SetAttribute("CanJoinLate", false)
+	RoundServerService:SetPhase("Results", RESULTS_SECONDS)
+	task.wait(RESULTS_SECONDS)
+end
+
+--[[
+	Waits for the ring to fill and its countdown to run out, then returns who is
+	inside. The countdown stops when everybody steps out.
+]]
+local function gatherPlayersAsync(): { Player }
+	while true do
+		RoundServerService:SetPhase("Waiting")
+		while #HubServerService:GetQueued() == 0 do
+			task.wait(TICK_SECONDS)
+		end
+		local endsAt = math.huge
+		while #HubServerService:GetQueued() > 0 do
+			local longest =
+				QueueRules.getCountdown(#HubServerService:GetQueued(), #HubServerService:GetInHub())
+			if endsAt - os.clock() > longest then
+				endsAt = os.clock() + longest
+				RoundServerService:SetPhase("Countdown", longest)
+			elseif os.clock() >= endsAt then
+				return HubServerService:GetQueued()
+			end
+			task.wait(TICK_SECONDS)
+		end
+	end
+end
+
+local function prepareMap()
+	local map = HillThemeCatalog.Maps[roundNumber % #HillThemeCatalog.Maps + 1]
+	local hill = HillServerService:Build(map)
+	ReplicatedStorage.RoundState:SetAttribute("MapName", map.Name)
+	VehicleServerService:SetTrack({
+		Ground = hill,
+		Home = HillLayout.VehicleSpawn,
+		Returns = { HillLayout.VehicleSpawn, HillLayout.VehicleReturn },
+		IsLost = function(position)
+			return position.Y < -20 or HillLayout.isInForest(position)
+		end,
+	})
+end
+
+local function runRoundsAsync()
+	while true do
+		local players = gatherPlayersAsync()
+		roundNumber += 1
+		playRoundAsync(players)
+		clearMatch()
+		for _, player in Players:GetPlayers() do
+			local activity = player:GetAttribute("Activity")
+			if activity == "Round" or activity == "Watching" then
+				task.spawn(function()
+					HubServerService:SendToHubAsync(player)
+				end)
+			end
+		end
+		prepareMap()
+	end
+end
+
+local function onDowned(runner: RunnerServerService.Runner)
+	local player = runner.Player
+	if not player then
+		return
+	end
+	local downedRound = roundNumber
+	task.delay(KNOCKOUT_VIEW_SECONDS, function()
+		if downedRound == roundNumber and player:GetAttribute("Activity") == "Round" then
+			HubServerService:SetActivity(player, "Watching")
+		end
+	end)
+end
+
+function Module:Init()
+	VehicleServerService:OnDriverDefeated(function()
+		RoundServerService:Finish("DriverDefeated")
+	end)
+	RunnerServerService:OnDowned(onDowned)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		timesDriven[player] = nil
+		hasPlayed[player] = nil
+	end)
+end
+
+function Module:Start()
+	prepareMap()
+	task.spawn(runRoundsAsync)
+end
+
+return Module

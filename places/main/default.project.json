@@ -1,0 +1,130 @@
+{
+  "name": "ice-cream-man",
+  "tree": {
+    "$className": "DataModel",
+    "Players": {
+      "$className": "Players",
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Packages": {
+        "$path": "../../roblox_packages"
+      },
+      "Remotes": {
+        "$className": "Folder",
+        "RunnerAction": { "$className": "RemoteEvent" },
+        "ItemSelect": { "$className": "RemoteEvent" },
+        "RunnerLaunch": { "$className": "RemoteEvent" },
+        "VehicleLaunch": { "$className": "RemoteEvent" },
+        "VehicleReset": { "$className": "RemoteEvent" },
+        "VehicleHonk": { "$className": "RemoteEvent" },
+        "RunnerKnockout": { "$className": "RemoteEvent" },
+        "RunnerGrapple": { "$className": "RemoteEvent" },
+        "Rocket": { "$className": "RemoteEvent" },
+        "VehicleExit": { "$className": "RemoteEvent" },
+        "HubAction": { "$className": "RemoteEvent" },
+        "Effect": { "$className": "RemoteEvent" },
+        "Coins": { "$className": "RemoteEvent" },
+        "BananaThrow": { "$className": "RemoteEvent" },
+        "Roll": { "$className": "RemoteEvent" },
+        "Equip": { "$className": "RemoteEvent" },
+        "Shop": { "$className": "RemoteEvent" },
+        "Settings": { "$className": "RemoteEvent" },
+        "MysteryBox": { "$className": "RemoteEvent" },
+        "SkillSpend": { "$className": "RemoteEvent" },
+        "Turbo": { "$className": "RemoteEvent" },
+        "Cannon": { "$className": "RemoteEvent" },
+        "CannonFire": { "$className": "RemoteEvent" },
+        "HoseSpray": { "$className": "RemoteEvent" }
+      },
+      "RoundState": {
+        "$className": "Configuration"
+      },
+      "Leaderboards": {
+        "$className": "Configuration"
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$path": "src/ServerScriptService"
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "$properties": {
+        "EnableMouseLockOption": false
+      },
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "$path": "src/StarterPlayer/StarterPlayerScripts"
+      },
+      "StarterCharacterScripts": {
+        "$className": "StarterCharacterScripts",
+        "$path": "src/StarterPlayer/StarterCharacterScripts"
+      }
+    },
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "Gravity": 90,
+        "FallenPartsDestroyHeight": -4000,
+        "SignalBehavior": "Deferred",
+        "StreamingEnabled": false
+      },
+      "$ignoreUnknownInstances": true,
+      "Terrain": {
+        "$className": "Terrain",
+        "Clouds": {
+          "$className": "Clouds",
+          "$properties": {
+            "Cover": 0.52,
+            "Density": 0.55,
+            "Color": { "Color3": [0.92, 0.94, 0.96] }
+          }
+        }
+      }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "Ambient": { "Color3": [0.45, 0.42, 0.5] },
+        "OutdoorAmbient": { "Color3": [0.6, 0.57, 0.65] },
+        "Brightness": 2,
+        "ClockTime": 14.5,
+        "GeographicLatitude": 25,
+        "GlobalShadows": true,
+        "EnvironmentDiffuseScale": 0.6,
+        "EnvironmentSpecularScale": 0.1
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0.22,
+          "Offset": 0.1,
+          "Color": { "Color3": [0.8, 0.9, 1] },
+          "Decay": { "Color3": [1, 0.8, 0.86] },
+          "Glare": 0.1,
+          "Haze": 0.8
+        }
+      },
+      "ColorCorrection": {
+        "$className": "ColorCorrectionEffect",
+        "$properties": {
+          "Brightness": 0,
+          "Contrast": 0.1,
+          "Saturation": -0.08
+        }
+      },
+      "Bloom": {
+        "$className": "BloomEffect",
+        "$properties": {
+          "Intensity": 0.12,
+          "Size": 24,
+          "Threshold": 1.6
+        }
+      }
+    }
+  }
+}

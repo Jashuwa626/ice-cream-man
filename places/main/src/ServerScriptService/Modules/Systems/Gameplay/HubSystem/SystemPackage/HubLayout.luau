@@ -1,0 +1,59 @@
+--!strict
+
+-- Far off and far below, so from either place the other sits behind the
+-- scenery. The project lowers FallenPartsDestroyHeight to match.
+const CENTER = Vector3.new(0, -1500, 14000)
+
+local Module = {}
+
+Module.Center = CENTER
+Module.RingRadius = 13
+Module.RingHeight = 320
+Module.PlazaRadius = 86
+-- About three seconds from the ring at hub walking speed.
+Module.Spawn = CFrame.lookAlong(CENTER + Vector3.new(0, 3, 54), -Vector3.zAxis)
+
+-- Both rows flank the walk to the ring, so new players pass them.
+Module.TruckStands = {
+	CENTER + Vector3.new(-44, 0, 22),
+	CENTER + Vector3.new(-54, 0, -6),
+	CENTER + Vector3.new(-44, 0, -34),
+	CENTER + Vector3.new(-73, 0, 12),
+	CENTER + Vector3.new(-73, 0, -20),
+}
+Module.PetStands = {
+	CENTER + Vector3.new(40, 0, 30),
+	CENTER + Vector3.new(50, 0, 14),
+	CENTER + Vector3.new(54, 0, -4),
+	CENTER + Vector3.new(50, 0, -22),
+	CENTER + Vector3.new(40, 0, -38),
+	-- The rarest ones stand in a second row, behind the first.
+	CENTER + Vector3.new(66, 0, 22),
+	CENTER + Vector3.new(69, 0, 4),
+	CENTER + Vector3.new(66, 0, -14),
+}
+Module.GadgetStands = {
+	CENTER + Vector3.new(0, 0, -58),
+	CENTER + Vector3.new(-16, 0, -54),
+	CENTER + Vector3.new(16, 0, -54),
+}
+-- By the walk to the ring, across from the invite stand.
+Module.MoveStands = {
+	CENTER + Vector3.new(20, 0, 40),
+}
+
+-- Beside the ring as seen from the spawn, so its glow does not hide it.
+Module.WatchScreen = CFrame.lookAlong(CENTER + Vector3.new(50, 0, -68), Vector3.new(-50, 0, 90))
+-- Across the ring from the watch screen.
+Module.Leaderboards = CFrame.lookAlong(CENTER + Vector3.new(-50, 0, -68), Vector3.new(50, 0, 90))
+Module.InviteStand = CENTER + Vector3.new(-20, 0, 40)
+
+--[[
+	Whether a position is inside the glowing ring.
+]]
+function Module.isInRing(position: Vector3): boolean
+	local offset = (position - CENTER) * Vector3.new(1, 0, 1)
+	return offset.Magnitude <= Module.RingRadius and math.abs(position.Y - CENTER.Y) < 40
+end
+
+return Module

@@ -1,0 +1,184 @@
+--!strict
+
+const HillTypes = require("../SystemPackage/HillTypes")
+
+local function surface(
+	red: number,
+	green: number,
+	blue: number,
+	material: Enum.Material?
+): HillTypes.Surface
+	return {
+		Color = Color3.fromRGB(red, green, blue),
+		Material = material or Enum.Material.SmoothPlastic,
+	}
+end
+
+const STORYBOOK_FOREST = {
+	Id = "StorybookForest",
+	Name = "Storybook Forest",
+	Style = "Forest",
+	BaseGround = surface(134, 160, 92, Enum.Material.Grass),
+	BaseFloor = surface(190, 158, 122, Enum.Material.Ground),
+	Grass = surface(134, 160, 92, Enum.Material.Grass),
+	Road = surface(190, 158, 122, Enum.Material.Ground),
+	CenterLine = surface(214, 176, 72),
+	EdgeLine = surface(226, 220, 204),
+	Hedge = surface(80, 120, 60, Enum.Material.SmoothPlastic),
+	HutFloor = surface(150, 118, 86, Enum.Material.WoodPlanks),
+	Door = surface(178, 168, 150, Enum.Material.Limestone),
+	Summit = surface(140, 164, 96, Enum.Material.Grass),
+	Goal = surface(255, 205, 84, Enum.Material.Neon),
+	Bump = surface(118, 88, 64, Enum.Material.Wood),
+	BumpStripe = surface(206, 166, 82, Enum.Material.Wood),
+	HutWalls = {
+		Color3.fromRGB(150, 122, 94),
+		Color3.fromRGB(128, 104, 82),
+	},
+	HutScoops = {
+		Color3.fromRGB(140, 60, 48),
+		Color3.fromRGB(60, 86, 96),
+		Color3.fromRGB(168, 122, 62),
+		Color3.fromRGB(76, 92, 62),
+	},
+	HutGlass = Color3.fromRGB(150, 178, 188),
+	Shops = {},
+	Sidewalk = surface(134, 160, 92, Enum.Material.Grass),
+	Curb = surface(152, 124, 96, Enum.Material.Ground),
+	Sauce = Color3.fromRGB(92, 66, 52),
+	Brush = Color3.fromRGB(92, 136, 66),
+	Post = surface(112, 88, 66, Enum.Material.Wood),
+} :: HillTypes.HillTheme
+
+const SUNNY_PIER = {
+	Id = "SunnyPier",
+	Name = "Sunny Pier",
+	Style = "Beach",
+	BaseGround = surface(240, 214, 166, Enum.Material.Sand),
+	BaseFloor = surface(234, 206, 156, Enum.Material.Sand),
+	Grass = surface(176, 164, 146, Enum.Material.Concrete),
+	Road = surface(112, 112, 120, Enum.Material.Asphalt),
+	CenterLine = surface(214, 172, 74),
+	EdgeLine = surface(220, 214, 200),
+	Hedge = surface(206, 190, 166, Enum.Material.Plaster),
+	HutFloor = surface(156, 122, 90, Enum.Material.WoodPlanks),
+	Door = surface(222, 214, 198),
+	Summit = surface(184, 162, 142, Enum.Material.Pavement),
+	Goal = surface(255, 205, 84, Enum.Material.Neon),
+	Bump = surface(212, 164, 70),
+	BumpStripe = surface(64, 66, 72),
+	HutWalls = {
+		Color3.fromRGB(164, 180, 178),
+		Color3.fromRGB(206, 178, 154),
+		Color3.fromRGB(214, 200, 168),
+		Color3.fromRGB(172, 184, 166),
+	},
+	HutScoops = {
+		Color3.fromRGB(148, 64, 54),
+		Color3.fromRGB(48, 86, 108),
+		Color3.fromRGB(58, 100, 90),
+		Color3.fromRGB(178, 122, 60),
+	},
+	HutGlass = Color3.fromRGB(160, 190, 200),
+	Shops = {
+		{ Name = "Goofy Foot Surf", Kind = "Surf" },
+		{ Name = "Pelican Pizza", Kind = "Pizza" },
+		{ Name = "Sandy's Donuts", Kind = "Bakery" },
+		{ Name = "Boardwalk Arcade", Kind = "Arcade" },
+		{ Name = "Petal Pushers", Kind = "Flowers" },
+		{ Name = "Wave Records", Kind = "Records" },
+		{ Name = "Salty Smoothies", Kind = "Smoothies" },
+		{ Name = "Tide Pool Toys", Kind = "Toys" },
+	},
+	Sidewalk = surface(176, 168, 156, Enum.Material.Pavement),
+	Curb = surface(198, 192, 180, Enum.Material.Concrete),
+	Sauce = Color3.fromRGB(122, 90, 66),
+	Brush = Color3.fromRGB(104, 142, 74),
+	Post = surface(142, 116, 92, Enum.Material.Wood),
+} :: HillTypes.HillTheme
+
+const SAN_FRANCISCO = {
+	Id = "SanFrancisco",
+	Name = "San Francisco",
+	Style = "City",
+	BaseGround = surface(158, 154, 148, Enum.Material.Concrete),
+	BaseFloor = surface(166, 160, 150, Enum.Material.Pavement),
+	Grass = surface(138, 140, 128, Enum.Material.Concrete),
+	Road = surface(118, 120, 128, Enum.Material.Asphalt),
+	CenterLine = surface(210, 170, 76),
+	EdgeLine = surface(218, 212, 200),
+	Hedge = surface(154, 146, 136, Enum.Material.Limestone),
+	HutFloor = surface(142, 108, 82, Enum.Material.WoodPlanks),
+	Door = surface(216, 208, 192),
+	Summit = surface(134, 156, 98, Enum.Material.Grass),
+	Goal = surface(255, 205, 84, Enum.Material.Neon),
+	Bump = surface(148, 88, 74, Enum.Material.Brick),
+	BumpStripe = surface(210, 198, 178),
+	HutWalls = {
+		Color3.fromRGB(142, 162, 158),
+		Color3.fromRGB(198, 172, 132),
+		Color3.fromRGB(148, 144, 164),
+		Color3.fromRGB(176, 136, 124),
+	},
+	HutScoops = {
+		Color3.fromRGB(146, 62, 50),
+		Color3.fromRGB(52, 82, 110),
+		Color3.fromRGB(62, 98, 80),
+		Color3.fromRGB(108, 68, 96),
+	},
+	HutGlass = Color3.fromRGB(164, 190, 202),
+	Shops = {
+		{ Name = "Wheelie Good Skate", Kind = "Skate" },
+		{ Name = "The Cranky Crab", Kind = "Seafood" },
+		{ Name = "Foghorn Corner Market", Kind = "Market" },
+		{ Name = "Upper Crust Sourdough", Kind = "Sourdough" },
+		{ Name = "Lucky Fold Cookies", Kind = "Fortune" },
+		{ Name = "Cocoa Cable Chocolate", Kind = "Chocolate" },
+		{ Name = "Foggy Day Books", Kind = "Books" },
+		{ Name = "Ding Ding Trolley Barn", Kind = "Trolley" },
+	},
+	Sidewalk = surface(172, 168, 160, Enum.Material.Concrete),
+	Curb = surface(196, 190, 178, Enum.Material.Concrete),
+	Sauce = Color3.fromRGB(100, 72, 60),
+	Brush = Color3.fromRGB(96, 134, 70),
+	Post = surface(70, 72, 76, Enum.Material.Metal),
+} :: HillTypes.HillTheme
+
+const MOUNT_KABOOM = {
+	Id = "MountKaboom",
+	Name = "Mount Kaboom",
+	Style = "Volcano",
+	BaseGround = surface(118, 100, 94, Enum.Material.Slate),
+	BaseFloor = surface(164, 140, 124, Enum.Material.Ground),
+	Grass = surface(114, 96, 90, Enum.Material.Slate),
+	Road = surface(150, 132, 124, Enum.Material.Slate),
+	CenterLine = surface(214, 176, 72),
+	EdgeLine = surface(226, 214, 196),
+	Hedge = surface(58, 52, 56, Enum.Material.Basalt),
+	HutFloor = surface(104, 92, 88, Enum.Material.Slate),
+	Door = surface(188, 164, 130, Enum.Material.Limestone),
+	Summit = surface(140, 122, 114, Enum.Material.Slate),
+	Goal = surface(255, 205, 84, Enum.Material.Neon),
+	Bump = surface(66, 58, 60, Enum.Material.Basalt),
+	BumpStripe = surface(224, 96, 34, Enum.Material.CrackedLava),
+	HutWalls = { Color3.fromRGB(88, 80, 80) },
+	HutScoops = {
+		Color3.fromRGB(98, 34, 24),
+		Color3.fromRGB(56, 50, 54),
+		Color3.fromRGB(204, 112, 44),
+		Color3.fromRGB(82, 72, 72),
+	},
+	HutGlass = Color3.fromRGB(150, 178, 188),
+	Shops = {},
+	Sidewalk = surface(176, 150, 130, Enum.Material.Ground),
+	Curb = surface(76, 68, 70, Enum.Material.Basalt),
+	Sauce = Color3.fromRGB(196, 78, 30),
+	Brush = Color3.fromRGB(70, 62, 66), -- loose rock, up here
+	Post = surface(64, 56, 60, Enum.Material.Basalt),
+} :: HillTypes.HillTheme
+
+local Module = {}
+
+Module.Maps = { STORYBOOK_FOREST, SUNNY_PIER, SAN_FRANCISCO, MOUNT_KABOOM }
+
+return Module

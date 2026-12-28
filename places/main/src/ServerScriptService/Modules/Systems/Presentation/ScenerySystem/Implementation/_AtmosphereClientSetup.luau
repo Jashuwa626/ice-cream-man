@@ -1,0 +1,159 @@
+--!strict
+
+const Lighting = game:GetService("Lighting")
+const RunService = game:GetService("RunService")
+
+const HubLayout =
+	require("@game/ServerScriptService/Modules/Systems/Gameplay/HubSystem/SystemPackage/HubLayout")
+
+type Look = {
+	ClockTime: number,
+	Latitude: number,
+	Brightness: number,
+	Ambient: Color3,
+	OutdoorAmbient: Color3,
+	AirColor: Color3,
+	AirDecay: Color3,
+	Density: number,
+	Haze: number,
+	Glare: number,
+	Tint: Color3,
+	IsAshy: boolean?, -- swaps the blue sky for a dark red one
+}
+
+const DAY: Look = {
+	ClockTime = 15.6,
+	Latitude = 30,
+	Brightness = 2.5,
+	Ambient = Color3.fromRGB(84, 88, 96),
+	OutdoorAmbient = Color3.fromRGB(142, 148, 156),
+	AirColor = Color3.fromRGB(190, 206, 222),
+	AirDecay = Color3.fromRGB(142, 152, 166),
+	Density = 0.26,
+	Haze = 1.2,
+	Glare = 0.1,
+	Tint = Color3.fromRGB(255, 250, 242),
+}
+-- A latitude at the pole is the only one that puts a low sun over the sea,
+-- behind the runners.
+const SUNSET: Look = {
+	ClockTime = 17,
+	Latitude = 90,
+	Brightness = 2.4,
+	Ambient = Color3.fromRGB(104, 92, 98),
+	OutdoorAmbient = Color3.fromRGB(142, 122, 122),
+	AirColor = Color3.fromRGB(255, 200, 140),
+	AirDecay = Color3.fromRGB(196, 118, 92),
+	Density = 0.3,
+	Haze = 2.2,
+	Glare = 0.6,
+	Tint = Color3.fromRGB(255, 244, 232),
+}
+-- A cool morning, with fog that swallows the far hills and the bridge towers.
+const MORNING: Look = {
+	ClockTime = 10,
+	Latitude = 35,
+	Brightness = 2.2,
+	Ambient = Color3.fromRGB(92, 96, 104),
+	OutdoorAmbient = Color3.fromRGB(130, 136, 146),
+	AirColor = Color3.fromRGB(206, 214, 222),
+	AirDecay = Color3.fromRGB(162, 172, 184),
+	Density = 0.36,
+	Haze = 2.1,
+	Glare = 0.15,
+	Tint = Color3.fromRGB(250, 251, 255),
+}
+-- Under an ash cloud: a dark sky for the lava to glow against, over ground light
+-- enough to spot a runner at the far end of the road.
+const ERUPTION: Look = {
+	ClockTime = 16.6,
+	Latitude = 90,
+	Brightness = 2,
+	Ambient = Color3.fromRGB(150, 122, 114),
+	OutdoorAmbient = Color3.fromRGB(172, 140, 130),
+	AirColor = Color3.fromRGB(196, 112, 84),
+	AirDecay = Color3.fromRGB(104, 50, 46),
+	Density = 0.3,
+	Haze = 2.4,
+	Glare = 0.2,
+	Tint = Color3.fromRGB(255, 240, 230),
+	IsAshy = true,
+}
+const MAP_LOOKS: { [string]: Look? } = {
+	StorybookForest = DAY,
+	SunnyPier = SUNSET,
+	SanFrancisco = MORNING,
+	MountKaboom = ERUPTION,
+}
+const CHECK_SECONDS = 0.2
+const HUB_REACH = 1500
+
+local Module = {}
+
+local shown: Look? = nil
+
+-- Roblox's own plain backdrop, which takes on the color of the light. The same
+-- picture on every side keeps the corners of the sky from showing.
+local ashSky
+do
+	ashSky = Instance.new("Sky")
+	ashSky.Name = "AshSky"
+	ashSky.SkyboxBk = "rbxasset://textures/sky/indoor512_up.tex"
+	ashSky.SkyboxDn = "rbxasset://textures/sky/indoor512_up.tex"
+	ashSky.SkyboxFt = "rbxasset://textures/sky/indoor512_up.tex"
+	ashSky.SkyboxLf = "rbxasset://textures/sky/indoor512_up.tex"
+	ashSky.SkyboxRt = "rbxasset://textures/sky/indoor512_up.tex"
+	ashSky.SkyboxUp = "rbxasset://textures/sky/indoor512_up.tex"
+	ashSky.CelestialBodiesShown = false
+	ashSky.StarCount = 0
+end
+
+local function getLook(): Look
+	local camera = workspace.CurrentCamera
+	if not camera or (camera.CFrame.Position - HubLayout.Center).Magnitude < HUB_REACH then
+		return DAY
+	end
+	local hill = workspace:FindFirstChild("Hill")
+	local mapId = hill and hill:GetAttribute("MapId")
+	return if typeof(mapId) == "string" then MAP_LOOKS[mapId] or DAY else DAY
+end
+
+-- Looks switch at once, because the camera jumps between places too.
+local function show(look: Look)
+	Lighting.ClockTime = look.ClockTime
+	Lighting.GeographicLatitude = look.Latitude
+	Lighting.Brightness = look.Brightness
+	Lighting.Ambient = look.Ambient
+	Lighting.OutdoorAmbient = look.OutdoorAmbient
+	ashSky.Parent = if look.IsAshy then Lighting else nil
+	local air = Lighting:FindFirstChildOfClass("Atmosphere")
+	if air then
+		air.Color = look.AirColor
+		air.Decay = look.AirDecay
+		air.Density = look.Density
+		air.Haze = look.Haze
+		air.Glare = look.Glare
+	end
+	local grade = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+	if grade then
+		grade.TintColor = look.Tint
+	end
+end
+
+function Module:Start()
+	local sinceCheck = 0
+	RunService.Heartbeat:Connect(function(deltaTime: number)
+		sinceCheck += deltaTime
+		if sinceCheck < CHECK_SECONDS then
+			return
+		end
+		sinceCheck = 0
+		local look = getLook()
+		if look ~= shown then
+			shown = look
+			show(look)
+		end
+	end)
+end
+
+return Module

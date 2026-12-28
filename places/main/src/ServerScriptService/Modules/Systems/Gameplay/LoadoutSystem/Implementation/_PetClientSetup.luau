@@ -1,0 +1,74 @@
+--!strict
+
+const CollectionService = game:GetService("CollectionService")
+
+const HubLayout =
+	require("@game/ServerScriptService/Modules/Systems/Gameplay/HubSystem/SystemPackage/HubLayout")
+const BurstClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Presentation/EffectsSystem/SystemPackage/BurstClientService"
+)
+const PetClientService = require("../SystemPackage/PetClientService")
+const playSound = require("@game/ServerScriptService/Modules/Utilities/playSound")
+
+-- Each pet sounds like what it is. One with two sounds picks between them.
+const VOICES: { [string]: { string }? } = {
+	Sprinkles = { "PetSplat" },
+	Boingo = { "PetCroak", "PetBoing" },
+	Zoomer = { "PetSlime" },
+	BooBubble = { "PetBubble" },
+	Toasty = { "PetGrowl" },
+	Scoopy = { "PetGoosh", "PetSplish" },
+	Oatie = { "PetCrunch" },
+	Smudge = { "PetRub" },
+	Stubby = { "PetScribble" },
+	Sudsy = { "PetSqueeze" },
+	Gulp = { "PetGulp" },
+	Dumbelle = { "PetClang" },
+	Treads = { "PetTire" },
+	Globey = { "PetWhoosh" },
+	Kettle = { "PetThud" },
+	Sparky = { "PetZap" },
+	TickTock = { "PetTick" },
+	Champ = { "PetClap" },
+	Disco = { "PetScratch" },
+	Nova = { "PetTwinkle" },
+}
+const SLEEPY = Color3.fromRGB(190, 220, 255)
+const ALARMED = Color3.fromRGB(255, 214, 90)
+
+local Module = {}
+
+function Module:Start()
+	PetClientService:OnVoice(function(event)
+		local above = event.Position + Vector3.yAxis * 2
+		if event.Mood == "Nap" then
+			playSound("PetSnore", event.Position)
+			BurstClientService:Word(above, "z", SLEEPY, 0.22)
+			return
+		end
+		local voices = VOICES[event.PetId]
+		if voices then
+			playSound(voices[math.random(#voices)], event.Position)
+		end
+		if event.Mood == "Scared" then
+			BurstClientService:Word(above, "!", ALARMED, 0.35)
+		end
+	end)
+	local function onStandAdded(stand: Instance)
+		local petId = stand:GetAttribute("ItemId")
+		if not stand:IsA("BasePart") or typeof(petId) ~= "string" then
+			return
+		end
+		local top = stand.Position + Vector3.yAxis * 1
+		-- Looking at the walk from the spawn to the ring, where players are.
+		local audience = HubLayout.Center + Vector3.zAxis * 30
+		local facing = (audience - top) * Vector3.new(1, 0, 1)
+		PetClientService:AddDisplay(petId, CFrame.lookAlong(top, facing))
+	end
+	CollectionService:GetInstanceAddedSignal("PetStand"):Connect(onStandAdded)
+	for _, stand in CollectionService:GetTagged("PetStand") do
+		onStandAdded(stand)
+	end
+end
+
+return Module
