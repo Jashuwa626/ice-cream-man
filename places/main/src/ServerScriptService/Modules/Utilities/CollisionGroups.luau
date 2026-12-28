@@ -2,7 +2,7 @@
 
 const PhysicsService = game:GetService("PhysicsService")
 
-const GROUPS = { "Truck", "Driver", "Runner", "RunnerWall", "TruckWall", "TruckGuard", "Walker" }
+const GROUPS = { "Truck", "Driver", "Runner", "RunnerWall", "TruckWall", "TruckGuard" }
 
 const SEPARATED_PAIRS = {
 	{ "Driver", "Default" },
@@ -11,17 +11,17 @@ const SEPARATED_PAIRS = {
 	{ "Driver", "Runner" },
 	{ "Driver", "RunnerWall" },
 	{ "Runner", "Runner" },
+	-- A hit is worked out from where both are. If the truck pushed bodies too, it
+	-- could squeeze one through a wall.
+	{ "Runner", "Truck" },
 	{ "RunnerWall", "Default" },
 	{ "RunnerWall", "Truck" },
 	{ "TruckGuard", "Default" },
 	{ "TruckGuard", "Runner" },
 	{ "TruckGuard", "Driver" },
-	{ "TruckGuard", "Walker" },
 	{ "TruckWall", "Default" },
 	{ "TruckWall", "Runner" },
 	{ "TruckWall", "Driver" },
-	{ "Walker", "Runner" },
-	{ "Walker", "Driver" },
 }
 
 local Module = {}

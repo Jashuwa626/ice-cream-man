@@ -33,6 +33,9 @@ local function showAllAsync()
 		local news = table.remove(waiting, 1) :: News
 		banner.Text = `{news.Title}\n<font size="20" color="#FFFAF0">{news.Detail}</font>`
 		banner.TextColor3 = news.Color
+		-- Lower while the boss's health bar is up.
+		local hasBoss = ReplicatedStorage.RoundState:GetAttribute("BossStage") ~= nil
+		banner.Position = UDim2.fromScale(0.5, if hasBoss then 0.38 else 0.27)
 		banner.Visible = true
 		AnnouncerClientService:Say(news.Title)
 		if not GuiService.ReducedMotionEnabled then

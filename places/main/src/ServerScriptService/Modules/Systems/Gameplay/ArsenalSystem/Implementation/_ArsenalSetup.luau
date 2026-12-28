@@ -18,9 +18,6 @@ const VehicleServerService = require(
 
 type Runner = RunnerServerService.Runner
 
--- One spare, so a runner who won't fire theirs can't hold up the game. A lost
--- launcher counts as put back.
-const MOST_LAUNCHERS = 2
 const POWER_SECONDS = 25
 
 const RELOAD_SECONDS = 2.4
@@ -33,16 +30,6 @@ const GOLDEN_BLAST_RADIUS = 14
 const DAMAGE = 1
 
 local Module = {}
-
-local function countLaunchers(): number
-	local count = 0
-	for _, runner in RunnerServerService:GetAlive() do
-		if runner.HasLauncher then
-			count += 1
-		end
-	end
-	return count
-end
 
 local function fire(runner: Runner, direction: Vector3)
 	if not runner.HasLauncher or os.clock() - runner.LastAttackAt < RELOAD_SECONDS then
@@ -76,18 +63,13 @@ end
 
 local function onBlast(blast: RocketServerService.Blast)
 	local radius = if blast.IsGolden then GOLDEN_BLAST_RADIUS else BLAST_RADIUS
-	-- Walls protect whoever is behind them, so a hiding driver has to be found.
+	-- Walls protect whoever is behind them.
 	local function isReached(part: BasePart): boolean
 		local offset = part.Position - blast.Position
 		local gap = (part:GetClosestPointOnSurface(blast.Position) - blast.Position).Magnitude
 		return gap <= radius and RocketServerService:Raycast(blast.Position, offset) == nil
 	end
 
-	local root = VehicleServerService:GetWalkingRoot()
-	if root and isReached(root) then
-		defeatDriver(blast, root.Position)
-		return
-	end
 	local chassis = VehicleServerService:GetChassis()
 	if not chassis or not isReached(chassis) then
 		return
@@ -103,8 +85,7 @@ function Module:Init()
 	RocketServerService:SetWorld(function()
 		return workspace:FindFirstChild("Hill")
 	end, function()
-		local target: BasePart? = VehicleServerService:GetWalkingRoot()
-			or VehicleServerService:GetChassis()
+		local target = VehicleServerService:GetChassis()
 		return if target then { target } else {}
 	end)
 	RocketServerService:OnBlast(onBlast)
@@ -116,9 +97,6 @@ function Module:Init()
 		Color = Color3.fromRGB(255, 120, 100),
 		Diameter = 5,
 		Display = ToyBuilder.buildLauncherDisplay,
-		IsAvailable = function()
-			return countLaunchers() < MOST_LAUNCHERS
-		end,
 		Collect = function(runner: Runner)
 			if runner.HasLauncher then
 				return false

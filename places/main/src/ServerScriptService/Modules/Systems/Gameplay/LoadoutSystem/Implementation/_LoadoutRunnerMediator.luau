@@ -3,6 +3,9 @@
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 
+const HillFooting = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillFooting"
+)
 const ItemLevelRules = require(
 	"@game/ServerScriptService/Modules/Systems/Progression/ItemLevelSystem/SystemPackage/ItemLevelRules"
 )
@@ -29,10 +32,11 @@ const GRAPPLE_SHOTS = 3
 -- Three shots cover about a third of the hill, so a grapple is a head start
 -- and never the whole trip.
 const GRAPPLE_RANGE = 58
+-- What the shooter's screen may add to that, with the runner a moment ahead.
+const GRAPPLE_SLACK = 6
+const SHORTEST_PULL = 4
+const WALL_SLACK = 0.5
 const GRAPPLE_COOLDOWN = 1.2
-const TRUCK_FORGIVENESS = 3
--- The pull to the truck plus the ride on its roof.
-const TRUCK_PROTECTED_SECONDS = 3
 const SQUEAKINATOR_HITS = 2
 const ZAPPER_SHOTS = 2
 
@@ -58,56 +62,40 @@ local function getHillParams(): RaycastParams
 	return params
 end
 
--- Returns how far along the shot the truck is, or nil for a miss.
-local function getTruckDistance(origin: Vector3, direction: Vector3, chassis: Part): number?
-	local along = (chassis.Position - origin):Dot(direction)
-	if along <= 0 or along > GRAPPLE_RANGE + chassis.Size.Z / 2 then
-		return nil
-	end
-	local nearest = origin + direction * along
-	local surfacePoint = chassis:GetClosestPointOnSurface(nearest)
-	return if (surfacePoint - nearest).Magnitude <= TRUCK_FORGIVENESS then along else nil
-end
-
-local function grapple(runner: Runner, direction: Vector3)
-	local player = runner.Player
+-- Clients have the lamps, hydrants, and the rest of the scenery to themselves, so
+-- the shooter says where the plunger stuck. Everything after that is decided here.
+local function grapple(player: Player, point: unknown)
+	local runner = RunnerServerService:Find(player)
 	local now = os.clock()
 	if
-		not player
+		typeof(point) ~= "Vector3"
+		or point ~= point
+		or not runner
 		or runner.GrappleShots <= 0
+		or runner.Root.Anchored
+		or runner.Humanoid.PlatformStand
 		or now - (lastGrappleAt[runner] or 0) < GRAPPLE_COOLDOWN
 	then
 		return
 	end
 	local origin = runner.Root.Position + Vector3.yAxis * 2
-	local wall = workspace:Raycast(origin, direction * GRAPPLE_RANGE, getHillParams())
-	local chassis = VehicleServerService:GetChassis()
-	local truckDistance = chassis and getTruckDistance(origin, direction, chassis)
-
-	local target: BasePart
-	local point: Vector3
-	if chassis and truckDistance and (not wall or truckDistance < wall.Distance) then
-		target = chassis
-		point = chassis.CFrame * Vector3.new(0, chassis.Size.Y / 2, 0)
-		RunnerServerService:Protect(runner, TRUCK_PROTECTED_SECONDS)
-	elseif wall then
-		target = wall.Instance :: BasePart
-		point = wall.Position
-	else
+	local offset = point - origin
+	local target: Vector3 = point
+	if offset.Magnitude > 1 then
+		local reach = math.min(offset.Magnitude + WALL_SLACK, GRAPPLE_RANGE + GRAPPLE_SLACK)
+		local wall = workspace:Raycast(origin, offset.Unit * reach, getHillParams())
+		target = if wall then wall.Position else origin + offset.Unit * reach
+	end
+	local landing = HillFooting.findLanding(runner.Root.Position, target)
+	local isTooFar = offset.Magnitude > GRAPPLE_RANGE + GRAPPLE_SLACK
+	if isTooFar or not landing or (landing - runner.Root.Position).Magnitude < SHORTEST_PULL then
 		-- A miss costs nothing, or thumbs on a phone would waste the lot.
-		ReplicatedStorage.Remotes.Effect:FireAllClients(
-			"GrappleMiss",
-			origin + direction * GRAPPLE_RANGE
-		)
+		ReplicatedStorage.Remotes.Effect:FireAllClients("GrappleMiss", target)
 		return
 	end
 	lastGrappleAt[runner] = now
 	RunnerServerService:SetGrappleShots(runner, runner.GrappleShots - 1)
-	ReplicatedStorage.Remotes.RunnerGrapple:FireAllClients(
-		runner.Character,
-		target,
-		target.CFrame:PointToObjectSpace(point)
-	)
+	ReplicatedStorage.Remotes.RunnerGrapple:FireAllClients(runner.Character, target, landing)
 end
 
 local function isSpotted(runner: Runner, chassis: Part): boolean
@@ -161,7 +149,7 @@ local function equip(runner: Runner)
 	local player = runner.Player
 	local pet = LoadoutServerService:GetPet(player or runner.Character)
 	if pet then
-		RunnerServerService:SetPerks(runner, pet.SpeedShare or 1, pet.JumpShare or 1)
+		RunnerServerService:SetPerks(runner, pet.SpeedShare or 1, pet.StunShare or 1)
 		if pet.Id == VANISH_PET then
 			RunnerServerService:SetVanishReadyAt(runner, runner.VanishReadyAt)
 		end
@@ -192,7 +180,7 @@ function Module:Init()
 	RunnerServerService:OnDowned(function(runner)
 		lastGrappleAt[runner] = nil
 	end)
-	RunnerServerService:RegisterAction("Grapple", grapple)
+	ReplicatedStorage.Remotes.GrappleShot.OnServerEvent:Connect(grapple)
 	RunnerServerService:RegisterAction("Vanish", vanish)
 	RunService.Heartbeat:Connect(function()
 		local chassis = VehicleServerService:GetChassis()

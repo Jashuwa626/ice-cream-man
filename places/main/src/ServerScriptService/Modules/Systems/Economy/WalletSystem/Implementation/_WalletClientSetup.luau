@@ -30,6 +30,7 @@ local streak = 0
 local lastCoinAt = 0
 local ring: Sound
 local popupOrder = 2
+local isAtTop = false
 
 local function build(): (Frame, TextLabel, UIScale)
 	local gui = Instance.new("ScreenGui")
@@ -47,6 +48,7 @@ local function build(): (Frame, TextLabel, UIScale)
 		stack.AnchorPoint = Vector2.new(0, if hasTouch then 0 else 1)
 		stack.Position = if hasTouch then UDim2.fromOffset(68, 8) else UDim2.new(0, 68, 1, -12)
 		popupOrder = if hasTouch then 2 else -1
+		isAtTop = hasTouch
 	end)
 	local count = HudView.createLabel("Count", 24, stack)
 	local padding = count:FindFirstChildOfClass("UIPadding")
@@ -149,6 +151,9 @@ function Module:Start()
 		)
 		RunService.RenderStepped:Connect(function(deltaTime: number)
 			spinCoins()
+			-- The boss's health bar takes this spot on a phone.
+			local bossBar = player.PlayerGui:FindFirstChild("BossBar")
+			stack.Visible = not (isAtTop and bossBar and bossBar.Enabled)
 			local coins = player:GetAttribute("Coins")
 			if typeof(coins) ~= "number" or WheelPanel.isSpinning() then
 				return

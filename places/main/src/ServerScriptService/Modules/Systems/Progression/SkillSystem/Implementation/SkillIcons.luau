@@ -56,22 +56,14 @@ local builders: { [string]: (model: Model) -> () } = {
 			)
 		end
 	end,
+	-- A cookie with a bite taken by something that lost a tooth on it.
 	HighJump = function(model)
-		block(model, Vector3.new(0.45, 3, 0.45), at(0, 0.45), RED)
-		block(model, Vector3.new(2.3, 0.45, 0.45), at(0, 1.8), CREAM)
-		for _, side in { -1, 1 } do
-			block(model, Vector3.new(0.6, 0.62, 0.62), at(side * 1.15, 1.8), DARK)
-			block(model, Vector3.new(0.9, 0.32, 0.7), at(side * 0.6, -0.55), GOLD)
+		puff(model, Vector3.new(4.2, 4.2, 0.9), at(0, 0), GOLD)
+		for _, chip in { { -1, 0.9 }, { 0.5, 1.2 }, { 1.2, -0.2 }, { -0.2, -0.1 }, { -1.1, -0.8 } } do
+			block(model, Vector3.new(0.5, 0.5, 0.4), at(chip[1], chip[2], 0.4, 20), DARK)
 		end
-		for index = 0, 2 do
-			block(
-				model,
-				Vector3.new(1.35, 0.24, 0.9),
-				at(0, -1.05 - index * 0.42, 0, if index % 2 == 0 then 13 else -13),
-				GRAY
-			)
-		end
-		puff(model, Vector3.new(0.9, 0.6, 0.9), at(0, -2.3), DARK)
+		block(model, Vector3.new(1.7, 0.45, 0.4), at(0.5, -1.1, 0.5, 40), RED)
+		block(model, Vector3.new(1.7, 0.45, 0.4), at(0.5, -1.1, 0.5, -50), RED)
 	end,
 	BananaBag = function(model)
 		banana(model, at(0.35, 1.5, -0.6, 14), Color3.fromRGB(240, 178, 40))

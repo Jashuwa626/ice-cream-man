@@ -9,6 +9,9 @@ const UserInputService = game:GetService("UserInputService")
 const Hotbar = require("./_Hotbar")
 const HudView = require("../SystemPackage/HudView")
 const ModalPanel = require("../SystemPackage/ModalPanel")
+const BossBarView = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/BossSystem/SystemPackage/BossBarView"
+)
 const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
 )
@@ -41,19 +44,18 @@ const TOUCH_BUTTON_SIZE = UDim2.fromOffset(104, 60)
 const CHOICE_BUTTON_SIZE = UDim2.fromOffset(176, 60)
 
 const ROUND_BOTTOM = 16
-const ROCKET_NOTICE_SECONDS = 45
 const NEWS_SECONDS = 2.5
 const CLIMB_NEWS_SECONDS = 6
 const RAY_CHARGE_SECONDS = 1.2
 const NEEDLE_RESPONSE = 0.2 -- share of the gap closed each frame
 
 const OUTCOME_TEXT: { [string]: string? } = {
+	GoldenScoop = "Runners win the Golden Scoop!",
 	DriverDefeated = "Runners win! The driver got splatted!",
 	DriverLeft = "Runners win! The driver left.",
 	RunnersDown = "Driver wins! Everybody got scooped.",
 	TimeUp = "Driver wins! Time ran out.",
 }
-const STUCK_SECONDS = 2.5
 
 const DENIED_NEWS_SECONDS = 1.5
 const DENIED_NEWS: { [string]: string? } = {
@@ -64,10 +66,10 @@ const DENIED_NEWS: { [string]: string? } = {
 local Module = {}
 
 local player = Players.LocalPlayer
-local movedAt = 0
 local bestClimb = 0
 
 type Hud = {
+	Top: Frame,
 	Timer: TextLabel,
 	Goal: TextLabel,
 	Status: TextLabel,
@@ -78,9 +80,7 @@ type Hud = {
 	Bottom: Frame,
 	Attack: TextButton,
 	Roll: TextButton,
-	Seat: TextButton,
 	Drift: TextButton,
-	Reset: TextButton,
 	Honk: TextButton,
 	Quiet: TextButton,
 	Fire: TextButton,
@@ -167,6 +167,7 @@ local function build(): Hud
 		}, side)
 	end
 	local hud: Hud = {
+		Top = top,
 		Timer = timer,
 		Goal = goal,
 		Status = status,
@@ -177,9 +178,7 @@ local function build(): Hud
 		Bottom = bottom,
 		Attack = createSideButton("Attack", "", MINT, 1),
 		Roll = createSideButton("Roll", "", GOLD, 2),
-		Seat = createSideButton("Seat", "", GOLD, 4),
 		Drift = createSideButton("Drift", "Drift", MINT, 1),
-		Reset = createSideButton("Reset", "Back to top", GOLD, 2),
 		Honk = createSideButton("Honk", "Honk", PINK, 3),
 		Quiet = createSideButton("Quiet", "", MINT, 5),
 		Fire = createSideButton("Fire", "", GOLD, 0),
@@ -267,12 +266,7 @@ local function connect(hud: Hud)
 	ReplicatedStorage.RoundState:GetAttributeChangedSignal("HuntLeader"):Connect(function()
 		local leader = ReplicatedStorage.RoundState:GetAttribute("HuntLeader")
 		if leader and not isInHub() then
-			showNews(`{leader} made it to the top!`)
-		end
-	end)
-	ReplicatedStorage.RoundState:GetAttributeChangedSignal("HasRockets"):Connect(function()
-		if ReplicatedStorage.RoundState:GetAttribute("HasRockets") and not isInHub() then
-			showNews("The rockets have landed!")
+			showNews(`{leader} woke the boss up!`)
 		end
 	end)
 	ReplicatedStorage.RoundState:GetAttributeChangedSignal("Phase"):Connect(function()
@@ -313,12 +307,6 @@ local function connect(hud: Hud)
 	end)
 	hud.DriverUltimate.Activated:Connect(function()
 		ReplicatedStorage.Remotes.DriverUltimate:FireServer()
-	end)
-	hud.Seat.Activated:Connect(function()
-		VehicleClientService:ToggleSeat()
-	end)
-	hud.Reset.Activated:Connect(function()
-		VehicleClientService:RequestReset()
 	end)
 	hud.Drift.InputBegan:Connect(function(input: InputObject)
 		if input.UserInputType == Enum.UserInputType.Touch then
@@ -370,7 +358,8 @@ local function getGoalText(phase: unknown, isDriving: boolean, isRunner: boolean
 	if phase ~= "HeadStart" and phase ~= "Live" then
 		return ""
 	end
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local boxClosesAt = state:GetAttribute("BoxClosesAt")
 	if
 		isRunner
@@ -390,32 +379,34 @@ local function getGoalText(phase: unknown, isDriving: boolean, isRunner: boolean
 			then "Your engine is warming up..."
 			else "Run! The truck is still asleep!"
 	end
-	local hunter = state:GetAttribute("HuntLeader")
-	if VehicleClientService:IsOnFoot() then
-		return "Hide! Don't let the rockets find you"
+	local stage = state:GetAttribute("BossStage")
+	if stage == "Falling" or stage == "Scoop" then
+		return if isRunner then "Grab the Golden Scoop!" else "The boss is down!"
 	end
+	local returnsAt = state:GetAttribute("DriverReturnsAt")
+	local isDriver = character ~= nil and not isRunner
+	if typeof(returnsAt) == "number" and isDriver and not isDriving then
+		return `New truck in {math.max(math.ceil(returnsAt - workspace:GetServerTimeNow()), 0)}`
+	end
+	local hunter = state:GetAttribute("HuntLeader")
 	if isDriving then
+		local truck = workspace:FindFirstChild("Truck")
+		if truck and truck:GetAttribute("IsAtDoor") then
+			return "Move on! No camping at the doors!"
+		end
 		return if hunter
-			then "They have rockets! Drive, or get out and hide"
+			then "Protect the boss! Run them over!"
 			else "Run them over before they reach the top!"
 	end
 	if not isRunner then
 		return ""
 	end
-	local character = player.Character
 	if character and character:GetAttribute("HasLauncher") then
-		return "Blow up the driver!"
-	end
-	local rocketsAt = ReplicatedStorage.RoundState:GetAttribute("RocketsAt")
-	local wait = if typeof(rocketsAt) == "number"
-		then math.ceil(rocketsAt - workspace:GetServerTimeNow())
-		else 0
-	if wait > 0 and wait <= ROCKET_NOTICE_SECONDS then
-		return `Reach the top! Rockets land in {wait}`
+		return if stage then "Shoot the boss! Keep moving!" else "Blow up the driver!"
 	end
 	return if hunter
-		then "Get to the top and grab a rocket launcher!"
-		else "Hide, dash, and reach the top!"
+		then "Grab a rocket launcher at the castle!"
+		else "Reach the castle and win the Golden Scoop!"
 end
 
 local function updateTimer(hud: Hud, phase: unknown)
@@ -577,25 +568,7 @@ end
 local function updateDriver(hud: Hud, isDriving: boolean, isLive: boolean)
 	local hasTouch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local truck = workspace:FindFirstChild("Truck")
-	local chassis = truck and truck:FindFirstChild("Chassis")
-	local isMoving = not isDriving
-		or chassis ~= nil
-			and chassis:IsA("BasePart")
-			and chassis.AssemblyLinearVelocity.Magnitude > 6
-	if isMoving or not isLive then
-		movedAt = os.clock()
-	end
-	local isStuck = os.clock() - movedAt > STUCK_SECONDS
-	local isOnFoot = VehicleClientService:IsOnFoot()
-	local canSit = isDriving and truck ~= nil and truck:GetAttribute("CanExit") == true
-		or isOnFoot and truck ~= nil
-
-	hud.Seat.Visible = isLive and canSit
-	local seatText = if isOnFoot then "Get in" else "Get out"
-	hud.Seat.Text = if hasTouch then seatText else seatText .. "\n(E)"
 	hud.Drift.Visible = isDriving and hasTouch
-	hud.Reset.Visible = isDriving and isLive and isStuck
-	hud.Reset.Text = if hasTouch then "Back to top" else "Back to top\n(R)"
 	local readyAt = truck and truck:GetAttribute("CannonReadyAt")
 	local hasCannon = isDriving and isLive and typeof(readyAt) == "number"
 	hud.Fire.Visible = hasCannon
@@ -623,7 +596,7 @@ local function updateDriver(hud: Hud, isDriving: boolean, isLive: boolean)
 	end
 	local ultimate = if isDriving and isLive then getUltimate("Driver") else nil
 	updateUltimate(hud.DriverUltimate, ultimate, truck, "Shift")
-	local isCrowded = canSit or isStuck or hasCannon or hasHose or ultimate ~= nil
+	local isCrowded = hasCannon or hasHose or ultimate ~= nil
 	hud.Honk.Visible = isDriving and not (hasTouch and isCrowded)
 	hud.Honk.Text = if hasTouch then "Honk" else "Honk\n(H)"
 	local isQuiet = truck ~= nil and truck:GetAttribute("IsQuiet") == true
@@ -635,6 +608,10 @@ end
 local function getScale(bar: Frame): number
 	local scale = bar:FindFirstChildOfClass("UIScale")
 	return if scale then scale.Scale else 1
+end
+
+local function isInTownNow(): boolean
+	return isInHub() and not SpectateClientService:IsWatching()
 end
 
 local function update(hud: Hud)
@@ -651,14 +628,16 @@ local function update(hud: Hud)
 		and (not isInHub() or SpectateClientService:IsWatching())
 
 	updateTimer(hud, phase)
+	-- The boss's health bar goes above everything else.
+	local stage = state:GetAttribute("BossStage")
+	local hasBar = not isInTownNow() and (stage == "Fighting" or stage == "Falling")
+	hud.Top.Position = UDim2.new(0.5, 0, 0, if hasBar then BossBarView.Height + 8 else 8)
 	hud.Goal.Text = getGoalText(phase, isDriving, isRunner)
 	-- In the hub the ring's own sign does the talking.
 	-- The guide says the same thing in more words.
 	hud.Goal.Visible = hud.Goal.Text ~= "" and not player:GetAttribute("HasGuideTip")
 	updateRunner(hud, character, if isRunner then humanoid else nil)
-	local isInTown = isInHub()
-		and not SpectateClientService:IsWatching()
-		and not player:GetAttribute("IsOpeningBox")
+	local isInTown = isInTownNow() and not player:GetAttribute("IsOpeningBox")
 	hud.Items.Visible = isRunner or isInTown and not ModalPanel.isOpen()
 	if hud.Items.Visible then
 		Hotbar.update(if isInTown then "Town" else "Round")

@@ -59,7 +59,7 @@ const LAUNCH_REWARD = 150
 const COLLECT_RANGE = 5.5
 const CHECK_SECONDS = 0.1
 const GOLD = Color3.fromRGB(255, 200, 50)
-const RUNNER_WINS = { DriverDefeated = true, DriverLeft = true }
+const RUNNER_WINS = { GoldenScoop = true, DriverDefeated = true, DriverLeft = true }
 
 local Module = {}
 

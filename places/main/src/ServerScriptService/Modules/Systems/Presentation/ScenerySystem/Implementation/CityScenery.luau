@@ -158,18 +158,10 @@ end
 
 local function addSummitHousesAsync(group: Group)
 	local crest = HillLayout.CrestPosition - Vector3.yAxis * 0.4
-	local half = HillLayout.SummitWidth / 2 + 6
-	local back = crest - Vector3.zAxis * (HillLayout.SummitDepth + 8)
+	local half = HillLayout.CastleHalfWidth + 6
 	local width = StreetLots.LotWidth
-	for index = -2, 2 do
-		local spot = back + Vector3.xAxis * index * StreetLots.LotLength
-		BuildingBuilder.build(
-			planBuilding(index + 62, CFrame.lookAlong(spot, Vector3.zAxis), width, false),
-			group.Folder
-		)
-	end
 	for _, side in { -1, 1 } do
-		for index = 0, 2 do
+		for index = 0, 6 do
 			local spot = crest + Vector3.new(side * half, 0, -20 - index * StreetLots.LotLength)
 			BuildingBuilder.build(
 				planBuilding(
@@ -519,7 +511,7 @@ local function addHorizon(group: Group)
 	Landmarks.addBridge(group, Vector3.new(-600, 52, 720), Vector3.new(600, 52, 720), 165, BRIDGE)
 	-- At the end of a wharf pier, not alone on the water.
 	Landmarks.addLighthouse(group, Vector3.new(-92, -4, 316), 60, BRIDGE)
-	Landmarks.addDowntown(group, Vector3.new(0, 96, -790), 520, 300, TOWERS, random)
+	Landmarks.addDowntown(group, Vector3.new(0, 115, -868), 520, 300, TOWERS, random)
 	Landmarks.addDowntown(
 		group,
 		Vector3.new(-430, ground(-250) - 12, -190),
@@ -529,19 +521,19 @@ local function addHorizon(group: Group)
 		random
 	)
 	Landmarks.addDowntown(group, Vector3.new(440, ground(-60) - 12, -40), 200, 190, TOWERS, random)
-	local mastFoot = Landforms.findFooting(group, 420, -470, 44) or ground(-470)
-	Landmarks.addRadioTower(group, Vector3.new(420, mastFoot, -470), 270, BRIDGE)
+	local mastFoot = Landforms.findFooting(group, 420, -548, 44) or ground(-548)
+	Landmarks.addRadioTower(group, Vector3.new(420, mastFoot, -548), 270, BRIDGE)
 	-- One slim round tower on a green hill of its own.
 	Landforms.addHill(
 		group,
-		Vector3.new(-330, ground(-500) - 14, -520),
+		Vector3.new(-330, ground(-578) - 14, -598),
 		Vector3.new(270, 100, 270),
 		HILLS,
 		random
 	)
 	Landmarks.addTower(
 		group,
-		Vector3.new(-330, ground(-500) + 78, -520),
+		Vector3.new(-330, ground(-578) + 78, -598),
 		Vector3.new(30, 92, 30),
 		"Round",
 		CREAM

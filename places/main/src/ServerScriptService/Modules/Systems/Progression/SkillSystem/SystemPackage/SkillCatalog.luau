@@ -37,11 +37,12 @@ local TREES: { Tree } = {
 				Tier = 1,
 			},
 			{
+				-- Players have points saved under this id, so it keeps its old name.
 				Id = "HighJump",
-				Name = "High Jump",
-				Description = "You jump higher, so it's easier to hop over the truck.",
-				Effect = "+%g%% jump height",
-				Amounts = { 5, 10, 15 },
+				Name = "Tough Cookie",
+				Description = "Slower hits from the truck hurt you less.",
+				Effect = "%g%% less damage",
+				Amounts = { 8, 16, 24 },
 				Tier = 1,
 			},
 			{
@@ -154,7 +155,7 @@ local TREES: { Tree } = {
 			{
 				Id = "TripMines",
 				Name = "Trip Mines",
-				Description = "Throw 3 mines across the road ahead! Runners can jump the wires. "
+				Description = "Throw 3 mines across the road ahead! Runners have to go around. "
 					.. "Ready every 30 seconds.",
 				Effect = "Up to %g damage",
 				Amounts = { 40, 50, 60 },

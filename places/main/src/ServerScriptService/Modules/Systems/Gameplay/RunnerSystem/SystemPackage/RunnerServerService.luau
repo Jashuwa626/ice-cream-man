@@ -3,6 +3,9 @@
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 const CollisionGroups = require("@game/ServerScriptService/Modules/Utilities/CollisionGroups")
+const HillFooting = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillFooting"
+)
 const Ragdoll = require("./Ragdoll")
 const RunnerItems = require("./RunnerItems")
 const ToyBuilder = require("./ToyBuilder")
@@ -22,7 +25,7 @@ export type Runner = {
 	RayReadyAt: number, -- workspace server time
 	Toy: Model?,
 	SpeedShare: number, -- from a pet
-	JumpShare: number,
+	StunShare: number,
 	Training: Training,
 	GrappleShots: number,
 	VanishReadyAt: number, -- workspace server time
@@ -50,25 +53,23 @@ export type Belongings = {
 -- From skills, as shares of what is normal.
 export type Training = {
 	Speed: number,
-	Jump: number,
+	Harm: number, -- how much a hit from the truck takes
 	Stun: number, -- how long a fall lasts
 }
 
 export type ActionHandler = (runner: Runner, direction: Vector3) -> ()
 
-const WALK_SPEED = 12.5
+const WALK_SPEED = 14
 const POWER_SPEED_SHARE = 1.5
-const POWER_JUMP_SHARE = 1.3
 const BOOST_SPEED_SHARE = 1.6
--- With the world's low gravity this gives about a second of air, enough to
--- clear a truck.
-const JUMP_HEIGHT = 11
 const CHARGE_SPEED_SHARE = 0.6
 const KNOCKOUT_SECONDS = 4.5
 const SWING_ANIMATION = "rbxassetid://522635514"
 const HOLD_ANIMATION = "rbxassetid://507768375"
 const MAX_HEALTH = 100
 const LAUNCH_STUN_SECONDS = 1
+const MOST_THROW = 42
+const MOST_LIFT = 38
 
 local Module = {}
 
@@ -90,11 +91,6 @@ local function refreshSpeed(runner: Runner)
 		speed *= CHARGE_SPEED_SHARE
 	end
 	runner.Humanoid.WalkSpeed = speed
-end
-
-local function refreshJump(runner: Runner)
-	local power = if Module:IsPowered(runner) then POWER_JUMP_SHARE else 1
-	runner.Humanoid.JumpHeight = JUMP_HEIGHT * runner.JumpShare * runner.Training.Jump * power
 end
 
 local function setDowned(runner: Runner, byPlayer: Player?)
@@ -181,7 +177,7 @@ local function onItemSelected(player: Player, itemName: unknown)
 end
 
 --[[
-	Turns a character into a runner: slow, floaty, and without regeneration.
+	Turns a character into a runner: slow, unable to jump, and without regeneration.
 ]]
 function Module:Add(character: Model, player: Player?): Runner?
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -204,8 +200,8 @@ function Module:Add(character: Model, player: Player?): Runner?
 		RayReadyAt = 0,
 		Toy = nil,
 		SpeedShare = 1,
-		JumpShare = 1,
-		Training = { Speed = 1, Jump = 1, Stun = 1 },
+		StunShare = 1,
+		Training = { Speed = 1, Harm = 1, Stun = 1 },
 		GrappleShots = 0,
 		VanishReadyAt = 0,
 		Bananas = 0,
@@ -219,7 +215,8 @@ function Module:Add(character: Model, player: Player?): Runner?
 	humanoid.MaxHealth = MAX_HEALTH
 	humanoid.Health = MAX_HEALTH
 	humanoid.UseJumpPower = false
-	humanoid.JumpHeight = JUMP_HEIGHT
+	humanoid.JumpHeight = 0
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 	refreshSpeed(runner)
 	character:SetAttribute("IsRunner", true)
 	for _, descendant in character:GetDescendants() do
@@ -332,10 +329,19 @@ function Module:IsHurt(runner: Runner): boolean
 end
 
 --[[
-	Knocks a runner off their feet for some seconds, wherever their physics run.
+	Knocks a runner off their feet for some seconds, wherever their physics run. No
+	throw goes into a wall.
 ]]
-function Module:Launch(runner: Runner, velocity: Vector3, stunSeconds: number?)
-	local seconds = (stunSeconds or LAUNCH_STUN_SECONDS) * runner.Training.Stun
+function Module:Launch(runner: Runner, throw: Vector3, stunSeconds: number?)
+	local seconds = Module:GetStunSeconds(runner, stunSeconds or LAUNCH_STUN_SECONDS)
+	local flat = throw * Vector3.new(1, 0, 1)
+	if flat.Magnitude > MOST_THROW then
+		flat = flat.Unit * MOST_THROW
+	end
+	local velocity = HillFooting.keepOffWalls(
+		runner.Root.Position,
+		flat + Vector3.yAxis * math.min(throw.Y, MOST_LIFT)
+	)
 	if runner.Player then
 		ReplicatedStorage.Remotes.RunnerLaunch:FireClient(runner.Player, velocity, seconds)
 		return
@@ -350,13 +356,17 @@ function Module:Launch(runner: Runner, velocity: Vector3, stunSeconds: number?)
 	end)
 end
 
+function Module:GetStunSeconds(runner: Runner, seconds: number): number
+	return seconds * runner.Training.Stun * runner.StunShare
+end
+
 --[[
 	Trips a runner, who flops about with loose arms and legs until they can get up.
 ]]
 function Module:Topple(runner: Runner, velocity: Vector3, seconds: number)
 	Ragdoll.start(runner.Character)
 	Module:Launch(runner, velocity, seconds)
-	task.delay(seconds * runner.Training.Stun, Ragdoll.stop, runner.Character)
+	task.delay(Module:GetStunSeconds(runner, seconds), Ragdoll.stop, runner.Character)
 end
 
 function Module:SetHammerCharges(runner: Runner, charges: number)
@@ -392,12 +402,11 @@ function Module:PlaySwing(runner: Runner)
 end
 
 --[[
-	Applies a pet's perk as a share of the normal speed and jump.
+	Applies a pet's perk as a share of the normal speed, and of the time a fall takes.
 ]]
-function Module:SetPerks(runner: Runner, speedShare: number, jumpShare: number)
+function Module:SetPerks(runner: Runner, speedShare: number, stunShare: number)
 	runner.SpeedShare = speedShare
-	runner.JumpShare = jumpShare
-	refreshJump(runner)
+	runner.StunShare = stunShare
 	refreshSpeed(runner)
 end
 
@@ -406,7 +415,6 @@ end
 ]]
 function Module:SetTraining(runner: Runner, training: Training)
 	runner.Training = training
-	refreshJump(runner)
 	refreshSpeed(runner)
 end
 
@@ -416,7 +424,7 @@ function Module:SetGrappleShots(runner: Runner, shots: number)
 end
 
 --[[
-	Keeps the truck's roof and sides from hurting a runner for a moment.
+	Keeps the truck's sides from hurting a runner for a moment, but not its front.
 ]]
 function Module:Protect(runner: Runner, seconds: number)
 	runner.ProtectedUntil = workspace:GetServerTimeNow() + seconds
@@ -454,13 +462,19 @@ function Module:SetBelongings(runner: Runner, belongings: Belongings)
 end
 
 --[[
-	Keeps the truck from hurting a player's runner at all for a moment.
+	Puts a runner somewhere else, standing still.
 ]]
-function Module:Dodge(player: Player, seconds: number)
-	local runner = getRunner(player)
-	if runner then
-		Module:Shield(runner, seconds)
-	end
+function Module:Place(runner: Runner, spot: CFrame)
+	runner.Character:PivotTo(spot)
+	runner.Root.AssemblyLinearVelocity = Vector3.zero
+	runner.Root.AssemblyAngularVelocity = Vector3.zero
+end
+
+--[[
+	Returns the runner a player controls right now, if any.
+]]
+function Module:Find(player: Player): Runner?
+	return getRunner(player)
 end
 
 function Module:OnAdded(handler: (runner: Runner) -> ())
@@ -489,11 +503,9 @@ end
 function Module:Power(runner: Runner, seconds: number)
 	runner.PoweredUntil = workspace:GetServerTimeNow() + seconds
 	runner.Character:SetAttribute("PoweredUntil", runner.PoweredUntil)
-	refreshJump(runner)
 	refreshSpeed(runner)
 	task.delay(seconds + 0.05, function()
 		if runner.IsAlive then
-			refreshJump(runner)
 			refreshSpeed(runner)
 		end
 	end)

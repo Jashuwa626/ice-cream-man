@@ -23,10 +23,12 @@ export type ShopKind =
 	| "Books"
 	| "Trolley"
 
+export type Style = "Forest" | "Beach" | "City" | "Volcano" | "Town" | "IceCream"
+
 export type HillTheme = {
 	Id: string, -- clients pick the scenery by it
 	Name: string,
-	Style: "Forest" | "Beach" | "City" | "Volcano" | "Town",
+	Style: Style,
 	BaseGround: Surface, -- around the start area
 	BaseFloor: Surface,
 	Grass: Surface,

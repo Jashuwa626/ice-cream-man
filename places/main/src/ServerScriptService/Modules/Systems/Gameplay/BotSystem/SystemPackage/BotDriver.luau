@@ -43,6 +43,9 @@ const CAR_WARNING = 60
 const CAR_HALF_LENGTH = 20
 const CAR_CLEARANCE = 10
 const CAR_LANE = 15
+const GATE_REACH = 24
+const GATE_HALF_WIDTH = 17
+const ARENA_EDGE = 12
 const COAST: DriveInput = { Throttle = 0, Steer = 0, IsDrifting = false }
 
 local BotDriver = {}
@@ -118,8 +121,30 @@ local function getWayAroundCar(from: Vector3, waypoint: Vector3): Vector3
 	return Vector3.new(side * CAR_LANE, 0, distance + heading * CAR_HALF_LENGTH)
 end
 
+-- Through the castle's gate, or nil away from it.
+local function getArenaWaypoint(position: Vector3, goal: Vector3): Vector3?
+	local crest = HillLayout.CrestPosition
+	local isInside = HillLayout.hasCrossed(position)
+	local isGoalInside = HillLayout.hasCrossed(goal)
+	local isNearGate = math.abs(position.Z - crest.Z) < GATE_REACH
+		and math.abs(position.X) < GATE_HALF_WIDTH
+	if isInside and isGoalInside then
+		local half = HillLayout.SummitWidth / 2 - ARENA_EDGE
+		return Vector3.new(math.clamp(goal.X, -half, half), goal.Y, goal.Z)
+	elseif isInside then
+		return crest + Vector3.zAxis * (if isNearGate then GATE_REACH else -GATE_REACH / 2)
+	elseif isGoalInside and isNearGate then
+		return crest - Vector3.zAxis * GATE_REACH
+	end
+	return nil
+end
+
 -- Around the spawn pad down in the base, and past beds and islands on the road.
 local function getWaypoint(position: Vector3, goal: Vector3): Vector3
+	local gate = getArenaWaypoint(position, goal)
+	if gate then
+		return gate
+	end
 	if BaseRoute.isInBase(position) then
 		return BaseRoute.getWaypoint(position, goal)
 	end

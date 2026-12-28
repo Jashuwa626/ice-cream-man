@@ -4,6 +4,9 @@ const Players = game:GetService("Players")
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 
+const HillLayout = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
+)
 const MusicClientService = require("../SystemPackage/MusicClientService")
 const SettingsClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/SettingsSystem/SystemPackage/SettingsClientService"
@@ -53,6 +56,14 @@ const MAP_TRACKS: { [string]: { Track }? } = {
 		{ Id = "rbxassetid://1847413166", Volume = 0.4, FadeSeconds = 0.3 },
 	},
 }
+-- Inside the castle and for as long as the boss is up. Songs added here take turns.
+const CASTLE: { Track } = {
+	{ Id = "rbxassetid://86504306067434", Volume = 0.45, FadeSeconds = 0.1 }, -- Carnage, made for this game
+}
+-- From the moment the boss falls until the end of the parade.
+const VICTORY: { Track } = {
+	{ Id = "rbxassetid://1836080455", Volume = 0.5, FadeSeconds = 0.4 }, -- Proud Brass And Beats
+}
 const VOICE_LOUDNESS = 0.45
 -- Quiet enough to hear the truck coming over it.
 const ROUND_LOUDNESS = 0.3
@@ -61,6 +72,25 @@ local Module = {}
 
 local function getMapTracks(mapName: unknown): { Track }
 	return if typeof(mapName) == "string" then MAP_TRACKS[mapName] or HUB else HUB
+end
+
+-- The castle has its own music, whether or not the player wants any in a match.
+local function getCastleTracks(phase: unknown): { Track }?
+	local stage = ReplicatedStorage.RoundState:GetAttribute("BossStage")
+	local outcome = ReplicatedStorage.RoundState:GetAttribute("Outcome")
+	if
+		stage == "Falling"
+		or stage == "Scoop"
+		or phase == "Results" and outcome == "GoldenScoop"
+	then
+		return VICTORY
+	end
+	local camera = workspace.CurrentCamera
+	local isInside = phase == "Live"
+		and camera ~= nil
+		and HillLayout.hasCrossed(camera.CFrame.Position)
+		and workspace:FindFirstChild("Hill") ~= nil
+	return if stage ~= nil or isInside then CASTLE else nil
 end
 
 local function update()
@@ -74,7 +104,11 @@ local function update()
 		or phase == "HeadStart"
 		or phase == "Live"
 		or phase == "Results"
-	if isAtGame and isPlaying and not SettingsClientService:Get().HasMatchMusic then
+	local castleTracks = if isAtGame and isPlaying then getCastleTracks(phase) else nil
+	if castleTracks then
+		MusicClientService:SetLoudness(1)
+		MusicClientService:PlayShuffled(castleTracks)
+	elseif isAtGame and isPlaying and not SettingsClientService:Get().HasMatchMusic then
 		-- The truck has a tune of its own, and two at once clash.
 		MusicClientService:Stop()
 	elseif isAtGame and (isPlaying or phase == "Intro") then
@@ -92,6 +126,8 @@ function Module:Start()
 	for _, tracks in MAP_TRACKS do
 		MusicClientService:Preload(tracks :: { Track })
 	end
+	MusicClientService:Preload(CASTLE)
+	MusicClientService:Preload(VICTORY)
 	RunService.Heartbeat:Connect(update)
 end
 

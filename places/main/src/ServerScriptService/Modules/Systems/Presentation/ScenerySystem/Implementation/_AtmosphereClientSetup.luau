@@ -1,8 +1,12 @@
 --!strict
 
 const Lighting = game:GetService("Lighting")
+const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 
+const HillLayout = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
+)
 const HubLayout =
 	require("@game/ServerScriptService/Modules/Systems/Gameplay/HubSystem/SystemPackage/HubLayout")
 
@@ -102,12 +106,30 @@ const MAP_LOOKS: { [string]: Look? } = {
 	MountKaboom = ERUPTION,
 	StarfallSteps = STARRY,
 }
-const CHECK_SECONDS = 0.2
+-- What castle grounds pull every map's look toward: a stormy, violet sky over ground
+-- as bright as the rest of the hill, so the castle and every attack stay easy to see.
+const GLOOM = {
+	-- The light comes from behind the runners, onto the front of the castle.
+	ClockTime = 16.2,
+	Latitude = 90,
+	Brightness = 0.95, -- a share of the map's own
+	Ambient = Color3.fromRGB(128, 118, 138),
+	OutdoorAmbient = Color3.fromRGB(158, 146, 168),
+	AirColor = Color3.fromRGB(196, 150, 190),
+	AirDecay = Color3.fromRGB(112, 72, 128),
+	Density = 0.26,
+	Haze = 1.7,
+	Tint = Color3.fromRGB(255, 246, 250),
+}
+const GLOOM_SECONDS = 1.6
+const CHECK_SECONDS = 0.05
 const HUB_REACH = 1500
 
 local Module = {}
 
 local shown: Look? = nil
+local gloom = 0
+local shownGloom = 0
 
 -- Roblox's own plain backdrop, which takes on the color of the light. The same
 -- picture on every side keeps the corners of the sky from showing.
@@ -144,6 +166,44 @@ local function getLook(): Look
 	return if typeof(mapId) == "string" then MAP_LOOKS[mapId] or DAY else DAY
 end
 
+local function mix(look: Look, share: number): Look
+	local mixed = table.clone(look)
+	mixed.Brightness = look.Brightness * (1 - share * (1 - GLOOM.Brightness))
+	mixed.Ambient = look.Ambient:Lerp(GLOOM.Ambient, share * 0.7)
+	mixed.OutdoorAmbient = look.OutdoorAmbient:Lerp(GLOOM.OutdoorAmbient, share * 0.7)
+	mixed.AirColor = look.AirColor:Lerp(GLOOM.AirColor, share * 0.75)
+	mixed.AirDecay = look.AirDecay:Lerp(GLOOM.AirDecay, share * 0.75)
+	mixed.Density = look.Density + (GLOOM.Density - look.Density) * share
+	mixed.Haze = look.Haze + (GLOOM.Haze - look.Haze) * share
+	mixed.Glare = look.Glare * (1 - share)
+	mixed.Tint = look.Tint:Lerp(GLOOM.Tint, share)
+	if share > 0.5 then
+		mixed.ClockTime = GLOOM.ClockTime
+		mixed.Latitude = GLOOM.Latitude
+		mixed.Sky = "Ashy"
+	end
+	return mixed
+end
+
+-- Whether the castle's shadow hangs over the view: past its gate, and everywhere
+-- while the boss is up.
+local function isGloomy(): boolean
+	local camera = workspace.CurrentCamera
+	if not camera or not workspace:FindFirstChild("Hill") then
+		return false
+	end
+	local position = camera.CFrame.Position
+	if (position - HubLayout.Center).Magnitude < HUB_REACH then
+		return false
+	end
+	local state = ReplicatedStorage.RoundState
+	local stage = state:GetAttribute("BossStage")
+	if stage == "Falling" or stage == "Scoop" or state:GetAttribute("Phase") == "Results" then
+		return false
+	end
+	return stage ~= nil or HillLayout.hasCrossed(position)
+end
+
 -- Looks switch at once, because the camera jumps between places too.
 local function show(look: Look)
 	Lighting.ClockTime = look.ClockTime
@@ -178,11 +238,14 @@ function Module:Start()
 		if sinceCheck < CHECK_SECONDS then
 			return
 		end
+		local step = sinceCheck / GLOOM_SECONDS
 		sinceCheck = 0
 		local look = getLook()
-		if look ~= shown then
+		gloom = math.clamp(gloom + (if isGloomy() then step else -step), 0, 1)
+		if look ~= shown or gloom ~= shownGloom then
 			shown = look
-			show(look)
+			shownGloom = gloom
+			show(mix(look, gloom))
 		end
 	end)
 end

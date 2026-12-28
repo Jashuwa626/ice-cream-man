@@ -24,10 +24,11 @@ type Plan = {
 const SLOPE_ANGLE = math.rad(14)
 
 -- Shops alternate sides, and each one is further up the hill than the last, so
--- the quickest way over is the long side of a right triangle: 60 studs across
--- the street and 45 up it make a 75-stud dash. At 14 studs per second that is
--- about 5 seconds, and it leaves the runner in the road for 4 of them.
-const CUBBY_SPACING = 45
+-- the quickest way over is the long side of a right triangle: 68 studs across
+-- the street and 57 up it make an 89-stud dash. At 14 studs per second that is
+-- about 6 seconds, and it leaves the runner in the road for 5 of them.
+const RAMP_LENGTH = 540
+const CUBBY_SPACING = 57
 const FIRST_CUBBY_DISTANCE = 60
 const SECRET_ROOM_CUBBIES = { [3] = true, [6] = true }
 -- Only two havens on each map have a way out in back, so a runner has to know the
@@ -46,31 +47,33 @@ const BACK_EXITS: { [string]: { [number]: boolean? } } = {
 -- across from them. Havens on one side need 50 studs between them for the trails.
 const VOLCANO_STOPS = {
 	{ Side = -1, Distance = 58 },
-	{ Side = -1, Distance = 112 },
-	{ Side = 1, Distance = 150 },
-	{ Side = -1, Distance = 205 },
-	{ Side = 1, Distance = 205 },
-	{ Side = 1, Distance = 300 },
-	{ Side = 1, Distance = 352 },
-	{ Side = -1, Distance = 395 },
+	{ Side = -1, Distance = 126 },
+	{ Side = 1, Distance = 176 },
+	{ Side = -1, Distance = 238 },
+	{ Side = 1, Distance = 238 },
+	{ Side = 1, Distance = 350 },
+	{ Side = 1, Distance = 412 },
+	{ Side = -1, Distance = 464 },
 }
 -- The town climbs in terraces, and its havens open onto the level streets between
 -- them, one pair face to face. The two with a way out in back have a gap in the
 -- next terrace on their side for the trail to come out of.
 const TOWN_STOPS = {
 	{ Side = 1, Distance = 60 },
-	{ Side = -1, Distance = 121 },
-	{ Side = 1, Distance = 179 },
-	{ Side = -1, Distance = 179 },
-	{ Side = 1, Distance = 237 },
-	{ Side = -1, Distance = 295 },
-	{ Side = 1, Distance = 353 },
-	{ Side = -1, Distance = 418 },
+	{ Side = -1, Distance = 130 },
+	{ Side = 1, Distance = 198 },
+	{ Side = -1, Distance = 198 },
+	{ Side = 1, Distance = 266 },
+	{ Side = -1, Distance = 334 },
+	{ Side = 1, Distance = 402 },
+	{ Side = -1, Distance = 476 },
 }
-const STREET_WIDTH = 60
+const STREET_WIDTH = 68
+-- How wide the street was when TRAIL_ROUTES were drawn.
+const ROUTES_WIDTH = 60
 -- Room for a road that winds from wall to wall across the stairs in the middle.
 const TOWN_WIDTH = 84
-const VOLCANO_ISLAND: Island = { Distance = 254, Reach = 8 }
+const VOLCANO_ISLAND: Island = { Distance = 294, Reach = 8 }
 
 -- Corners of the trails behind each haven: studs out from the middle of the road,
 -- and studs up the slope from the haven. The first corner is where the landing
@@ -152,7 +155,7 @@ local Module = {}
 
 local function getZigzag(mapId: string): { Cubby }
 	local cubbies: { Cubby } = {}
-	for distance = FIRST_CUBBY_DISTANCE, 460 - CUBBY_SPACING, CUBBY_SPACING do
+	for distance = FIRST_CUBBY_DISTANCE, RAMP_LENGTH - CUBBY_SPACING, CUBBY_SPACING do
 		local index = #cubbies + 1
 		table.insert(cubbies, {
 			Index = index,
@@ -245,7 +248,7 @@ Module.HillCFrame = HILL_CFRAME
 Module.StreetWidth = STREET_WIDTH
 Module.SidewalkWidth = 7
 Module.CurbHeight = 0.7
-Module.RampLength = 460
+Module.RampLength = RAMP_LENGTH
 
 Module.CubbyHalfLength = 11
 Module.CubbyDepth = 18
@@ -259,14 +262,41 @@ Module.BackExitOffset = 7
 Module.BackExitWidth = 5
 Module.TrailWidth = 5
 Module.CubbySpacing = CUBBY_SPACING
+Module.FirstCubbyDistance = FIRST_CUBBY_DISTANCE
 Module.VolcanoIsland = VOLCANO_ISLAND
 
-Module.SummitWidth = 110
-Module.SummitDepth = 100
+-- The arena in front of the castle, inside its walls.
+Module.SummitWidth = 160
+Module.SummitDepth = 150
+-- The ice cream runs along both sides of the arena, and wide between it and the
+-- castle, where the boss stands.
+Module.MoatWidth = 14
+Module.MoatDepth = 44
+Module.MoatLevel = -3
+-- What scenery keeps clear of: the moat, and the castle behind it.
+Module.CastleHalfWidth = 98
+Module.CastleDepth = 244
 Module.CrestPosition = HILL_CFRAME * Vector3.new(0, 0, -Module.RampLength)
 Module.GoalPosition = Module.CrestPosition - Vector3.zAxis * 78
--- Where the launchers wait, past the line the truck can't cross.
-Module.LauncherPosition = Module.CrestPosition - Vector3.zAxis * 34
+-- Where the launchers wait. The first one is in the middle.
+Module.LauncherPosition = Module.CrestPosition - Vector3.zAxis * 30
+Module.LauncherSpots = {
+	Module.LauncherPosition,
+	Module.LauncherPosition - Vector3.xAxis * 34,
+	Module.LauncherPosition + Vector3.xAxis * 34,
+}
+-- The Golden Scoop waits on the tallest tower until the boss is beaten.
+Module.ScoopPerch = Module.CrestPosition + Vector3.new(0, 116, -222)
+Module.BossPosition = Module.CrestPosition
+	+ Vector3.new(0, Module.MoatLevel, -Module.SummitDepth - 20)
+-- Studs from the middle of the arena to the pillars runners take cover behind, and
+-- from the crest.
+Module.PillarSpots = {
+	Vector3.new(-46, 0, -56),
+	Vector3.new(46, 0, -56),
+	Vector3.new(-38, 0, -114),
+	Vector3.new(38, 0, -114),
+}
 Module.VehicleSpawn = HILL_CFRAME
 	* CFrame.new(0, 5, -(Module.RampLength - 26))
 	* CFrame.Angles(0, math.pi, 0)
@@ -276,10 +306,6 @@ Module.BaseHalfWidth = 54
 Module.BaseLength = 104
 -- Posts ring the spawn pad, and gaps between them fit only runners.
 Module.SafePadSize = Vector3.new(46, 0, 26)
-
--- Where the truck comes back after the forest swallows it: the top, or behind
--- the runners.
-Module.VehicleReturn = CFrame.lookAlong(Vector3.new(0, 5, 90), -Vector3.zAxis)
 
 --[[
 	Lays the havens out for a map from here on. Nil goes back to the map that is
@@ -401,8 +427,8 @@ function Module.getTrails(cubby: Cubby): { { Vector3 } }
 		return known
 	end
 	local trails: { { Vector3 } } = {}
-	-- The routes are drawn for a plain street, so they move out with the wall.
-	local shift = (getPlan().Width - STREET_WIDTH) / 2
+	-- The routes move out with the wall.
+	local shift = (getPlan().Width - ROUTES_WIDTH) / 2
 	for _, route in TRAIL_ROUTES[(cubby.Index - 1) % #TRAIL_ROUTES + 1] do
 		local corners =
 			{ Vector3.new(cubby.Side * Module.getTrailAcross(cubby), 0, cubby.Distance) }
@@ -482,6 +508,22 @@ function Module.hasCrossed(position: Vector3): boolean
 end
 
 --[[
+	Whether the castle's gate is open to the truck, which it is from the moment the
+	boss wakes up.
+]]
+function Module.isArenaOpen(): boolean
+	local hill = workspace:FindFirstChild("Hill")
+	return hill ~= nil and hill:GetAttribute("IsArenaOpen") == true
+end
+
+--[[
+	Whether a runner is past the finish line while the truck still can't follow.
+]]
+function Module.isSafeAtTop(position: Vector3): boolean
+	return Module.hasCrossed(position) and not Module.isArenaOpen()
+end
+
+--[[
 	Turns a world position into X studs right of the middle, Y studs off the
 	slope, and Z studs up the slope.
 ]]
@@ -506,15 +548,15 @@ end
 
 --[[
 	Whether a runner at this position is out of the truck's reach: in a shop, on
-	the spawn pad, or past the finish line.
+	the spawn pad, or past the finish line before the boss wakes up.
 ]]
 function Module.isSheltered(position: Vector3): boolean
 	if position.Z > 0 then
 		return Module.isInBox(position)
+	elseif Module.hasCrossed(position) then
+		return not Module.isArenaOpen()
 	end
-	return Module.hasCrossed(position)
-		or math.abs(position.X) > Module.getRampWidth() / 2 + 1
-		or Module.isOnIsland(position)
+	return math.abs(position.X) > Module.getRampWidth() / 2 + 1 or Module.isOnIsland(position)
 end
 
 --[[

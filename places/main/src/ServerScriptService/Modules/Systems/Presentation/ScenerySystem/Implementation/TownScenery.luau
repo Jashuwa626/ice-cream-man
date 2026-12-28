@@ -342,50 +342,6 @@ local function addWindmill(group: Group, foot: CFrame, scale: number, phase: num
 	end)
 end
 
--- The biggest dome in town closes the view up the stairs.
-local function addCrownHall(group: Group, foot: CFrame)
-	add(
-		group,
-		Shapes.block("Hall", Vector3.new(74, 34, 40), foot * CFrame.new(0, 11, 0), WHITEWASH, {
-			Material = Enum.Material.Plaster,
-		})
-	)
-	add(group, Shapes.block("Ledge", Vector3.new(76, 1.4, 42), foot * CFrame.new(0, 28, 0), TRIM))
-	addDome(group, foot * CFrame.new(0, 28, 0), 36)
-	for _, side in { -1, 1 } do
-		addDome(group, foot * CFrame.new(side * 28, 28, 0), 15)
-		local tower = foot * CFrame.new(side * 46, 0, -8)
-		add(
-			group,
-			Shapes.block("Tower", Vector3.new(13, 56, 13), tower * CFrame.new(0, 22, 0), WHITEWASH)
-		)
-		add(
-			group,
-			Shapes.block("Belfry", Vector3.new(6, 8, 13.4), tower * CFrame.new(0, 42, 0), GLOW, {
-				Material = Enum.Material.Neon,
-			})
-		)
-		add(
-			group,
-			Shapes.block("Ledge", Vector3.new(15, 1.4, 15), tower * CFrame.new(0, 50, 0), TRIM)
-		)
-		addDome(group, tower * CFrame.new(0, 50, 0), 11)
-	end
-	for bay = -4, 4 do
-		local pane = foot * CFrame.new(bay * 7.6, 12, -20.2)
-		add(
-			group,
-			Shapes.block("Window", Vector3.new(3.4, 9, 0.6), pane, GLOW, {
-				Material = Enum.Material.Neon,
-			})
-		)
-		add(
-			group,
-			Shapes.block("Ledge", Vector3.new(4.8, 0.8, 1.6), pane * CFrame.new(0, -5, 0), BLUE)
-		)
-	end
-end
-
 -- A stone quay behind the start, with lanterns and two boats tied up to it.
 local function addHarbor(group: Group)
 	local quay = SeaScenery.ShoreZ + 4
@@ -593,7 +549,7 @@ local function addShootingStars(group: Group)
 				local from = Vector3.new(
 					seeded:NextNumber(-320, 320),
 					seeded:NextNumber(330, 460),
-					seeded:NextNumber(-620, -80)
+					seeded:NextNumber(-700, -80)
 				)
 				local along = Vector3.new(seeded:NextNumber(-1, 1), -0.45, 0.4).Unit
 				-- Between falls it waits far under the ground.
@@ -621,9 +577,8 @@ function Module.buildAsync(group: Group)
 	SeaScenery.add(group, SEA)
 	addMoonGlitter(group)
 	addWallLamps(group)
-	addCrownHall(group, CFrame.lookAlong(crest + Vector3.new(0, 0, -140), Vector3.zAxis))
-	addWindmill(group, CFrame.lookAlong(crest + Vector3.new(-92, 0, -52), Vector3.zAxis), 1.3, 0)
-	addWindmill(group, CFrame.lookAlong(crest + Vector3.new(96, 0, -84), Vector3.zAxis), 1.05, 0.3)
+	addWindmill(group, CFrame.lookAlong(crest + Vector3.new(-128, 0, -52), Vector3.zAxis), 1.3, 0)
+	addWindmill(group, CFrame.lookAlong(crest + Vector3.new(130, 0, -84), Vector3.zAxis), 1.05, 0.3)
 	addWindmill(group, CFrame.lookAlong(HillLayout.toWorld(-128, -1, 250), Vector3.zAxis), 0.8, 0.6)
 	addStars(group)
 	addShootingStars(group)

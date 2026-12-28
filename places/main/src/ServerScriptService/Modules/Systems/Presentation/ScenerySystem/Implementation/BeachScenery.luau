@@ -112,7 +112,7 @@ const GROVE_KINDS: { TreeBuilder.Kind } = { "Palm" }
 const HILLSIDE_KINDS: { TreeBuilder.Kind } =
 	{ "Palm", "Palm", "Oak", "Oak", "Cypress", "Cypress", "Cypress" }
 
-const OBSERVATORY: Landforms.Clearing = { Spot = Vector3.new(330, 0, -230), Reach = 62 }
+const OBSERVATORY: Landforms.Clearing = { Spot = Vector3.new(330, 0, -270), Reach = 62 }
 
 local Module = {}
 
@@ -170,20 +170,9 @@ end
 
 local function addSummitHousesAsync(group: Group)
 	local crest = HillLayout.CrestPosition - Vector3.yAxis * 0.4
-	local half = HillLayout.SummitWidth / 2 + 6
-	local back = crest - Vector3.zAxis * (HillLayout.SummitDepth + 8)
-	for index = -2, 2 do
-		BuildingBuilder.build(
-			planLot(
-				index + 40,
-				CFrame.lookAlong(back + Vector3.xAxis * index * LOT_LENGTH, Vector3.zAxis),
-				false
-			),
-			group.Folder
-		)
-	end
+	local half = HillLayout.CastleHalfWidth + 6
 	for _, side in { -1, 1 } do
-		for index = 0, 2 do
+		for index = 0, 6 do
 			local spot = crest + Vector3.new(side * half, 0, -20 - index * LOT_LENGTH)
 			BuildingBuilder.build(
 				planLot(index + side + 50, CFrame.lookAlong(spot, Vector3.xAxis * -side), false),
@@ -574,7 +563,7 @@ local function addLandmarks(group: Group)
 		random
 	)
 	Landmarks.addLighthouse(group, Vector3.new(250, 24, 140), 66, ACCENTS[1])
-	Landmarks.addDowntown(group, Vector3.new(0, 92, -760), 560, 290, TOWERS, random)
+	Landmarks.addDowntown(group, Vector3.new(0, 111, -838), 560, 290, TOWERS, random)
 	Landmarks.addDowntown(group, Vector3.new(-430, 10, -70), 190, 210, TOWERS, random)
 	local ground = Landforms.findGround(group, OBSERVATORY.Spot.X, OBSERVATORY.Spot.Z) or 0
 	Landmarks.addObservatory(

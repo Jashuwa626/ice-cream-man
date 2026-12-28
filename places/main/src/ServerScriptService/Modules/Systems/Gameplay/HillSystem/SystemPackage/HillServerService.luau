@@ -3,6 +3,8 @@
 const TweenService = game:GetService("TweenService")
 
 const CableCarServerService = require("./CableCarServerService")
+const CastleBuilder = require("./CastleBuilder")
+const CastleLooks = require("./CastleLooks")
 const ForestHavenBuilder = require("./ForestHavenBuilder")
 const HavenShell = require("./HavenShell")
 const HillCourse = require("./HillCourse")
@@ -74,6 +76,7 @@ const GATE_TWEEN = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirectio
 local Module = {}
 
 local map: Folder? = nil
+local truckWall: BasePart? = nil
 
 -- The rest are streets, with painted lines and shops, or the town of terraces.
 local function isWild(theme: HillTheme): boolean
@@ -110,6 +113,8 @@ end
 local function addRunnerWall(cframe: CFrame, size: Vector3): Part
 	local wall = Shapes.block("RunnerWall", size, cframe, Color3.new(1, 1, 1), { Transparency = 1 })
 	wall.CanCollide = true
+	-- Only seen by checks in the Runner group, since no other group touches it.
+	wall.CanQuery = true
 	wall.CollisionGroup = "RunnerWall"
 	wall.CastShadow = false
 	wall.Parent = map
@@ -814,7 +819,7 @@ local function buildFinish(theme: HillTheme)
 		front,
 		Vector2.new(0, FINISH_HEIGHT - 4),
 		Vector2.new(HillLayout.getRampWidth() - 6, 6),
-		"ROCKETS THIS WAY!",
+		"KEEP OUT!",
 		theme.HutScoops[1],
 		theme.Door.Color
 	)
@@ -830,17 +835,21 @@ local function buildFinish(theme: HillTheme)
 	wall.CastShadow = false
 	wall.CollisionGroup = "TruckWall"
 	wall.Parent = map
+	truckWall = wall
 	for _, side in { -1, 1 } do
 		cutCorner(onSlope(side * HillLayout.getRampWidth() / 2, 0, HillLayout.RampLength), -side, 1)
 	end
 end
 
 local function buildArsenal(theme: HillTheme)
-	for _, position in { HillLayout.LauncherPosition, HillLayout.GoalPosition } do
+	local spots = table.clone(HillLayout.LauncherSpots)
+	table.insert(spots, HillLayout.GoalPosition)
+	for index, position in spots do
+		local width = if index == #spots then 20 else 13
 		for step = 0, 2 do
 			Shapes.column(
 				"Pedestal",
-				20 - step * 5,
+				width * (1 - step * 0.25),
 				0.3,
 				CFrame.new(position + Vector3.yAxis * (0.15 + step * 0.25)),
 				if step % 2 == 0 then theme.Door.Color else theme.HutScoops[step + 2]
@@ -848,11 +857,12 @@ local function buildArsenal(theme: HillTheme)
 				map
 		end
 	end
+	-- A beam of light over the Golden Scoop, to spot from the bottom of the hill.
 	Shapes.column(
 		"GoalBeacon",
-		6,
-		160,
-		CFrame.new(HillLayout.GoalPosition + Vector3.yAxis * 80),
+		9,
+		260,
+		CFrame.new(HillLayout.ScoopPerch + Vector3.yAxis * 130),
 		theme.Goal.Color,
 		{ Material = theme.Goal.Material, Transparency = 0.75 }
 	).Parent =
@@ -864,24 +874,22 @@ local function buildSummit(theme: HillTheme)
 	local width = HillLayout.SummitWidth
 	local depth = HillLayout.SummitDepth
 	local middle = crest - Vector3.zAxis * (depth / 2)
+	local look = CastleLooks.get(theme.Style)
 
 	addBlock(
 		"Summit",
 		CFrame.new(middle - Vector3.yAxis * (SLAB_THICKNESS / 2)),
 		Vector3.new(width, SLAB_THICKNESS, depth),
-		theme.Summit
+		{ Color = look.Floor, Material = look.FloorMaterial }
 	)
-	addBlock(
-		"SummitGrass",
-		CFrame.new(crest + Vector3.new(0, -SHOULDER_DROP - 15, -130)),
-		Vector3.new(SHOULDER_WIDTH * 2 + HillLayout.getRampWidth(), 30, 260),
-		theme.Grass
-	)
+	CastleBuilder.build(map :: Folder, theme, SHOULDER_WIDTH + HillLayout.getRampWidth() / 2)
 
 	addBorder(crest - Vector3.zAxis * (depth - 1), width, true, theme)
 	local shoulderWidth = (width - HillLayout.getRampWidth()) / 2 - WALL_THICKNESS
 	for _, side in { -1, 1 } do
 		addBorder(middle + Vector3.xAxis * side * (width / 2 - 1), depth, false, theme)
+		cutCorner(CFrame.new(crest + Vector3.new(side * (width / 2 - 1), 0, -depth + 1)), -side, 1)
+		cutCorner(CFrame.new(crest + Vector3.new(side * (width / 2 - 1), 0, -1)), -side, -1)
 		addBorder(
 			crest + Vector3.xAxis * side * (width / 2 - shoulderWidth / 2) - Vector3.zAxis,
 			shoulderWidth,
@@ -1034,6 +1042,17 @@ function Module:Build(theme: HillTheme): Folder
 		CableCarServerService:Remove()
 	end
 	return folder
+end
+
+--[[
+	Opens the castle to the truck, or shuts it out again.
+]]
+function Module:SetArenaOpen(isOpen: boolean)
+	assert(map, "Build a map before opening its arena")
+	map:SetAttribute("IsArenaOpen", isOpen)
+	if truckWall then
+		truckWall.CanCollide = not isOpen
+	end
 end
 
 -- The glass across the front of the box, which sinks into the ground to open.

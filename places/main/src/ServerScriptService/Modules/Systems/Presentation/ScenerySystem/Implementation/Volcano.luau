@@ -16,7 +16,7 @@ type Group = SceneryClientService.Group
 type Ring = { Reach: number, Height: number }
 
 const FOOT = HillLayout.CrestPosition.Y - 14
-const CENTER = Vector3.new(0, FOOT, HillLayout.CrestPosition.Z - 275)
+const CENTER = Vector3.new(0, FOOT, HillLayout.CrestPosition.Z - 424)
 const SIDES = 20
 -- Gentle at the foot and steep at the lip, the way ash piles up.
 const RINGS: { Ring } = {
@@ -60,12 +60,12 @@ const FLOWS: { { Turn: number, Reach: number, Width: number } } = {
 	{ Turn = 0.62, Reach = 0.7, Width = 6 },
 	{ Turn = 0.82, Reach = 0.7, Width = 6 },
 }
--- From the bottom of the hill the volcano is about 800 studs away, and weaker
+-- From the bottom of the hill the volcano is about 950 studs away, and weaker
 -- graphics settings stop drawing at about 500. So from there players also see a
 -- small copy, held closer to the camera at just the size and place that make it
 -- line up with the real one.
-const COPY_SCALE = 0.58
-const COPY_FROM = 560
+const COPY_SCALE = 0.46
+const COPY_FROM = 720
 const COPY_FLOOR = RINGS[2].Height - 6 -- lower parts would cover the road
 const COPY_STEP = 0.15 -- studs the camera moves before the copy follows
 const FLOW_STEPS = 14
