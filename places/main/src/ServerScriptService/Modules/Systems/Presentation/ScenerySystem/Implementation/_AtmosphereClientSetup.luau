@@ -112,9 +112,9 @@ const GLOOM = {
 	-- The light comes from behind the runners, onto the front of the castle.
 	ClockTime = 16.2,
 	Latitude = 90,
-	Brightness = 0.95, -- a share of the map's own
-	Ambient = Color3.fromRGB(128, 118, 138),
-	OutdoorAmbient = Color3.fromRGB(158, 146, 168),
+	Brightness = 1.15, -- a share of the map's own
+	Ambient = Color3.fromRGB(150, 140, 160),
+	OutdoorAmbient = Color3.fromRGB(196, 184, 202),
 	AirColor = Color3.fromRGB(196, 150, 190),
 	AirDecay = Color3.fromRGB(112, 72, 128),
 	Density = 0.26,
