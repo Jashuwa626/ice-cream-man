@@ -30,6 +30,11 @@ const LOAD_RETRY_SECONDS = 6
 -- Enough to try things right away. Roblox saves nothing for a place that is not
 -- published, so in one of those every test starts over with this.
 const STUDIO_COINS = 100000
+-- Keep in sync with the staging universe in places.json. Testers there never run
+-- out of coins: joining with too few fills them up again.
+const STAGING_GAME_ID = 10796109516
+const STAGING_COINS = 1000000
+const FEW_STAGING_COINS = 100000
 
 local Module = {}
 
@@ -85,6 +90,11 @@ local function loadAsync(player: Player, wallet: Wallet)
 				wallet.Unsaved += STUDIO_COINS
 			end
 			applySaved(wallet, saved)
+			if game.GameId == STAGING_GAME_ID and wallet.Coins < FEW_STAGING_COINS then
+				local missing = STAGING_COINS - wallet.Coins
+				wallet.Coins += missing
+				wallet.Unsaved += missing
+			end
 			wallet.IsLoaded = true
 			publish(player, wallet)
 			return
