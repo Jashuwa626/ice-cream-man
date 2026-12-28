@@ -173,6 +173,13 @@ local function honk(player: Player)
 	ReplicatedStorage.Remotes.Effect:FireAllClients("Honk", vehicle.Chassis.Position)
 end
 
+local function setQuiet(player: Player, isQuiet: unknown)
+	local vehicle = active
+	if vehicle and vehicle.Driver.Player == player and typeof(isQuiet) == "boolean" then
+		vehicle.Model:SetAttribute("IsQuiet", isQuiet)
+	end
+end
+
 --[[
 	Replaces the truck with a new one, frozen at home with its driver inside
 	until Release.
@@ -667,6 +674,7 @@ function Module:Init()
 
 	ReplicatedStorage.Remotes.VehicleExit.OnServerEvent:Connect(onExitRequested)
 	ReplicatedStorage.Remotes.VehicleHonk.OnServerEvent:Connect(honk)
+	ReplicatedStorage.Remotes.VehicleQuiet.OnServerEvent:Connect(setQuiet)
 	ReplicatedStorage.Remotes.VehicleReset.OnServerEvent:Connect(function(player: Player)
 		if active and active.Driver.Player == player then
 			Module:Reset()

@@ -6,7 +6,9 @@ const RunService = game:GetService("RunService")
 const StarterGui = game:GetService("StarterGui")
 const UserInputService = game:GetService("UserInputService")
 
+const DopplerRules = require("./DopplerRules")
 const HoseRules = require("./HoseRules")
+const TruckOrbit = require("./TruckOrbit")
 const VehicleCatalog = require("./VehicleCatalog")
 const VehicleDriveModel = require("./VehicleDriveModel")
 
@@ -15,6 +17,14 @@ const CAMERA_DISTANCE = 27
 const CAMERA_HEIGHT = 13
 const CAMERA_TURN_RESPONSE = 6
 const CAMERA_FIELD_OF_VIEW = 75
+const CAMERA_LEAD = 12
+const CAMERA_REACH = math.sqrt(CAMERA_DISTANCE ^ 2 + CAMERA_HEIGHT ^ 2)
+const CAMERA_PITCH = math.atan2(CAMERA_HEIGHT, CAMERA_DISTANCE)
+const LOOK_BY_MOUSE = 0.006 -- radians a pixel
+const LOOK_BY_TOUCH = 0.008
+const LOOK_BY_STICK = 2.8 -- radians a second
+const STICK_DEAD_ZONE = 0.2
+const MOVING_SPEED = 6
 
 const HOSE_SEND_SECONDS = 0.1
 
@@ -112,6 +122,10 @@ local controls: any = nil
 local driveModel: VehicleDriveModel.DriveModel? = nil
 local drivenModel: Model? = nil
 local cameraLook = Vector3.zAxis
+local orbit = TruckOrbit.new()
+local isMouseLooking = false
+-- Fingers looking around, which are the ones on no button or thumbstick.
+local lookTouches: { [InputObject]: Vector3? } = {}
 local isDriftButtonHeld = false
 -- Each button that holds the hose, so letting go of one leaves the others.
 local hoseHolds: { [string]: boolean? } = {}
@@ -151,37 +165,72 @@ end
 local tuneStats: ((stats: VehicleCatalog.VehicleStats) -> VehicleCatalog.VehicleStats)? = nil
 local limitCamera: ((position: Vector3) -> Vector3)? = nil
 
+local function look(delta: Vector3 | Vector2, scale: number)
+	orbit:Turn(-delta.X * scale, delta.Y * scale)
+end
+
+local function setMouseLooking(isLooking: boolean)
+	if isMouseLooking and not isLooking then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	end
+	isMouseLooking = isLooking
+end
+
+local function updateOrbit(chassis: BasePart, deltaTime: number)
+	if isMouseLooking then
+		-- Every frame, because Roblox's camera script sets it too.
+		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
+	end
+	if isMouseLooking or next(lookTouches) then
+		orbit:Turn(0, 0)
+	end
+	for _, input in UserInputService:GetGamepadState(Enum.UserInputType.Gamepad1) do
+		local stick = input.Position * Vector3.new(1, -1, 0)
+		if input.KeyCode == Enum.KeyCode.Thumbstick2 and stick.Magnitude > STICK_DEAD_ZONE then
+			look(stick, LOOK_BY_STICK * deltaTime)
+		end
+	end
+	orbit:Update(deltaTime, chassis.AssemblyLinearVelocity.Magnitude > MOVING_SPEED)
+end
+
 local function updateCamera(deltaTime: number)
 	local _, chassis = getTruck()
 	local camera = workspace.CurrentCamera
 	if not chassis or not camera then
 		return
 	end
-	local look = chassis.CFrame.LookVector * Vector3.new(1, 0, 1)
+	local nose = chassis.CFrame.LookVector * Vector3.new(1, 0, 1)
 	-- Mid-somersault the nose points everywhere, so the camera holds still.
-	if look.Magnitude > 0.1 and chassis.CFrame.UpVector.Y > 0.6 then
-		cameraLook = cameraLook:Lerp(look.Unit, 1 - math.exp(-CAMERA_TURN_RESPONSE * deltaTime))
+	if nose.Magnitude > 0.1 and chassis.CFrame.UpVector.Y > 0.6 then
+		cameraLook = cameraLook:Lerp(nose.Unit, 1 - math.exp(-CAMERA_TURN_RESPONSE * deltaTime))
 		if cameraLook.Magnitude < 0.05 then
-			cameraLook = look.Unit
+			cameraLook = nose.Unit
 		end
 	end
+	updateOrbit(chassis, deltaTime)
 	local focus = chassis.Position + Vector3.yAxis * 4
 	-- Tilting with the slope keeps the runners below in view on the way down.
 	local slope = math.clamp(chassis.CFrame.LookVector.Y, -0.3, 0.3)
-	local back = cameraLook.Unit * -CAMERA_DISTANCE
-	local position = focus + back + Vector3.yAxis * (CAMERA_HEIGHT - slope * CAMERA_DISTANCE)
+	local forward = CFrame.Angles(0, orbit.Yaw, 0) * cameraLook.Unit
+	local pitch = CAMERA_PITCH + orbit.Pitch
+	local distance = CAMERA_REACH * math.cos(pitch)
+	-- From the front, the slope runs the other way.
+	local height = CAMERA_REACH * math.sin(pitch) - slope * distance * math.cos(orbit.Yaw)
+	local position = focus - forward * distance + Vector3.yAxis * height
 	if limitCamera then
 		position = limitCamera(position)
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = CAMERA_FIELD_OF_VIEW
-	camera.CFrame = CFrame.lookAt(position, focus + cameraLook.Unit * 12)
+	camera.CFrame = CFrame.lookAt(position, focus + forward * CAMERA_LEAD)
 end
 
 local function stopDriving()
 	driveModel = nil
 	drivenModel = nil
 	table.clear(hoseHolds)
+	table.clear(lookTouches)
+	setMouseLooking(false)
 	RunService:UnbindFromRenderStep(CAMERA_STEP_NAME)
 	local camera = workspace.CurrentCamera
 	if camera then
@@ -207,6 +256,7 @@ local function startDriving(model: Model, chassis: BasePart)
 	local stats = if tuneStats then tuneStats(definition.Stats) else definition.Stats
 	driveModel = VehicleDriveModel.new(chassis, stats, hill)
 	cameraLook = chassis.CFrame.LookVector
+	orbit = TruckOrbit.new()
 	RunService:BindToRenderStep(
 		CAMERA_STEP_NAME,
 		Enum.RenderPriority.Camera.Value + 1,
@@ -312,16 +362,34 @@ local function onPreSimulation(deltaTime: number)
 	end
 end
 
+-- The driver rides along with the tune, so only the others hear it bend.
+local function getTunePitch(chassis: BasePart): number
+	if drivenModel then
+		return 1
+	end
+	local camera = workspace.CurrentCamera
+	local subject = camera.CameraSubject
+	local body = if subject and subject:IsA("Humanoid") then subject.RootPart else nil
+	return DopplerRules.getPitch(
+		DopplerRules.getClosingSpeed(
+			chassis.Position,
+			chassis.AssemblyLinearVelocity,
+			if body then body.Position else camera.CFrame.Position,
+			if body then body.AssemblyLinearVelocity else Vector3.zero
+		)
+	)
+end
+
 local function playTuneAsync()
 	local noteIndex = 0
 	while true do
 		task.wait(TUNE_NOTE_SECONDS)
 		local model, chassis = getTruck()
-		if not chassis or chassis.Anchored then
+		if not model or not chassis or chassis.Anchored or model:GetAttribute("IsQuiet") then
 			noteIndex = 0
 			continue
 		end
-		local vehicle = VehicleCatalog.find(model and model:GetAttribute("VehicleId"))
+		local vehicle = VehicleCatalog.find(model:GetAttribute("VehicleId"))
 		local hasSiren = vehicle ~= nil and vehicle.HasSiren == true
 		local tune = if hasSiren then SIREN else JINGLE
 		noteIndex = noteIndex % #tune + 1
@@ -331,7 +399,7 @@ local function playTuneAsync()
 		end
 		local sound = Instance.new("Sound")
 		sound.SoundId = "rbxasset://sounds/electronicpingshort.wav"
-		sound.PlaybackSpeed = 2 ^ (semitone / 12)
+		sound.PlaybackSpeed = 2 ^ (semitone / 12) * getTunePitch(chassis)
 		sound.Volume = if hasSiren then SIREN_VOLUME else JINGLE_VOLUME
 		sound.RollOffMaxDistance = 260
 		sound.RollOffMinDistance = 25
@@ -403,6 +471,15 @@ function Module:SetHoseHeld(button: string, isHeld: boolean)
 	hoseHolds[button] = if isHeld then true else nil
 end
 
+--[[
+	Turns the truck's tune off or back on for everyone, to sneak up on runners.
+]]
+function Module:ToggleQuiet()
+	if drivenModel then
+		ReplicatedStorage.Remotes.VehicleQuiet:FireServer(not drivenModel:GetAttribute("IsQuiet"))
+	end
+end
+
 function Module:Honk()
 	ReplicatedStorage.Remotes.VehicleHonk:FireServer()
 end
@@ -440,13 +517,32 @@ function Module:Init()
 			Module:SetHoseHeld(input.KeyCode.Name, true)
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 			Module:SetHoseHeld("Mouse", true)
+		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+			setMouseLooking(true)
+		elseif input.UserInputType == Enum.UserInputType.Touch then
+			lookTouches[input] = input.Position
 		elseif input.KeyCode == Enum.KeyCode.H or input.KeyCode == Enum.KeyCode.ButtonL3 then
 			Module:Honk()
+		elseif input.KeyCode == Enum.KeyCode.T or input.KeyCode == Enum.KeyCode.DPadDown then
+			Module:ToggleQuiet()
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input: InputObject)
+		local lastPosition = lookTouches[input]
+		if lastPosition then
+			look(input.Position - lastPosition, LOOK_BY_TOUCH)
+			lookTouches[input] = input.Position
+		elseif isMouseLooking and input.UserInputType == Enum.UserInputType.MouseMovement then
+			look(input.Delta, LOOK_BY_MOUSE)
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input: InputObject)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			Module:SetHoseHeld("Mouse", false)
+		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+			setMouseLooking(false)
+		elseif input.UserInputType == Enum.UserInputType.Touch then
+			lookTouches[input] = nil
 		else
 			Module:SetHoseHeld(input.KeyCode.Name, false)
 		end

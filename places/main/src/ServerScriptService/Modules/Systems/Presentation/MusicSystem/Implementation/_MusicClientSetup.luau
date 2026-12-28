@@ -5,6 +5,9 @@ const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 
 const MusicClientService = require("../SystemPackage/MusicClientService")
+const SettingsClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Presentation/SettingsSystem/SystemPackage/SettingsClientService"
+)
 const SpectateClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/SpectateSystem/SystemPackage/SpectateClientService"
 )
@@ -24,8 +27,8 @@ const HUB: { Track } = {
 	{ Id = "rbxassetid://9047916031", Volume = 0.28 }, -- Happy House
 	{ Id = "rbxassetid://1847413166", Volume = 0.31 }, -- Tribal House
 }
--- Each map's cutscene song, which plays on quietly through the round. They all
--- start on their first beat, and the volumes even out how loud each was recorded.
+-- Each map's cutscene song. They all start on their first beat, and the volumes
+-- even out how loud each was recorded.
 const MAP_TRACKS: { [string]: { Track }? } = {
 	["Storybook Forest"] = {
 		-- Fantastic Adventures
@@ -71,7 +74,10 @@ local function update()
 		or phase == "HeadStart"
 		or phase == "Live"
 		or phase == "Results"
-	if isAtGame and (isPlaying or phase == "Intro") then
+	if isAtGame and isPlaying and not SettingsClientService:Get().HasMatchMusic then
+		-- The truck has a tune of its own, and two at once clash.
+		MusicClientService:Stop()
+	elseif isAtGame and (isPlaying or phase == "Intro") then
 		MusicClientService:SetLoudness(if isPlaying then ROUND_LOUDNESS else 1)
 		-- Shuffling puts the song heard last at the back.
 		MusicClientService:PlayShuffled(getMapTracks(state:GetAttribute("MapName")))

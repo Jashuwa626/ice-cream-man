@@ -82,6 +82,7 @@ type Hud = {
 	Drift: TextButton,
 	Reset: TextButton,
 	Honk: TextButton,
+	Quiet: TextButton,
 	Fire: TextButton,
 	RunnerUltimate: TextButton,
 	DriverUltimate: TextButton,
@@ -177,6 +178,7 @@ local function build(): Hud
 		Drift = createSideButton("Drift", "Drift", MINT, 1),
 		Reset = createSideButton("Reset", "Back to top", GOLD, 2),
 		Honk = createSideButton("Honk", "Honk", PINK, 3),
+		Quiet = createSideButton("Quiet", "", MINT, 5),
 		Fire = createSideButton("Fire", "", GOLD, 0),
 		RunnerUltimate = createSideButton("RunnerUltimate", "", PINK, 3),
 		DriverUltimate = createSideButton("DriverUltimate", "", PINK, 1),
@@ -187,6 +189,12 @@ local function build(): Hud
 		GoToHub = goToHub,
 		NextView = nextView,
 	}
+	-- The side is full on a phone, so there it goes beside the mute button.
+	HudView.observeTouch(function(hasTouch)
+		hud.Quiet.Parent = if hasTouch then gui else side
+		hud.Quiet.Position = UDim2.fromOffset(66, 6)
+		hud.Quiet.Size = if hasTouch then UDim2.fromOffset(108, 46) else TOUCH_BUTTON_SIZE
+	end)
 	gui.Parent = player:WaitForChild("PlayerGui")
 	return hud
 end
@@ -286,6 +294,9 @@ local function connect(hud: Hud)
 		if moment == "Launch" and knockout.IsMine and not knockout.IsVictim then
 			showNews(`You launched {knockout.Name}!`)
 		end
+	end)
+	hud.Quiet.Activated:Connect(function()
+		VehicleClientService:ToggleQuiet()
 	end)
 	hud.Roll.Activated:Connect(function()
 		RollClientService:TryRoll()
@@ -574,6 +585,10 @@ local function updateDriver(hud: Hud, isDriving: boolean, isLive: boolean)
 	local isCrowded = canSit or isStuck or hasCannon or hasHose or ultimate ~= nil
 	hud.Honk.Visible = isDriving and not (hasTouch and isCrowded)
 	hud.Honk.Text = if hasTouch then "Honk" else "Honk\n(H)"
+	local isQuiet = truck ~= nil and truck:GetAttribute("IsQuiet") == true
+	local quietText = if isQuiet then "Play music" else "Go quiet"
+	hud.Quiet.Visible = isDriving
+	hud.Quiet.Text = if hasTouch then quietText else quietText .. "\n(T)"
 end
 
 local function getScale(bar: Frame): number

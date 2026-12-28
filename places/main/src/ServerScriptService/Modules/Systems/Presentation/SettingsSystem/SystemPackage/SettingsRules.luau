@@ -4,6 +4,7 @@ export type Settings = {
 	Music: number, -- 0 to 10
 	Sounds: number, -- 0 to 10
 	IsMusicMuted: boolean,
+	HasMatchMusic: boolean, -- songs during a match, on top of the truck's tune
 	HasVoice: boolean,
 	HasCalmCamera: boolean,
 	Hotbar: string, -- item names in the order of their slots
@@ -34,6 +35,7 @@ function Module.read(value: unknown): Settings
 		Music = readVolume(data.Music),
 		Sounds = readVolume(data.Sounds),
 		IsMusicMuted = data.IsMusicMuted == true,
+		HasMatchMusic = data.HasMatchMusic == true,
 		HasVoice = data.HasVoice ~= false,
 		HasCalmCamera = data.HasCalmCamera == true,
 		Hotbar = if typeof(data.Hotbar) == "string" and #data.Hotbar <= LONGEST_HOTBAR
