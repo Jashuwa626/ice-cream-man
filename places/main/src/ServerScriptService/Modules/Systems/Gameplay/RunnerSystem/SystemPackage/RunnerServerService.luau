@@ -31,6 +31,7 @@ export type Runner = {
 	HasLauncher: boolean,
 	HeldItem: RunnerItems.ItemName?, -- what a player swapped to, nil for a bot
 	ProtectedUntil: number, -- from every bump except the front of the truck
+	DodgingUntil: number, -- from every bump
 }
 
 -- From skills, as shares of what is normal.
@@ -199,6 +200,7 @@ function Module:Add(character: Model, player: Player?): Runner?
 		HasLauncher = false,
 		HeldItem = nil,
 		ProtectedUntil = 0,
+		DodgingUntil = 0,
 	}
 	humanoid.MaxHealth = MAX_HEALTH
 	humanoid.Health = MAX_HEALTH
@@ -403,6 +405,16 @@ end
 ]]
 function Module:Protect(runner: Runner, seconds: number)
 	runner.ProtectedUntil = workspace:GetServerTimeNow() + seconds
+end
+
+--[[
+	Keeps the truck from hurting a player's runner at all for a moment.
+]]
+function Module:Dodge(player: Player, seconds: number)
+	local runner = getRunner(player)
+	if runner then
+		runner.DodgingUntil = workspace:GetServerTimeNow() + seconds
+	end
 end
 
 function Module:OnAdded(handler: (runner: Runner) -> ())

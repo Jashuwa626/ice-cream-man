@@ -24,6 +24,7 @@ local function createImpact(
 		TruckSize = TRUCK_SIZE,
 		TopSpeed = TOP_SPEED,
 		IsAirborne = isAirborne,
+		IsDriven = true,
 	}
 end
 
@@ -58,17 +59,23 @@ describe("ImpactRules", function()
 		expect(inAir).toBeLessThan(onFoot)
 	end)
 
-	it("only grazes a runner the truck slides past", function()
-		local impact = createImpact(BESIDE, Vector3.new(0, 0, -80), false)
+	it("hurts without a knockout when it slides past, backs away, or only leans", function()
+		local touches = {
+			createImpact(BESIDE, Vector3.new(0, 0, -80), false),
+			createImpact(IN_FRONT, Vector3.new(0, 0, 30), false),
+			createImpact(IN_FRONT, Vector3.zero, false),
+		}
+		for _, impact in touches do
+			local damage = ImpactRules.getDamage(impact)
 
-		local damage = ImpactRules.getDamage(impact)
-
-		expect(damage).toBeGreaterThan(0)
-		expect(damage).toBeLessThan(RUNNER_HEALTH / 4)
+			expect(damage).toBeGreaterThan(RUNNER_HEALTH / 5)
+			expect(damage).toBeLessThan(RUNNER_HEALTH / 2)
+		end
 	end)
 
-	it("does nothing when the truck drives away from the runner", function()
-		local impact = createImpact(IN_FRONT, Vector3.new(0, 0, 30), false)
+	it("does nothing while the engine is off and the truck stands still", function()
+		local impact = createImpact(IN_FRONT, Vector3.zero, false)
+		impact.IsDriven = false
 
 		expect(ImpactRules.getDamage(impact)).toBe(0)
 	end)

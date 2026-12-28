@@ -10,6 +10,9 @@ const HillLayout = require(
 const ImpactRules = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/ImpactRules"
 )
+const RollServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/RollSystem/SystemPackage/RollServerService"
+)
 const RunnerServerService = require("../SystemPackage/RunnerServerService")
 const VehicleServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleServerService"
@@ -19,6 +22,15 @@ type Runner = RunnerServerService.Runner
 
 const HIT_COOLDOWN = 1
 const MIN_DAMAGE = 5
+-- A bump slows the truck before its speed is read here, so a hit counts the
+-- fastest it went over this long.
+const SPEED_MEMORY_SECONDS = 0.25
+-- How much farther than here the driver may see a touch: what the truck and the
+-- runner cover while their messages travel.
+const DRIVER_LAG_SECONDS = 0.25
+const DRIVER_SLACK = 3
+-- The roll itself, plus the trip its message takes.
+const ROLL_SAFE_SECONDS = 0.75
 const STANDING_HEIGHT = 4.2 -- studs from the root down to the ground, with slope to spare
 
 const ATTACK_COOLDOWN = 1
@@ -73,23 +85,56 @@ end
 
 -- Hanging on to the truck is safe anywhere but in front of its bumper.
 local function isProtected(runner: Runner, impact: ImpactRules.Impact): boolean
+	if runner.DodgingUntil > workspace:GetServerTimeNow() then
+		return true
+	end
 	local isInFront = impact.LocalPosition.Z < -impact.TruckSize.Z / 2
 		and impact.LocalPosition.Y < impact.TruckSize.Y / 2
 	return runner.ProtectedUntil > workspace:GetServerTimeNow() and not isInFront
 end
 
-local function strikeRunner(runner: Runner, chassis: Part, topSpeed: number)
+local speeds: { { At: number, Velocity: Vector3 } } = {}
+
+local function rememberVelocity(chassis: Part)
+	local now = os.clock()
+	table.insert(speeds, { At = now, Velocity = chassis.AssemblyLinearVelocity })
+	while now - speeds[1].At > SPEED_MEMORY_SECONDS do
+		table.remove(speeds, 1)
+	end
+end
+
+local function getRecentVelocity(chassis: Part): Vector3
+	local fastest = chassis.AssemblyLinearVelocity
+	for _, entry in speeds do
+		if entry.Velocity.Magnitude > fastest.Magnitude then
+			fastest = entry.Velocity
+		end
+	end
+	return fastest
+end
+
+-- A haven keeps whoever is inside safe from a truck leaning on its walls.
+local function isBehindWall(runner: Runner, chassis: Part): boolean
+	local from = runner.Root.Position
+	local nearest = chassis:GetClosestPointOnSurface(from)
+	return workspace:Raycast(from, nearest - from, getSolidParams()) ~= nil
+end
+
+local function strikeRunner(runner: Runner, chassis: Part, topSpeed: number, slack: number)
+	local recentVelocity = getRecentVelocity(chassis)
 	local impact: ImpactRules.Impact = {
 		LocalPosition = chassis.CFrame:PointToObjectSpace(runner.Root.Position),
-		LocalVelocity = chassis.CFrame:VectorToObjectSpace(chassis.AssemblyLinearVelocity),
+		LocalVelocity = chassis.CFrame:VectorToObjectSpace(recentVelocity),
 		TruckSize = chassis.Size,
 		TopSpeed = topSpeed,
 		IsAirborne = false,
+		IsDriven = not VehicleServerService:IsDisabled() and not VehicleServerService:IsDriverOut(),
 	}
-	if not ImpactRules.isTouching(impact) then
-		return
-	end
-	if isProtected(runner, impact) then
+	if
+		not ImpactRules.isTouching(impact, slack)
+		or isProtected(runner, impact)
+		or isBehindWall(runner, chassis)
+	then
 		return
 	end
 	impact.IsAirborne = isAirborne(runner)
@@ -98,7 +143,7 @@ local function strikeRunner(runner: Runner, chassis: Part, topSpeed: number)
 		return
 	end
 	runner.LastHitAt = os.clock()
-	local velocity = chassis.AssemblyLinearVelocity
+	local velocity = recentVelocity
 	local away = (runner.Root.Position - chassis.Position) * Vector3.new(1, 0, 1)
 	local push = if away.Magnitude > 0.1 then away.Unit else Vector3.zAxis
 
@@ -113,16 +158,44 @@ local function strikeRunner(runner: Runner, chassis: Part, topSpeed: number)
 	ReplicatedStorage.Remotes.Effect:FireAllClients("Hit", runner.Root.Position)
 end
 
+local function canBeStruck(runner: Runner): boolean
+	return os.clock() - runner.LastHitAt >= HIT_COOLDOWN
+		and not HillLayout.hasCrossed(runner.Root.Position)
+end
+
+-- The driver sees a hit a moment before it happens here, and what they see
+-- counts as long as it could be true.
+local function onDriverTouched(player: Player, character: unknown)
+	local chassis = VehicleServerService:GetChassis()
+	local topSpeed = VehicleServerService:GetTopSpeed()
+	if
+		typeof(character) ~= "Instance"
+		or not chassis
+		or not topSpeed
+		or not VehicleServerService:IsLive()
+		or VehicleServerService:IsDriverOut()
+		or VehicleServerService:GetDriverPlayer() ~= player
+	then
+		return
+	end
+	for _, runner in RunnerServerService:GetAlive() do
+		if runner.Character == character and canBeStruck(runner) then
+			local speed = getRecentVelocity(chassis).Magnitude
+			strikeRunner(runner, chassis, topSpeed, DRIVER_SLACK + speed * DRIVER_LAG_SECONDS)
+		end
+	end
+end
+
 local function checkImpacts()
 	local chassis = VehicleServerService:GetChassis()
 	local topSpeed = VehicleServerService:GetTopSpeed()
 	if not chassis or not topSpeed or not VehicleServerService:IsLive() then
 		return
 	end
+	rememberVelocity(chassis)
 	for _, runner in RunnerServerService:GetAlive() do
-		local isSafe = HillLayout.hasCrossed(runner.Root.Position)
-		if os.clock() - runner.LastHitAt >= HIT_COOLDOWN and not isSafe then
-			strikeRunner(runner, chassis, topSpeed)
+		if canBeStruck(runner) then
+			strikeRunner(runner, chassis, topSpeed, 0)
 		end
 	end
 end
@@ -252,6 +325,10 @@ function Module:Init()
 	RunnerServerService:RegisterAction("Attack", onAttack)
 	RunnerServerService:RegisterAction("ChargeRay", onChargeRay)
 	RunnerServerService:RegisterAction("FireRay", onFireRay)
+	RollServerService:OnRolled(function(player: Player)
+		RunnerServerService:Dodge(player, ROLL_SAFE_SECONDS)
+	end)
+	ReplicatedStorage.Remotes.VehicleTouch.OnServerEvent:Connect(onDriverTouched)
 	RunService.Heartbeat:Connect(checkImpacts)
 end
 

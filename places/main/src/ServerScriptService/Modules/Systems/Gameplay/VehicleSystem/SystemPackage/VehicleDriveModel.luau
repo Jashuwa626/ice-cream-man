@@ -29,7 +29,7 @@ const SPIN_SECONDS = 0.8
 const SPIN_ANGLE = math.pi * 2
 -- Strong enough to pin a spinning truck to its spot.
 const SPIN_GRIP = 12
-const TURN_RESPONSE = 6
+const TURN_RESPONSE = 7
 const HIGH_SPEED = 52
 -- With its nose against a wall a truck has no speed to steer with, so after a
 -- moment it turns on the spot.
