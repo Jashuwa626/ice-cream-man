@@ -18,7 +18,7 @@ export type Action =
 	| "Ultimate"
 	| "Vanish"
 
--- One button does everything, so phones need only it and jump. These are extras
+-- One button does everything, so phones need only that. These are extras
 -- for keyboards and gamepads.
 const KEY_ACTIONS: { [Enum.KeyCode]: Action? } = {
 	[Enum.KeyCode.G] = "Grapple",
@@ -70,17 +70,8 @@ local function getRunnerHumanoid(): Humanoid?
 	return if humanoid and humanoid.Health > 0 then humanoid else nil
 end
 
--- A driver who got out can be shoved too.
-local function getThrownHumanoid(): Humanoid?
-	local character = player.Character
-	if character and character:GetAttribute("IsDriverOnFoot") then
-		return character:FindFirstChildOfClass("Humanoid")
-	end
-	return getRunnerHumanoid()
-end
-
 local function onLaunch(velocity: Vector3, stunSeconds: number)
-	local humanoid = getThrownHumanoid()
+	local humanoid = getRunnerHumanoid()
 	local root = humanoid and humanoid.RootPart
 	if not humanoid or not root then
 		return
@@ -93,6 +84,20 @@ local function onLaunch(velocity: Vector3, stunSeconds: number)
 		humanoid.PlatformStand = false
 		humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
 	end)
+end
+
+-- The town has jumping, so it is turned off here for as long as a game lasts. That
+-- also takes the jump button off a phone's screen.
+local function updateJumping()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not humanoid then
+		return
+	end
+	local canJump = not character:GetAttribute("IsRunner") and not humanoid.Sit
+	if humanoid:GetStateEnabled(Enum.HumanoidStateType.Jumping) ~= canJump then
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, canJump)
+	end
 end
 
 -- Runners arrive from the hub with the camera wherever it was, so it is turned
@@ -289,6 +294,7 @@ function Module:Init()
 		spectate()
 		faceUphill()
 		updateItems()
+		updateJumping()
 	end)
 
 	local function isTrigger(input: InputObject): boolean

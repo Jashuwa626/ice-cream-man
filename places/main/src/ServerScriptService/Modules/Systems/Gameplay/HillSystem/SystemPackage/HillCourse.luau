@@ -45,7 +45,8 @@ export type Course = {
 
 -- Beds sit midway between havens, so no door opens into one. Each is on the far
 -- side from the haven below it.
-const BED_DISTANCES = { 172.5, 217.5, 262.5, 307.5, 352.5 }
+const BED_COUNT = 5
+const FIRST_BED_DISTANCE = HillLayout.FirstCubbyDistance + HillLayout.CubbySpacing * 2.5
 const PASS_DISTANCE = 6
 -- Studs from the edge of an island to the middle of a truck going around it.
 const ISLAND_CLEARANCE = 8
@@ -78,9 +79,9 @@ Module.BedRows = {
 }
 Module.BedRowDepth = 5
 -- Where the middle of the road is beside a bed.
-Module.BendAcross = 12.5
-Module.CurvesFrom = BED_DISTANCES[1] - 22.5
-Module.CurvesTo = BED_DISTANCES[#BED_DISTANCES] + 22.5
+Module.BendAcross = 14.5
+Module.CurvesFrom = FIRST_BED_DISTANCE - HillLayout.CubbySpacing / 2
+Module.CurvesTo = Module.CurvesFrom + HillLayout.CubbySpacing * BED_COUNT
 
 Module.TerraceDepth = 14
 Module.StairsWidth = 16
@@ -103,8 +104,11 @@ const OPEN_ROAD: Course = {
 
 local function getBeds(): { FlowerBed }
 	local beds: { FlowerBed } = {}
-	for index, distance in BED_DISTANCES do
-		table.insert(beds, { Side = if index % 2 == 1 then -1 else 1, Distance = distance })
+	for index = 1, BED_COUNT do
+		table.insert(beds, {
+			Side = if index % 2 == 1 then -1 else 1,
+			Distance = FIRST_BED_DISTANCE + HillLayout.CubbySpacing * (index - 1),
+		})
 	end
 	return beds
 end
@@ -113,7 +117,7 @@ const CROOKED_STREET: Course = {
 	Obstacles = {},
 	Beds = getBeds(),
 	Terraces = {},
-	CableTrack = { From = 14, To = 146 },
+	CableTrack = { From = 14, To = 164 },
 }
 
 const LAVA_TRACK: Course = {
@@ -131,12 +135,12 @@ const WINDING_TOWN: Course = {
 	Obstacles = {},
 	Beds = {},
 	Terraces = {
-		{ Side = -1, Distance = 92, Kind = "Street", Look = "Homes" },
-		{ Side = -1, Distance = 150, Kind = "Open", Look = "Market", Passage = "Alley" },
-		{ Side = 1, Distance = 208, Kind = "Hall", Look = "Hall" },
-		{ Side = 1, Distance = 266, Kind = "Open", Look = "Ruins" },
-		{ Side = -1, Distance = 324, Kind = "Street", Look = "Gardens", Passage = "Tunnel" },
-		{ Side = -1, Distance = 382, Kind = "Street", Look = "Windmills" },
+		{ Side = -1, Distance = 96, Kind = "Street", Look = "Homes" },
+		{ Side = -1, Distance = 164, Kind = "Open", Look = "Market", Passage = "Alley" },
+		{ Side = 1, Distance = 232, Kind = "Hall", Look = "Hall" },
+		{ Side = 1, Distance = 300, Kind = "Open", Look = "Ruins" },
+		{ Side = -1, Distance = 368, Kind = "Street", Look = "Gardens", Passage = "Tunnel" },
+		{ Side = -1, Distance = 436, Kind = "Street", Look = "Windmills" },
 	},
 }
 

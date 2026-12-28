@@ -6,9 +6,6 @@ const RunnerServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/RunnerServerService"
 )
 const SkillServerService = require("../SystemPackage/SkillServerService")
-const VehicleServerService = require(
-	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleServerService"
-)
 
 type Runner = RunnerServerService.Runner
 type Ultimate = {
@@ -47,16 +44,6 @@ local function getVictims(pusher: Runner, seconds: number): { Victim }
 				end,
 			})
 		end
-	end
-	local driver = VehicleServerService:GetDriverPlayer()
-	local driverRoot = VehicleServerService:GetWalkingRoot()
-	if driver and driverRoot then
-		table.insert(victims, {
-			Root = driverRoot,
-			Shove = function(velocity)
-				ReplicatedStorage.Remotes.RunnerLaunch:FireClient(driver, velocity, seconds)
-			end,
-		})
 	end
 	return victims
 end
@@ -139,7 +126,7 @@ function Module:Init()
 		local owner = runner.Player or runner.Character
 		RunnerServerService:SetTraining(runner, {
 			Speed = 1 + SkillServerService:GetAmount(owner, "QuickFeet") / 100,
-			Jump = 1 + SkillServerService:GetAmount(owner, "HighJump") / 100,
+			Harm = 1 - SkillServerService:GetAmount(owner, "HighJump") / 100,
 			Stun = 1 - SkillServerService:GetAmount(owner, "QuickRecovery") / 100,
 		})
 	end)

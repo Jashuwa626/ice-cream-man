@@ -32,7 +32,7 @@ local function splat(landing: Vector3, byPlayer: Player)
 	for _, runner in RunnerServerService:GetAlive() do
 		local position = runner.Root.Position
 		local offset = position - landing
-		local isSafe = HillLayout.findHaven(position) ~= nil or HillLayout.hasCrossed(position)
+		local isSafe = HillLayout.findHaven(position) ~= nil or HillLayout.isSafeAtTop(position)
 		if isSafe or offset.Magnitude > RADIUS then
 			continue
 		end

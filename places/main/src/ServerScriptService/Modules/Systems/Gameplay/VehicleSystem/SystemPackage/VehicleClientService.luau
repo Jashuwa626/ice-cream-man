@@ -27,6 +27,11 @@ const STICK_DEAD_ZONE = 0.2
 const MOVING_SPEED = 6
 
 const HOSE_SEND_SECONDS = 0.1
+-- Pushing the pedal this long without getting anywhere means the truck is stuck.
+const STUCK_SECONDS = 3
+const STUCK_DISTANCE = 6
+const OVERTURNED = 0.3 -- of straight up
+const OVERTURNED_SECONDS = 1.5
 
 const TUNE_NOTE_SECONDS = 0.21
 -- "Pop Goes the Weasel", a public domain tune, in semitones from C. A rest is
@@ -119,6 +124,9 @@ local Module = {}
 
 local player = Players.LocalPlayer
 local controls: any = nil
+local gotAwayAt = 0
+local stuckFrom = Vector3.zero
+local uprightAt = 0
 local driveModel: VehicleDriveModel.DriveModel? = nil
 local drivenModel: Model? = nil
 local cameraLook = Vector3.zAxis
@@ -241,7 +249,6 @@ local function stopDriving()
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
-		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
 		humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
 	end
 end
@@ -267,22 +274,22 @@ local function startDriving(model: Model, chassis: BasePart)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
-		-- Jumping is how a seat is left, and the driver has a button for that.
+		-- Jumping is how a seat is left, and the driver stays in this one.
 		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 	end
 end
 
 local function updateDriver()
 	local model, chassis = getTruck()
-	local isOut = model ~= nil and model:GetAttribute("IsDriverOut") == true
-	if drivenModel and (drivenModel ~= model or isOut) then
+	local isParked = model ~= nil and model:GetAttribute("IsParked") == true
+	if drivenModel and (drivenModel ~= model or isParked) then
 		stopDriving()
 	end
 	if
 		model
 		and chassis
 		and not drivenModel
-		and not isOut
+		and not isParked
 		and model:GetAttribute("DriverUserId") == player.UserId
 	then
 		startDriving(model, chassis)
@@ -346,6 +353,29 @@ local function updateHose()
 	ReplicatedStorage.Remotes.HoseSpray:FireServer(yaw)
 end
 
+-- A truck on its roof slides too fast to count as stuck, and can't steer either.
+local function checkOverturned(chassis: BasePart)
+	if chassis.CFrame.UpVector.Y > OVERTURNED then
+		uprightAt = os.clock()
+	elseif os.clock() - uprightAt > OVERTURNED_SECONDS then
+		uprightAt = os.clock()
+		ReplicatedStorage.Remotes.VehicleUnstick:FireServer()
+	end
+end
+
+-- Measures the distance, since a truck pushing at a wall still reports a speed.
+local function checkStuck(chassis: BasePart, input: VehicleDriveModel.DriveInput)
+	local isTrying = math.abs(input.Throttle) > 0.3 and not input.IsDisabled
+	local position = chassis.Position
+	if not isTrying or (position - stuckFrom).Magnitude > STUCK_DISTANCE then
+		gotAwayAt = os.clock()
+		stuckFrom = position
+	elseif os.clock() - gotAwayAt > STUCK_SECONDS then
+		gotAwayAt = os.clock()
+		ReplicatedStorage.Remotes.VehicleUnstick:FireServer()
+	end
+end
+
 local function onPreSimulation(deltaTime: number)
 	updateDriver()
 	updateHose()
@@ -359,6 +389,8 @@ local function onPreSimulation(deltaTime: number)
 		input.IsBoosting = typeof(turboUntil) == "number"
 			and turboUntil > workspace:GetServerTimeNow()
 		driveModel:Step(input, deltaTime)
+		checkStuck(chassis, input)
+		checkOverturned(chassis)
 	end
 end
 
@@ -380,12 +412,18 @@ local function getTunePitch(chassis: BasePart): number
 	)
 end
 
+-- The boss has music of its own.
+local function isJingleOff(model: Model): boolean
+	return model:GetAttribute("IsQuiet") == true
+		or ReplicatedStorage.RoundState:GetAttribute("BossStage") ~= nil
+end
+
 local function playTuneAsync()
 	local noteIndex = 0
 	while true do
 		task.wait(TUNE_NOTE_SECONDS)
 		local model, chassis = getTruck()
-		if not model or not chassis or chassis.Anchored or model:GetAttribute("IsQuiet") then
+		if not model or not chassis or chassis.Anchored or isJingleOff(model) then
 			noteIndex = 0
 			continue
 		end
@@ -433,25 +471,6 @@ end
 
 function Module:SetDriftHeld(isHeld: boolean)
 	isDriftButtonHeld = isHeld
-end
-
-function Module:RequestReset()
-	ReplicatedStorage.Remotes.VehicleReset:FireServer()
-end
-
---[[
-	Asks to leave the truck, or to get back in beside it.
-]]
-function Module:ToggleSeat()
-	ReplicatedStorage.Remotes.VehicleExit:FireServer()
-end
-
---[[
-	Whether this player drives this round and is out on foot.
-]]
-function Module:IsOnFoot(): boolean
-	local character = player.Character
-	return character ~= nil and character:GetAttribute("IsDriverOnFoot") == true
 end
 
 --[[
@@ -503,16 +522,10 @@ function Module:Init()
 		if isHandled then
 			return
 		end
-		local isSeatKey = input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonB
-		if isSeatKey and (drivenModel or Module:IsOnFoot()) then
-			Module:ToggleSeat()
-		end
 		if not drivenModel then
 			return
 		end
-		if input.KeyCode == Enum.KeyCode.R or input.KeyCode == Enum.KeyCode.ButtonY then
-			Module:RequestReset()
-		elseif input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonR1 then
+		if input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonR1 then
 			Module:FireCannon()
 			Module:SetHoseHeld(input.KeyCode.Name, true)
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then

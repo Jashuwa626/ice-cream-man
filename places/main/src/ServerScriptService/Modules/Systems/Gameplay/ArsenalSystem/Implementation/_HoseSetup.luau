@@ -41,7 +41,7 @@ local function soak(chassis: BasePart, yaw: number)
 			os.clock() < (safeUntil[runner.Character] or 0)
 			or not HoseRules.isInSpray(chassis.CFrame, yaw, position)
 			or HillLayout.findHaven(position)
-			or HillLayout.hasCrossed(position)
+			or HillLayout.isSafeAtTop(position)
 			or RocketServerService:Raycast(nozzle, position - nozzle)
 		then
 			continue

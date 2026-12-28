@@ -9,11 +9,12 @@ local Module = {}
 Module.WireHeight = WIRE_HEIGHT
 -- How far apart the mines lie, and so how much of the road each one's wire
 -- covers.
-Module.Spacing = 20
+-- Three in a row leave a way around on every road.
+Module.Spacing = 14
 
 --[[
 	Whether a runner touches a mine's wire. The offset runs from the mine to the
-	runner's middle: across the road, up from it, and along it. A jump clears it.
+	runner's middle: across the road, up from it, and along it.
 ]]
 function Module.isTripping(offset: Vector3): boolean
 	return math.abs(offset.X) <= Module.Spacing / 2

@@ -57,7 +57,7 @@ const ROW_PLANS: { RowPlan } = {
 	{ Across = 52, Spacing = 12 },
 }
 
-const CASTLE: Landforms.Clearing = { Spot = Vector3.new(-330, 0, -360), Reach = 100 }
+const CASTLE: Landforms.Clearing = { Spot = Vector3.new(-330, 0, -430), Reach = 100 }
 
 local Module = {}
 
@@ -191,9 +191,9 @@ function Module.buildAsync(group: Group)
 		table.insert(
 			rows,
 			planFlatRow(
-				HillLayout.SummitWidth / 2,
+				HillLayout.CastleHalfWidth,
 				crest.Z,
-				crest.Z - HillLayout.SummitDepth,
+				crest.Z - HillLayout.CastleDepth,
 				crest.Y - 0.6,
 				depth
 			)

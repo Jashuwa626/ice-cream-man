@@ -34,7 +34,7 @@ const TOP_EXP = 30
 const KNOCKOUT_EXP = 25
 const WIN_EXP = 60
 const CHECK_SECONDS = 0.2
-const RUNNER_WINS = { DriverDefeated = true, DriverLeft = true }
+const RUNNER_WINS = { GoldenScoop = true, DriverDefeated = true, DriverLeft = true }
 
 local Module = {}
 

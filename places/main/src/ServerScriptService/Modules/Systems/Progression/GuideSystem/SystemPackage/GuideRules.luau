@@ -27,13 +27,13 @@ const CLIMBED = 40
 const PASSED = 26
 
 const TIPS: { Tip } = {
-	{ Id = "Climb", Text = "Run up the hill! Get to the top before the truck gets you!" },
+	{ Id = "Climb", Text = "Run up to the castle! The Golden Scoop is at the top!" },
 	{ Id = "Hide", Text = "Hide in the glowing doorway! The truck can't fit." },
 	{ Id = "Path", Text = "Psst! This one has a hidden back door to a secret path." },
 	{ Id = "Weapon", Text = "There's a secret weapon in the back room here. Grab it!" },
-	{ Id = "Top", Text = "Keep going! Rockets land at the top." },
-	{ Id = "Rocket", Text = "You made it! Grab a rocket when they land." },
-	{ Id = "Fire", Text = "Aim at the truck and fire! 3 hits and you win." },
+	{ Id = "Top", Text = "Keep going! Rockets are at the castle." },
+	{ Id = "Rocket", Text = "You made it! Grab a rocket launcher." },
+	{ Id = "Fire", Text = "Shoot the boss! Stay off the red!" },
 }
 
 local Module = {}

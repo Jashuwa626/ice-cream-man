@@ -2,6 +2,9 @@
 
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+const BossServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/BossSystem/SystemPackage/BossServerService"
+)
 const BotServerService = require("../SystemPackage/BotServerService")
 const LoadoutCatalog = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/LoadoutSystem/SystemPackage/LoadoutCatalog"
@@ -75,17 +78,11 @@ function Module:Init()
 			local phase = ReplicatedStorage.RoundState:GetAttribute("Phase")
 			return phase ~= "HeadStart" and phase ~= "Live" and phase ~= "Results"
 		end,
-		HasRockets = function()
-			return ReplicatedStorage.RoundState:GetAttribute("HasRockets") == true
-		end,
 		GetRunners = function()
 			return RunnerServerService:GetAlive() :: { any }
 		end,
 		GetChassis = function()
 			return VehicleServerService:GetChassis()
-		end,
-		GetTarget = function()
-			return VehicleServerService:GetWalkingRoot() or VehicleServerService:GetChassis()
 		end,
 		GetWires = function()
 			return MineServerService:GetArmed()
@@ -99,8 +96,8 @@ function Module:Init()
 		Act = function(runner, action, direction)
 			RunnerServerService:Act(runner :: any, action, direction)
 		end,
-		ResetTruck = function()
-			VehicleServerService:Reset()
+		UnstickTruck = function()
+			VehicleServerService:Unstick()
 		end,
 		Prepare = function(character, skillPoints)
 			teach(character, "Runner", skillPoints)
@@ -126,6 +123,12 @@ function Module:Init()
 		end,
 		UseDriverUltimate = function()
 			VehicleServerService:UseBotUltimate()
+		end,
+		GetBossStage = function()
+			return BossServerService:GetStage()
+		end,
+		GetEscape = function(position)
+			return BossServerService:GetEscape(position)
 		end,
 	})
 end

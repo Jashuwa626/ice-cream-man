@@ -22,7 +22,6 @@ local function isTouching(chassis: BasePart, root: BasePart): boolean
 		LocalVelocity = Vector3.zero,
 		TruckSize = chassis.Size,
 		TopSpeed = 1,
-		IsAirborne = false,
 		IsDriven = true,
 	})
 end

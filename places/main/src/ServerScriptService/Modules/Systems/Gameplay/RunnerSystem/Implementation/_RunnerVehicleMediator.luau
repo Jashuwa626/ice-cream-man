@@ -10,9 +10,6 @@ const HillLayout = require(
 const ImpactRules = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/ImpactRules"
 )
-const RollServerService = require(
-	"@game/ServerScriptService/Modules/Systems/Gameplay/RollSystem/SystemPackage/RollServerService"
-)
 const RunnerServerService = require("../SystemPackage/RunnerServerService")
 const VehicleServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleServerService"
@@ -29,9 +26,10 @@ const SPEED_MEMORY_SECONDS = 0.25
 -- runner cover while their messages travel.
 const DRIVER_LAG_SECONDS = 0.25
 const DRIVER_SLACK = 3
--- The roll itself, plus the trip its message takes.
-const ROLL_SAFE_SECONDS = 0.75
-const STANDING_HEIGHT = 4.2 -- studs from the root down to the ground, with slope to spare
+-- A survivor is tossed aside more than along, so the truck passes them.
+const THROW_SHARE = 0.4
+const THROW_ASIDE = 30
+const THROW_LIFT = 26
 
 const ATTACK_COOLDOWN = 1
 const HAMMER_RANGE = 22 -- studs from the truck's center
@@ -68,13 +66,6 @@ local function getSolidParams(): RaycastParams?
 		solidHill = hill
 	end
 	return solidParams
-end
-
--- Humanoid.FloorMaterial only updates where a character is simulated, so the
--- server looks for the ground itself.
-local function isAirborne(runner: Runner): boolean
-	local down = Vector3.yAxis * -STANDING_HEIGHT
-	return workspace:Raycast(runner.Root.Position, down, getSolidParams()) == nil
 end
 
 local function getDrivingPlayer(): Player?
@@ -127,7 +118,6 @@ local function strikeRunner(runner: Runner, chassis: Part, topSpeed: number, sla
 		LocalVelocity = chassis.CFrame:VectorToObjectSpace(recentVelocity),
 		TruckSize = chassis.Size,
 		TopSpeed = topSpeed,
-		IsAirborne = false,
 		IsDriven = not VehicleServerService:IsDisabled() and not VehicleServerService:IsDriverOut(),
 	}
 	if
@@ -137,8 +127,7 @@ local function strikeRunner(runner: Runner, chassis: Part, topSpeed: number, sla
 	then
 		return
 	end
-	impact.IsAirborne = isAirborne(runner)
-	local damage = ImpactRules.getDamage(impact)
+	local damage = ImpactRules.getDamage(impact) * runner.Training.Harm
 	if damage < MIN_DAMAGE then
 		return
 	end
@@ -154,13 +143,22 @@ local function strikeRunner(runner: Runner, chassis: Part, topSpeed: number, sla
 		return
 	end
 	RunnerServerService:Damage(runner, damage)
-	RunnerServerService:Launch(runner, velocity * 0.6 + push * 24 + Vector3.yAxis * 36)
+	-- Off to the side they are on. Dead center goes to the middle of the road.
+	local right = chassis.CFrame.RightVector * Vector3.new(1, 0, 1)
+	local offset = push:Dot(right)
+	local toMiddle = if right.X * chassis.Position.X > 0 then -1 else 1
+	local aside = right * (if math.abs(offset) > 0.12 then math.sign(offset) else toMiddle)
+	RunnerServerService:Launch(
+		runner,
+		velocity * THROW_SHARE + aside * THROW_ASIDE + Vector3.yAxis * THROW_LIFT
+	)
 	ReplicatedStorage.Remotes.Effect:FireAllClients("Hit", runner.Root.Position)
 end
 
 local function canBeStruck(runner: Runner): boolean
 	return os.clock() - runner.LastHitAt >= HIT_COOLDOWN
-		and not HillLayout.hasCrossed(runner.Root.Position)
+		and not HillLayout.isSafeAtTop(runner.Root.Position)
+		and not HillLayout.isSheltered(runner.Root.Position)
 end
 
 -- The driver sees a hit a moment before it happens here, and what they see
@@ -325,9 +323,6 @@ function Module:Init()
 	RunnerServerService:RegisterAction("Attack", onAttack)
 	RunnerServerService:RegisterAction("ChargeRay", onChargeRay)
 	RunnerServerService:RegisterAction("FireRay", onFireRay)
-	RollServerService:OnRolled(function(player: Player)
-		RunnerServerService:Dodge(player, ROLL_SAFE_SECONDS)
-	end)
 	ReplicatedStorage.Remotes.VehicleTouch.OnServerEvent:Connect(onDriverTouched)
 	RunService.Heartbeat:Connect(checkImpacts)
 end

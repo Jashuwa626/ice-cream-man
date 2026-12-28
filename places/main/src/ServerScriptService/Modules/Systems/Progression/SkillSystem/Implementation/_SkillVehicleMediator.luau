@@ -52,7 +52,7 @@ const MINES_OFF_TERRACE = HillCourse.TerraceDepth / 2 + 3
 local Module = {}
 
 local function isSafe(position: Vector3): boolean
-	return HillLayout.findHaven(position) ~= nil or HillLayout.hasCrossed(position)
+	return HillLayout.findHaven(position) ~= nil or HillLayout.isSafeAtTop(position)
 end
 
 -- Never enough for a healthy runner, but it finishes off a hurt one.

@@ -57,8 +57,8 @@ describe("HillCourse", function()
 	end)
 
 	it("steers a driver through each gap in turn", function()
-		local position = Vector3.new(0, 0, 160)
-		local goal = Vector3.new(0, 0, 380)
+		local position = Vector3.new(0, 0, HillCourse.CurvesFrom - 10)
+		local goal = Vector3.new(0, 0, HillCourse.CurvesTo + 10)
 		local hits = {}
 		for _ = 1, 20 do
 			local waypoint = HillCourse.getWaypoint(COURSE, position, goal)
@@ -77,8 +77,8 @@ describe("HillCourse", function()
 		local island = HillLayout.VolcanoIsland
 		local hits = {}
 		for _, startAcross in { -20, 0, 6, 20 } do
-			local position = Vector3.new(startAcross, 0, 120)
-			local goal = Vector3.new(-startAcross, 0, 400)
+			local position = Vector3.new(startAcross, 0, island.Distance - 130)
+			local goal = Vector3.new(-startAcross, 0, island.Distance + 130)
 			for _ = 1, 6 do
 				local waypoint = HillCourse.getWaypoint(course, position, goal)
 				local middle = Vector3.new(0, 0, island.Distance)
@@ -141,7 +141,7 @@ describe("HillCourse", function()
 		it("leads a truck past every row of houses, both ways", function()
 			local hits = {}
 			for _, across in { -30, 0, 30 } do
-				for _, trip in { { 430, 20 }, { 20, 430 }, { 430, 179 }, { 121, 350 } } do
+				for _, trip in { { 500, 20 }, { 20, 500 }, { 500, 198 }, { 130, 400 } } do
 					local from = Vector3.new(across, 0, trip[1])
 					local goal = Vector3.new(-across, 0, trip[2])
 					local found = travel("Truck", from, goal, function(spot)

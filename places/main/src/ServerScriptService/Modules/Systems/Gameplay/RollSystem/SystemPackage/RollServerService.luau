@@ -8,7 +8,6 @@ const COOLDOWN_SECONDS = 11.6
 local Module = {}
 
 local canRoll: ((player: Player) -> boolean)? = nil
-local rolledHandlers: { (player: Player) -> () } = {}
 local lastRollAt: { [Player]: number? } = setmetatable({}, { __mode = "k" }) :: any
 
 --[[
@@ -16,10 +15,6 @@ local lastRollAt: { [Player]: number? } = setmetatable({}, { __mode = "k" }) :: 
 ]]
 function Module:SetRule(rule: (player: Player) -> boolean)
 	canRoll = rule
-end
-
-function Module:OnRolled(handler: (player: Player) -> ())
-	table.insert(rolledHandlers, handler)
 end
 
 function Module:Init()
@@ -38,9 +33,6 @@ function Module:Init()
 		end
 		lastRollAt[player] = now
 		ReplicatedStorage.Remotes.Roll:FireAllClients(character)
-		for _, handler in rolledHandlers do
-			handler(player)
-		end
 	end)
 end
 

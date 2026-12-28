@@ -23,12 +23,15 @@ export type Driver = {
 export type Track = {
 	Ground: Instance, -- the folder the wheels treat as ground
 	Home: CFrame,
-	-- Where the truck may come back after it gets lost, picked at random.
-	Returns: { CFrame },
+	-- Returns the nearest free piece of road to a place the truck was.
+	GetRoadSpot: (position: Vector3, look: Vector3) -> CFrame,
 	IsLost: (position: Vector3) -> boolean,
 }
 
-const RESET_COOLDOWN = 6
+const UNSTICK_COOLDOWN = 5
+const STUCK_DISTANCE = 7
+const STUCK_SECONDS = 2
+const OVERTURNED = 0.4 -- of straight up
 const LAUNCH_LOOSE_SECONDS = 1.1
 const LOST_SECONDS = 0.7
 const HONK_COOLDOWN = 1
@@ -36,9 +39,6 @@ const HONK_COOLDOWN = 1
 -- How many rockets it takes to blow the truck up.
 const ARMOR = 3
 const SLIP_COOLDOWN = 5
-const ENTER_RANGE = 13
-const WALKER_SPEED = 16
-const WALKER_JUMP_HEIGHT = 8
 
 const DISABLED_SECONDS = 2.5
 -- Starts when a zap lands. However many runners shoot, the truck loses at most
@@ -56,7 +56,10 @@ type ActiveVehicle = {
 	Seat: Seat,
 	Driver: Driver,
 	DriveModel: VehicleDriveModel.DriveModel,
-	LastResetAt: number,
+	LastUnstickAt: number,
+	LastMoveAt: number,
+	LastMovedTo: Vector3,
+	LastRoadSpot: CFrame?, -- where it last was on the road
 	LastHonkAt: number,
 	LostSince: number?,
 	DisabledUntil: number, -- workspace server time
@@ -64,7 +67,6 @@ type ActiveVehicle = {
 	IsLive: boolean,
 	Armor: number,
 	LastSlipAt: number,
-	IsDriverOut: boolean,
 }
 
 local active: ActiveVehicle? = nil
@@ -76,9 +78,6 @@ local driverPlayer: Player? = nil
 local seatKeeper: ((player: Player) -> boolean)? = nil
 local isDriverAway = false
 local wasLive = false
-local lastWalkerSpot: CFrame? = nil
-local walkerSpot: CFrame? = nil -- where a driver on foot was when they left
-local canExit = false
 local isDefeated = false
 
 local function seatDriver(vehicle: ActiveVehicle)
@@ -128,6 +127,7 @@ local function recoverLostTruck(vehicle: ActiveVehicle, track: Track)
 	local position = vehicle.Chassis.Position
 	if not track.IsLost(position) then
 		vehicle.LostSince = nil
+		vehicle.LastRoadSpot = vehicle.Chassis.CFrame
 		return
 	end
 	local now = os.clock()
@@ -137,25 +137,24 @@ local function recoverLostTruck(vehicle: ActiveVehicle, track: Track)
 	end
 	vehicle.LostSince = lostSince
 	if now - lostSince >= LOST_SECONDS then
-		moveTruck(vehicle, track.Returns[math.random(#track.Returns)])
+		local last = vehicle.LastRoadSpot or vehicle.Chassis.CFrame
+		moveTruck(vehicle, track.GetRoadSpot(last.Position, last.LookVector))
 		ReplicatedStorage.Remotes.Effect:FireAllClients("SpitOut", vehicle.Chassis.Position)
 	end
 end
 
 local function onPreSimulation(deltaTime: number)
-	local walkingRoot = Module:GetWalkingRoot()
-	if walkingRoot then
-		lastWalkerSpot = walkingRoot.CFrame
-	end
 	local vehicle = active
 	local track = activeTrack
 	if not vehicle or not track or not vehicle.IsLive then
 		return
 	end
-	if vehicle.IsDriverOut then
-		return
-	end
 	recoverLostTruck(vehicle, track)
+	local position = vehicle.Chassis.Position
+	if (position - vehicle.LastMovedTo).Magnitude > STUCK_DISTANCE then
+		vehicle.LastMovedTo = position
+		vehicle.LastMoveAt = os.clock()
+	end
 	local getInput = vehicle.Driver.GetInput
 	if getInput then
 		local input = table.clone(getInput())
@@ -174,7 +173,6 @@ local function honk(player: Player)
 	if
 		not vehicle
 		or vehicle.Driver.Player ~= player
-		or vehicle.IsDriverOut
 		or os.clock() - vehicle.LastHonkAt < HONK_COOLDOWN
 	then
 		return
@@ -191,15 +189,15 @@ local function setQuiet(player: Player, isQuiet: unknown)
 end
 
 --[[
-	Replaces the truck with a new one, frozen at home with its driver inside
-	until Release.
+	Replaces the truck with a new one, frozen at home or at another spot with its
+	driver inside until Release.
 ]]
-function Module:Spawn(definition: VehicleCatalog.Vehicle, driver: Driver)
+function Module:Spawn(definition: VehicleCatalog.Vehicle, driver: Driver, spot: CFrame?)
 	Module:Clear()
 	local track = activeTrack
 	assert(track, "SetTrack must run before Spawn")
 
-	local model = VehicleModelBuilder.build(definition, track.Home)
+	local model = VehicleModelBuilder.build(definition, spot or track.Home)
 	local chassis = model.PrimaryPart :: Part
 	const stats = if driver.Tune then driver.Tune(model, definition.Stats) else definition.Stats
 	local vehicle: ActiveVehicle = {
@@ -211,7 +209,10 @@ function Module:Spawn(definition: VehicleCatalog.Vehicle, driver: Driver)
 		Seat = model:FindFirstChildOfClass("Seat") :: Seat,
 		Driver = driver,
 		DriveModel = VehicleDriveModel.new(chassis, stats, track.Ground),
-		LastResetAt = 0,
+		LastUnstickAt = 0,
+		LastMoveAt = os.clock(),
+		LastMovedTo = Vector3.zero,
+		LastRoadSpot = nil,
 		LastHonkAt = 0,
 		LostSince = nil,
 		DisabledUntil = 0,
@@ -219,7 +220,6 @@ function Module:Spawn(definition: VehicleCatalog.Vehicle, driver: Driver)
 		IsLive = false,
 		Armor = ARMOR,
 		LastSlipAt = 0,
-		IsDriverOut = false,
 	}
 	model:SetAttribute("DriverUserId", if driver.Player then driver.Player.UserId else 0)
 	model.Parent = workspace
@@ -257,6 +257,23 @@ function Module:Release()
 	vehicle.Model:SetAttribute("IsLive", true)
 end
 
+--[[
+	Stops the truck where it is until Release, for a scene everybody watches.
+]]
+function Module:Hold()
+	wasLive = false
+	local vehicle = active
+	if not vehicle or not vehicle.IsLive then
+		return
+	end
+	vehicle.IsLive = false
+	vehicle.Model:SetAttribute("IsLive", false)
+	vehicle.Chassis:SetNetworkOwner(nil)
+	vehicle.Chassis.AssemblyLinearVelocity = Vector3.zero
+	vehicle.Chassis.AssemblyAngularVelocity = Vector3.zero
+	vehicle.Chassis.Anchored = true
+end
+
 local function removeTruck()
 	local vehicle = active
 	active = nil
@@ -268,10 +285,8 @@ end
 function Module:Clear()
 	removeTruck()
 	driverPlayer = nil
-	canExit = false
 	isDefeated = false
 	isDriverAway = false
-	walkerSpot = nil
 end
 
 --[[
@@ -295,7 +310,7 @@ function Module:DamageArmor(amount: number): boolean
 end
 
 --[[
-	Ends the driver's game, on foot or in the truck. Rockets still in the air
+	Ends the driver's game. Rockets still in the air
 	afterward can't defeat them again.
 ]]
 function Module:DefeatDriver()
@@ -312,7 +327,7 @@ function Module:OnDriverDefeated(handler: () -> ())
 	table.insert(defeatedHandlers, handler)
 end
 
-local function getWalker(): (Humanoid?, BasePart?)
+local function getDriverBody(): (Humanoid?, BasePart?)
 	local character = driverPlayer and driverPlayer.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not character or not humanoid or humanoid.Health <= 0 then
@@ -326,18 +341,7 @@ function Module:GetDriverPlayer(): Player?
 end
 
 function Module:IsDriverOut(): boolean
-	return isDriverAway or (driverPlayer ~= nil and (not active or active.IsDriverOut))
-end
-
---[[
-	Returns the driver's body while they are on foot and still in the game.
-]]
-function Module:GetWalkingRoot(): BasePart?
-	if isDefeated or not Module:IsDriverOut() then
-		return nil
-	end
-	local _, root = getWalker()
-	return root
+	return isDriverAway or (driverPlayer ~= nil and not active)
 end
 
 --[[
@@ -349,76 +353,8 @@ function Module:HasDriver(): boolean
 	elseif not driverPlayer then
 		return active ~= nil
 	end
-	local humanoid = getWalker()
+	local humanoid = getDriverBody()
 	return humanoid ~= nil
-end
-
---[[
-	Lets the driver leave the truck from now on.
-]]
-function Module:AllowExit()
-	canExit = true
-	if active then
-		active.Model:SetAttribute("CanExit", true)
-	end
-end
-
-local function prepareWalker(character: Model, humanoid: Humanoid)
-	for _, descendant in character:GetDescendants() do
-		if descendant:IsA("BasePart") then
-			descendant.CollisionGroup = "Walker"
-			descendant.Massless = false
-		end
-	end
-	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
-	humanoid.WalkSpeed = WALKER_SPEED
-	humanoid.UseJumpPower = false
-	humanoid.JumpHeight = WALKER_JUMP_HEIGHT
-	character:SetAttribute("IsDriverOnFoot", true)
-end
-
-local function leaveTruck(vehicle: ActiveVehicle)
-	local humanoid, root = getWalker()
-	local character = root and root.Parent
-	if not humanoid or not root or not character or not character:IsA("Model") then
-		return
-	end
-	vehicle.IsDriverOut = true
-	vehicle.Model:SetAttribute("IsDriverOut", true)
-	local chassis = vehicle.Chassis
-	chassis:SetNetworkOwner(nil)
-	chassis.AssemblyLinearVelocity = Vector3.zero
-	chassis.Anchored = true
-	local seatWeld = vehicle.Seat:FindFirstChild("SeatWeld")
-	if seatWeld then
-		seatWeld:Destroy()
-	end
-	vehicle.Seat.Disabled = true
-	humanoid.Sit = false
-	prepareWalker(character, humanoid)
-	-- Out on the side nearer the middle of the road, clear of any wall.
-	local side = if chassis.CFrame.RightVector.X * chassis.Position.X > 0 then -1 else 1
-	local door = chassis.CFrame * Vector3.new(side * (chassis.Size.X / 2 + 3), 1, 0)
-	character:PivotTo(CFrame.lookAlong(door, chassis.CFrame.LookVector * Vector3.new(1, 0, 1)))
-end
-
-local function returnToTruck(vehicle: ActiveVehicle, player: Player)
-	local _, root = getWalker()
-	local character = root and root.Parent
-	if not root or not character or not character:IsA("Model") then
-		return
-	end
-	if (root.Position - vehicle.Chassis.Position).Magnitude > ENTER_RANGE then
-		return
-	end
-	character:SetAttribute("IsDriverOnFoot", nil)
-	prepareDriverCharacter(character)
-	vehicle.Seat.Disabled = false
-	vehicle.IsDriverOut = false
-	seatDriver(vehicle)
-	vehicle.Chassis.Anchored = false
-	vehicle.Chassis:SetNetworkOwner(player)
-	vehicle.Model:SetAttribute("IsDriverOut", nil)
 end
 
 --[[
@@ -439,15 +375,14 @@ local function parkForDriver()
 	vehicle.IsLive = false
 	vehicle.Model:SetAttribute("IsLive", false)
 	-- Its driver's client would take the wheel while they are still in the hub.
-	vehicle.Model:SetAttribute("IsDriverOut", true)
+	vehicle.Model:SetAttribute("IsParked", true)
 	vehicle.Chassis.AssemblyLinearVelocity = Vector3.zero
 	vehicle.Chassis.AssemblyAngularVelocity = Vector3.zero
 	vehicle.Chassis.Anchored = true
 end
 
 --[[
-	Gives a driver who is back in the server their game back: at the wheel, or on
-	foot where they stood.
+	Gives a driver who is back in the server their truck back.
 ]]
 function Module:ReturnDriver(player: Player)
 	local character = player.Character
@@ -463,12 +398,6 @@ function Module:ReturnDriver(player: Player)
 		vehicle.IsLive = wasLive
 		vehicle.Model:SetAttribute("IsLive", wasLive)
 	end
-	if walkerSpot then
-		prepareWalker(character, humanoid)
-		character:PivotTo(walkerSpot)
-		walkerSpot = nil
-		return
-	end
 	if not vehicle then
 		return
 	end
@@ -479,34 +408,15 @@ function Module:ReturnDriver(player: Player)
 		vehicle.Chassis.Anchored = false
 		vehicle.Chassis:SetNetworkOwner(player)
 	end
-	vehicle.Model:SetAttribute("IsDriverOut", nil)
+	vehicle.Model:SetAttribute("IsParked", nil)
 end
 
 local function onDriverLeaving(player: Player)
-	-- Read before the keeper runs, while their body may still be there.
-	local isOut = Module:IsDriverOut()
-	local character = player.Character
-	local spot = if character then character:GetPivot() else nil
 	if isDefeated or not seatKeeper or not seatKeeper(player) then
 		Module:Clear()
 		return
 	end
-	if isOut then
-		walkerSpot = spot or lastWalkerSpot
-	end
 	parkForDriver()
-end
-
-local function onExitRequested(player: Player)
-	local vehicle = active
-	if not vehicle or not vehicle.IsLive or not canExit or vehicle.Driver.Player ~= player then
-		return
-	end
-	if vehicle.IsDriverOut then
-		returnToTruck(vehicle, player)
-	else
-		leaveTruck(vehicle)
-	end
 end
 
 --[[
@@ -516,12 +426,7 @@ end
 function Module:SpinOut(): boolean
 	local vehicle = active
 	local now = os.clock()
-	if
-		not vehicle
-		or not vehicle.IsLive
-		or vehicle.IsDriverOut
-		or now - vehicle.LastSlipAt < SLIP_COOLDOWN
-	then
+	if not vehicle or not vehicle.IsLive or now - vehicle.LastSlipAt < SLIP_COOLDOWN then
 		return false
 	end
 	vehicle.LastSlipAt = now
@@ -579,7 +484,6 @@ local function getArmed(player: Player?): ActiveVehicle?
 	if
 		not vehicle
 		or not vehicle.IsLive
-		or vehicle.IsDriverOut
 		or vehicle.Driver.Player ~= player
 		or Module:IsDisabled()
 	then
@@ -701,7 +605,7 @@ end
 ]]
 function Module:Launch(velocity: Vector3)
 	local vehicle = active
-	if not vehicle or not vehicle.IsLive or vehicle.IsDriverOut then
+	if not vehicle or not vehicle.IsLive then
 		return
 	end
 	local player = vehicle.Driver.Player
@@ -717,7 +621,7 @@ end
 ]]
 function Module:Flip(velocity: Vector3, axis: Vector3, seconds: number)
 	local vehicle = active
-	if not vehicle or not vehicle.IsLive or vehicle.IsDriverOut then
+	if not vehicle or not vehicle.IsLive then
 		return
 	end
 	local player = vehicle.Driver.Player
@@ -729,26 +633,24 @@ function Module:Flip(velocity: Vector3, axis: Vector3, seconds: number)
 end
 
 --[[
-	Sends the truck back to the top. Returns false while the cooldown runs.
+	Sets a truck that can't move back on its wheels, on the road right beside it.
 ]]
-function Module:Reset(): boolean
+function Module:Unstick()
 	local vehicle = active
 	local track = activeTrack
 	if
 		not vehicle
 		or not track
 		or not vehicle.IsLive
-		or vehicle.IsDriverOut
 		or Module:IsDisabled()
+		or os.clock() - vehicle.LastMoveAt < STUCK_SECONDS and vehicle.Chassis.CFrame.UpVector.Y > OVERTURNED
+		or os.clock() - vehicle.LastUnstickAt < UNSTICK_COOLDOWN
 	then
-		return false
+		return
 	end
-	if os.clock() - vehicle.LastResetAt < RESET_COOLDOWN then
-		return false
-	end
-	vehicle.LastResetAt = os.clock()
-	moveTruck(vehicle, track.Home)
-	return true
+	vehicle.LastUnstickAt = os.clock()
+	local cframe = vehicle.Chassis.CFrame
+	moveTruck(vehicle, track.GetRoadSpot(cframe.Position, cframe.LookVector))
 end
 
 --[[
@@ -770,12 +672,11 @@ function Module:Init()
 	CollisionGroups.register()
 	RunService.PreSimulation:Connect(onPreSimulation)
 
-	ReplicatedStorage.Remotes.VehicleExit.OnServerEvent:Connect(onExitRequested)
 	ReplicatedStorage.Remotes.VehicleHonk.OnServerEvent:Connect(honk)
 	ReplicatedStorage.Remotes.VehicleQuiet.OnServerEvent:Connect(setQuiet)
-	ReplicatedStorage.Remotes.VehicleReset.OnServerEvent:Connect(function(player: Player)
+	ReplicatedStorage.Remotes.VehicleUnstick.OnServerEvent:Connect(function(player: Player)
 		if active and active.Driver.Player == player then
-			Module:Reset()
+			Module:Unstick()
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)

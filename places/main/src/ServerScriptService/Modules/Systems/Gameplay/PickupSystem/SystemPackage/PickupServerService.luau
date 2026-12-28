@@ -113,8 +113,11 @@ local function onHeartbeat()
 			setVisible(pickup, isAvailable)
 		end
 		if isAvailable and tryCollect(pickup, collectors) then
-			pickup.AvailableAt = now + (pickup.RespawnSeconds or math.huge)
-			setVisible(pickup, false)
+			-- One that is back at once never leaves.
+			if pickup.RespawnSeconds ~= 0 then
+				pickup.AvailableAt = now + (pickup.RespawnSeconds or math.huge)
+				setVisible(pickup, false)
+			end
 		end
 	end
 end

@@ -6,6 +6,7 @@ const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const BotServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/BotSystem/SystemPackage/BotServerService"
 )
+const BossFight = require("./BossFight")
 const DriverRotation = require("../SystemPackage/DriverRotation")
 const BananaServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/TrapSystem/SystemPackage/BananaServerService"
@@ -13,6 +14,9 @@ const BananaServerService = require(
 const HeldSpots = require("./HeldSpots")
 const HillServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillServerService"
+)
+const HillFooting = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillFooting"
 )
 const HillThemeCatalog = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/Implementation/HillThemeCatalog"
@@ -58,15 +62,26 @@ const SHORT_INTRO_SECONDS = 4.4 -- for a match of only newcomers
 const GET_READY_SECONDS = 3
 -- Eight crossings take a bit over a minute of running, so this allows roughly
 -- 13 seconds of hiding at each stop.
-const ROUND_SECONDS = 180
--- The clock after somebody reaches the top: enough to hunt the driver down, and
--- short enough for the driver to try and wait it out.
-const SHORTEST_HUNT_SECONDS = 60
-const LONGEST_HUNT_SECONDS = 90
--- A straight run up takes about 40 seconds. Nobody can end a match on that alone,
--- because the rockets only land after this long.
-const ROCKET_SECONDS = 70
+const ROUND_SECONDS = 210
+-- The clock from the moment somebody reaches the top and wakes the boss up.
+const BOSS_SECONDS = 160
+const DRIVER_RETURN_SECONDS = 6
+-- A returning truck stands still this long, so nobody is hit by one out of nowhere.
+const DRIVER_WARNING_SECONDS = 1.5
+-- Where it may come back: down the road, and at the castle's front corners. Studs
+-- across, and studs from the crest, downhill first.
+const RETURN_SPOTS = {
+	Vector2.new(0, 60),
+	Vector2.new(-16, 100),
+	Vector2.new(16, 100),
+	Vector2.new(-60, -24),
+	Vector2.new(60, -24),
+}
+const RETURN_DISTANCE = 55 -- from any runner
+const TRUCK_CLEARANCE = 5
 const RESULTS_SECONDS = 4
+-- Keep in step with the parade in _ParadeClientSetup.
+const PARADE_SECONDS = 15
 const TICK_SECONDS = 0.1
 -- Long enough for the launch to finish before the buttons appear.
 const KNOCKOUT_VIEW_SECONDS = 3.4
@@ -79,10 +94,10 @@ const WORN_ATTRIBUTES = { "PetId", "GadgetId", "MoveId", "SuitId", "VehicleId", 
 -- Bots fill the team up to this size, so the game plays with one person.
 const MINIMUM_RUNNERS = 4
 -- Out on the road, on alternating sides, so getting one takes some nerve.
-const HEALTH_PACK_DISTANCES = { 160, 320 }
+const HEALTH_PACK_DISTANCES = { 188, 376 }
 const HEALTH_PACK_ACROSS = 17
 const HEALTH_PACK_RESPAWN_SECONDS = 40
-const LAUNCHER_RESPAWN_SECONDS = 4
+const LAUNCHER_RESPAWN_SECONDS = 0
 const ORB_RESPAWN_SECONDS = 20
 
 -- Stands in for a bot in the driver rotation while one person tests alone.
@@ -93,6 +108,8 @@ local Module = {}
 local timesDriven: { [any]: number? } = {}
 local roundNumber = 0
 local runnerTotal = 0
+local mapId = ""
+local isDriverReturning = false
 local startedAt = 0
 local highestClimb = 0
 local heldRunnerCount = 0
@@ -100,6 +117,7 @@ local heldRunnerCount = 0
 local hasPlayed: { [number]: boolean? } = {}
 
 local function clearMatch()
+	BossFight.clear()
 	VehicleServerService:Clear()
 	BananaServerService:Clear()
 	MineServerService:Clear()
@@ -137,11 +155,11 @@ local function placePickups()
 	end
 end
 
-local function landRockets()
-	PickupServerService:Place("Launcher", HillLayout.LauncherPosition, LAUNCHER_RESPAWN_SECONDS)
+local function placeRockets()
+	for _, spot in HillLayout.LauncherSpots do
+		PickupServerService:Place("Launcher", spot, LAUNCHER_RESPAWN_SECONDS)
+	end
 	PickupServerService:Place("GoldenOrb", HillLayout.GoalPosition, ORB_RESPAWN_SECONDS)
-	ReplicatedStorage.RoundState:SetAttribute("HasRockets", true)
-	ReplicatedStorage.Remotes.Effect:FireAllClients("RocketBlast", HillLayout.LauncherPosition)
 end
 
 -- The first game is about running to the top, so a newcomer never drives.
@@ -203,6 +221,87 @@ local function addPlayerRunner(player: Player, spot: CFrame): RunnerServerServic
 	return RunnerServerService:Add(character, player)
 end
 
+-- The first spot with nobody near it, or else the one farthest from everybody.
+local function pickReturnSpot(): CFrame
+	local best = CFrame.identity
+	local bestGap = -1
+	for _, spot in RETURN_SPOTS do
+		local isInside = spot.Y < 0
+		local position = if isInside
+			then HillLayout.CrestPosition + Vector3.new(spot.X, 5, spot.Y)
+			else HillLayout.toWorld(spot.X, 5, HillLayout.RampLength - spot.Y)
+		local facing = if isInside
+			then CFrame.lookAt(position, HillLayout.CrestPosition + Vector3.new(0, 5, -75))
+			else HillLayout.HillCFrame.Rotation + position
+		local gap = math.huge
+		for _, runner in RunnerServerService:GetAlive() do
+			gap = math.min(gap, (runner.Root.Position - position).Magnitude)
+		end
+		if gap >= RETURN_DISTANCE then
+			return facing
+		elseif gap > bestGap then
+			best = facing
+			bestGap = gap
+		end
+	end
+	return best
+end
+
+-- A driver whose truck blew up during the boss fight gets a new one. A bot takes over
+-- for one who left the server.
+local function sendDriverBackAsync()
+	local player = VehicleServerService:GetDriverPlayer()
+	local returnRound = roundNumber
+	local function canReturn(): boolean
+		return returnRound == roundNumber
+			and RoundServerService:GetOutcome() == nil
+			and BossFight.isFighting()
+	end
+	isDriverReturning = true
+	local state = ReplicatedStorage.RoundState
+	state:SetAttribute("DriverReturnsAt", workspace:GetServerTimeNow() + DRIVER_RETURN_SECONDS)
+	task.wait(DRIVER_RETURN_SECONDS)
+	if returnRound ~= roundNumber then
+		return
+	end
+	state:SetAttribute("DriverReturnsAt", nil)
+	if not canReturn() then
+		return
+	end
+	local character: Model? = nil
+	if player and player.Parent then
+		-- Loading throws when the player leaves partway through.
+		pcall(function()
+			player:LoadCharacterAsync()
+		end)
+		character = player.Character
+		if not canReturn() then
+			return
+		end
+	end
+	local spot = pickReturnSpot()
+	if player and player.Parent and character then
+		character:SetAttribute("IsSettled", true)
+		character:PivotTo(spot + Vector3.yAxis * 6)
+		VehicleServerService:Spawn(
+			VehicleServerService:GetChoice(player),
+			{ Player = player, Character = character },
+			spot
+		)
+	else
+		VehicleServerService:Spawn(VehicleCatalog.Default, {
+			GetInput = BotServerService.getDriverInput,
+			Tune = BotServerService.tuneTruck,
+		}, spot)
+	end
+	isDriverReturning = false
+	ReplicatedStorage.Remotes.Effect:FireAllClients("Honk", spot.Position)
+	task.wait(DRIVER_WARNING_SECONDS)
+	if canReturn() then
+		VehicleServerService:Release()
+	end
+end
+
 local function setUpMatchAsync(players: { Player })
 	table.clear(hasPlayed)
 	local driver = chooseDriver(players)
@@ -237,6 +336,7 @@ local function setUpMatchAsync(players: { Player })
 		})
 	end
 	placePickups()
+	placeRockets()
 end
 
 -- Lets anybody who steps into the ring mid-round play at once, in a bot's
@@ -301,30 +401,43 @@ end
 
 local function playLiveAsync()
 	local endsAt = os.clock() + ROUND_SECONDS
-	local isHunt = false
-	local hasRockets = false
+	local isBossAwake = false
 	while not RoundServerService:GetOutcome() do
 		admitLateJoiners()
 		trackClimbs()
 		updateRunnerCount()
-		if not hasRockets and os.clock() - startedAt >= ROCKET_SECONDS then
-			hasRockets = true
-			landRockets()
-		end
-		local leader = if isHunt or not hasRockets then nil else findFirstAtTop()
+		local leader = if isBossAwake then nil else findFirstAtTop()
 		if leader then
-			isHunt = true
-			local seconds =
-				math.clamp(endsAt - os.clock(), SHORTEST_HUNT_SECONDS, LONGEST_HUNT_SECONDS)
-			endsAt = os.clock() + seconds
+			isBossAwake = true
+			endsAt = os.clock() + BOSS_SECONDS
 			RoundServerService:StartHunt(
 				if leader.Player then leader.Player.DisplayName else leader.Character.Name,
-				seconds
+				BOSS_SECONDS
 			)
-			VehicleServerService:AllowExit()
+			BossFight.start(mapId)
 		end
-		if not VehicleServerService:HasDriver() then
-			RoundServerService:Finish("DriverLeft")
+		if BossFight.isWon() then
+			-- Nothing is left to fight, so the clock stops.
+			if endsAt < math.huge then
+				endsAt = math.huge
+				RoundServerService:SetPhase("Live")
+			end
+			local holder = BossFight.findScoopHolder()
+			if holder then
+				local state = ReplicatedStorage.RoundState
+				state:SetAttribute(
+					"ScoopHolder",
+					if holder.Player then holder.Player.DisplayName else holder.Character.Name
+				)
+				holder.Character:SetAttribute("HasGoldenScoop", true)
+				RoundServerService:Finish("GoldenScoop")
+			end
+		elseif not VehicleServerService:HasDriver() and not isDriverReturning then
+			if isBossAwake then
+				task.spawn(sendDriverBackAsync)
+			else
+				RoundServerService:Finish("DriverLeft")
+			end
 		elseif os.clock() >= endsAt then
 			RoundServerService:Finish("TimeUp")
 		end
@@ -338,9 +451,10 @@ local function playRoundAsync(players: { Player })
 	setUpMatchAsync(players)
 	RoundServerService:SetRunnerCount(runnerTotal, runnerTotal)
 	highestClimb = 0
+	isDriverReturning = false
+	ReplicatedStorage.RoundState:SetAttribute("ScoopHolder", nil)
+	ReplicatedStorage.RoundState:SetAttribute("DriverReturnsAt", nil)
 	ReplicatedStorage.RoundState:SetAttribute("Highlight", nil)
-	ReplicatedStorage.RoundState:SetAttribute("HasRockets", nil)
-	ReplicatedStorage.RoundState:SetAttribute("RocketsAt", nil)
 	ReplicatedStorage.RoundState:SetAttribute("IsDriverAway", nil)
 
 	RunnerServerService:SetPlayersFrozen(true)
@@ -353,10 +467,6 @@ local function playRoundAsync(players: { Player })
 	RunnersBox.open()
 
 	startedAt = os.clock()
-	ReplicatedStorage.RoundState:SetAttribute(
-		"RocketsAt",
-		workspace:GetServerTimeNow() + ROCKET_SECONDS
-	)
 	RoundServerService:SetPhase("HeadStart", HEAD_START_SECONDS)
 	waitWhileJoinable(HEAD_START_SECONDS)
 	VehicleServerService:Release()
@@ -365,8 +475,11 @@ local function playRoundAsync(players: { Player })
 	playLiveAsync()
 
 	ReplicatedStorage.RoundState:SetAttribute("CanJoinLate", false)
-	RoundServerService:SetPhase("Results", RESULTS_SECONDS)
-	task.wait(RESULTS_SECONDS)
+	local resultsSeconds = if RoundServerService:GetOutcome() == "GoldenScoop"
+		then PARADE_SECONDS
+		else RESULTS_SECONDS
+	RoundServerService:SetPhase("Results", resultsSeconds)
+	task.wait(resultsSeconds)
 end
 
 --[[
@@ -401,11 +514,21 @@ end
 local function prepareMap()
 	local map = HillThemeCatalog.Maps[roundNumber % #HillThemeCatalog.Maps + 1]
 	local hill = HillServerService:Build(map)
+	mapId = map.Id
 	ReplicatedStorage.RoundState:SetAttribute("MapName", map.Name)
 	VehicleServerService:SetTrack({
 		Ground = hill,
 		Home = HillLayout.VehicleSpawn,
-		Returns = { HillLayout.VehicleSpawn, HillLayout.VehicleReturn },
+		GetRoadSpot = function(position, look)
+			return HillFooting.findRoadSpot(position, look, function(across, distance)
+				local course = HillCourse.getCurrent()
+				local island = HillLayout.getIsland()
+				return HillCourse.isInTerrace(course, across, distance, TRUCK_CLEARANCE)
+					or HillCourse.isInBed(course, across, distance, TRUCK_CLEARANCE)
+					or island ~= nil
+						and Vector2.new(across, distance - island.Distance).Magnitude < island.Reach + TRUCK_CLEARANCE
+			end)
+		end,
 		IsLost = function(position)
 			return position.Y < -20 or HillLayout.isInForest(position)
 		end,
@@ -495,7 +618,7 @@ local function holdRunner(runner: RunnerServerService.Runner, player: Player)
 end
 
 local function holdDriver(player: Player): boolean
-	if not isMatchOn() then
+	if not isMatchOn() or isDriverReturning then
 		return false
 	end
 	local worn = getWorn(player)
@@ -544,10 +667,15 @@ end
 
 function Module:Init()
 	VehicleServerService:OnDriverDefeated(function()
-		RoundServerService:Finish("DriverDefeated")
+		if BossFight.isAwake() then
+			task.spawn(sendDriverBackAsync)
+		else
+			RoundServerService:Finish("DriverDefeated")
+		end
 	end)
 	RunnerServerService:OnDowned(onDowned)
 	VehicleServerService:SetSeatKeeper(holdDriver)
+	BossFight.watch()
 	HeldSpots.watch()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		timesDriven[player] = nil

@@ -22,15 +22,15 @@
         "ItemSelect": { "$className": "RemoteEvent" },
         "RunnerLaunch": { "$className": "RemoteEvent" },
         "VehicleLaunch": { "$className": "RemoteEvent" },
-        "VehicleReset": { "$className": "RemoteEvent" },
+        "VehicleUnstick": { "$className": "RemoteEvent" },
         "VehicleHonk": { "$className": "RemoteEvent" },
         "VehicleTouch": { "$className": "RemoteEvent" },
         "VehicleQuiet": { "$className": "RemoteEvent" },
         "RunnerKnockout": { "$className": "RemoteEvent" },
         "RunnerGrapple": { "$className": "RemoteEvent" },
+        "GrappleShot": { "$className": "RemoteEvent" },
         "Elimination": { "$className": "RemoteEvent" },
         "Rocket": { "$className": "RemoteEvent" },
-        "VehicleExit": { "$className": "RemoteEvent" },
         "HubAction": { "$className": "RemoteEvent" },
         "Effect": { "$className": "RemoteEvent" },
         "Coins": { "$className": "RemoteEvent" },
@@ -49,7 +49,8 @@
         "UltimateDenied": { "$className": "RemoteEvent" },
         "Cannon": { "$className": "RemoteEvent" },
         "CannonFire": { "$className": "RemoteEvent" },
-        "HoseSpray": { "$className": "RemoteEvent" }
+        "HoseSpray": { "$className": "RemoteEvent" },
+        "BossAttack": { "$className": "RemoteEvent" }
       },
       "RoundState": {
         "$className": "Configuration"

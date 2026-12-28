@@ -35,14 +35,12 @@ local skid: Sound? = nil
 local lastSpeed = 0
 local lastPosition = Vector3.zero
 local crashedAt = 0
-local wasOut = false
 
 local function setModel(model: Model?, chassis: BasePart?)
 	shownModel = model
 	engine = nil
 	skid = nil
 	lastSpeed = 0
-	wasOut = false
 	if not model or not chassis then
 		return
 	end
@@ -113,11 +111,6 @@ local function update()
 	updateEngine(model, speed)
 	updateSkid(chassis)
 	updateCrash(chassis, speed)
-	local isOut = model:GetAttribute("IsDriverOut") == true
-	if isOut ~= wasOut then
-		wasOut = isOut
-		playSound("TruckDoor", chassis)
-	end
 end
 
 function Module:Init()

@@ -1,8 +1,8 @@
 --!strict
 
 -- The first four are done with somebody, the other two alone.
-export type Activity = "Wave" | "Dance" | "Hop" | "Circle" | "Stroll" | "LookAround"
-export type Gesture = "Wave" | "Dance" | "Hop" | "Circle" | "Cheer" | "Laugh"
+export type Activity = "Wave" | "Dance" | "Cheer" | "Circle" | "Stroll" | "LookAround"
+export type Gesture = "Wave" | "Dance" | "Circle" | "Cheer" | "Laugh"
 
 type Body = { Humanoid: Humanoid, Root: BasePart, Animator: Animator }
 
@@ -35,15 +35,15 @@ export type Person = {
 	Warmup: BotWarmup?, -- nil for a real player
 }
 
-const ACTIVITIES: { Activity } = { "Wave", "Dance", "Hop", "Circle", "Stroll", "LookAround" }
-const TOGETHER: { [Activity]: boolean? } = { Wave = true, Dance = true, Hop = true, Circle = true }
+const ACTIVITIES: { Activity } = { "Wave", "Dance", "Cheer", "Circle", "Stroll", "LookAround" }
+const TOGETHER: { [Activity]: boolean? } =
+	{ Wave = true, Dance = true, Cheer = true, Circle = true }
 -- What somebody does back, never the same thing.
 const ANSWERS: { [Gesture]: { Gesture } } = {
-	Wave = { "Hop", "Cheer", "Dance" },
-	Dance = { "Cheer", "Hop", "Laugh" },
-	Hop = { "Laugh", "Wave", "Dance" },
-	Circle = { "Laugh", "Hop", "Cheer" },
-	Cheer = { "Wave" },
+	Wave = { "Laugh", "Cheer", "Dance" },
+	Dance = { "Cheer", "Wave", "Laugh" },
+	Circle = { "Laugh", "Wave", "Cheer" },
+	Cheer = { "Laugh", "Wave", "Dance" },
 	Laugh = { "Wave" },
 }
 const FAVORITE_CHANCE = 0.5
@@ -55,8 +55,7 @@ const GESTURE_SECONDS = NumberRange.new(1.5, 2.6)
 const ALONE_SECONDS = NumberRange.new(0.8, 1.7)
 const REST_SECONDS = NumberRange.new(0.1, 0.8)
 const REPLY_SECONDS = NumberRange.new(0.3, 0.8)
--- A player this close who jumps or walks up gets an answer.
-const JUMP_DISTANCE = 18
+-- A player this close who walks up gets an answer.
 const NEAR_DISTANCE = 8
 const GREET_AGAIN_SECONDS = 2.5
 const TURN_SPEED = 9 -- of the remaining angle, a second
@@ -189,7 +188,7 @@ end
 function BotWarmup._Gesture(self: BotWarmup, gesture: Gesture, now: number)
 	self:_StopEmote()
 	self._EndsAt = now + draw(GESTURE_SECONDS, self._Random)
-	self._BeatAt = if gesture == "Hop" or gesture == "Circle" then now else math.huge
+	self._BeatAt = if gesture == "Circle" then now else math.huge
 	self._Beats = 0
 	local emotes = EMOTES[gesture]
 	if emotes then
@@ -252,7 +251,7 @@ function BotWarmup._FindFriend(self: BotWarmup, people: { Person }): Person?
 	return if #choices > 0 then choices[self._Random:NextInteger(1, #choices)] else nil
 end
 
--- A player who jumps nearby or walks up gets a hop or a wave, from one bot.
+-- A player who walks up gets a wave, from one bot.
 function BotWarmup._ReactToPlayers(self: BotWarmup, people: { Person }, now: number)
 	if self.Friend or self.Activity or now < self._GreetsAt then
 		return
@@ -268,13 +267,12 @@ function BotWarmup._ReactToPlayers(self: BotWarmup, people: { Person }, now: num
 		end
 		local distance = getFlat(person.Root.Position - self._Body.Root.Position).Magnitude
 		local velocity = person.Root.AssemblyLinearVelocity
-		local isJumping = velocity.Y > 12 and distance < JUMP_DISTANCE
 		local isComing = getFlat(velocity).Magnitude > 4 and distance < NEAR_DISTANCE
-		if isJumping or isComing then
+		if isComing then
 			self.Friend = person.Root
 			self._GreetsAt = now + GREET_AGAIN_SECONDS
 			self._AnswersAt = now + draw(REPLY_SECONDS, self._Random) / 2
-			self._Answer = if isJumping then "Hop" else "Wave"
+			self._Answer = "Wave"
 			self._EndsAt = now + 2
 			return
 		end
@@ -323,11 +321,10 @@ function BotWarmup._DoBeat(self: BotWarmup, now: number)
 		local ahead = CFrame.Angles(0, 1, 0) * (offset.Unit * TALK_DISTANCE)
 		self:_WalkTo(friend.Position + ahead)
 		self._BeatAt = now + 0.25
-	elseif friend then
-		self._Body.Humanoid.Jump = true
-		self._BeatAt = now + random:NextNumber(0.75, 1.2)
 	elseif self.Activity == "Stroll" then
 		self:_WalkTo(position + Vector3.new(random:NextNumber(-9, 9), 0, random:NextNumber(-5, 5)))
+		self._BeatAt = math.huge
+	elseif friend then
 		self._BeatAt = math.huge
 	else
 		local angle = random:NextNumber(-1.2, 1.2)

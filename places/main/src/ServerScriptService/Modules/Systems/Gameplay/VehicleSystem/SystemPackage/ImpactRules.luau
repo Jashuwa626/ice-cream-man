@@ -7,7 +7,6 @@ export type Impact = {
 	LocalVelocity: Vector3,
 	TruckSize: Vector3,
 	TopSpeed: number, -- the fastest the truck can go where it is heading
-	IsAirborne: boolean,
 	IsDriven: boolean, -- false while its engine is off, when only its speed can hurt
 }
 
@@ -16,8 +15,8 @@ const ROOT_TO_HEAD = 2
 -- Covers the bumper and fenders, which stick out of the truck's box, and half a
 -- runner. Any less and the two visibly touch without a hit.
 const RUNNER_REACH = 2.5
--- Feet this far below the roof still count as landing on it.
-const ROOF_FORGIVENESS = 1
+-- Feet this far above the roof still count as on it, and nobody is safe up there.
+const ROOF_REACH = 1.5
 
 -- Shares of the truck's top speed. Full speed starts a little early, since
 -- steering always costs some.
@@ -27,7 +26,6 @@ const LETHAL_DAMAGE = 1000
 -- Just under full speed, out of a runner's 100.
 const MOST_DAMAGE = 90
 const TOUCH_DAMAGE = 30
-const AIRBORNE_SHARE = 0.45
 
 local Module = {}
 
@@ -40,13 +38,13 @@ function Module.isTouching(impact: Impact, slack: number?): boolean
 	local half = impact.TruckSize / 2
 	return math.abs(position.X) <= half.X + reach
 		and math.abs(position.Z) <= half.Z + reach
-		and position.Y - ROOT_TO_FEET < half.Y - ROOF_FORGIVENESS
+		and position.Y - ROOT_TO_FEET < half.Y + ROOF_REACH
 		and position.Y + ROOT_TO_HEAD > -half.Y - 1
 end
 
 --[[
 	Returns the damage a touching truck deals. A hit at full speed is always
-	lethal. Below that it grows with the speed, and a jump takes away over half.
+	lethal. Below that it grows with the speed.
 	However slow it is, or whichever side it is, a driven truck always hurts.
 ]]
 function Module.getDamage(impact: Impact): number
@@ -68,7 +66,7 @@ function Module.getDamage(impact: Impact): number
 	if impact.IsDriven then
 		damage = math.max(damage, TOUCH_DAMAGE)
 	end
-	return if impact.IsAirborne then damage * AIRBORNE_SHARE else damage
+	return damage
 end
 
 return Module

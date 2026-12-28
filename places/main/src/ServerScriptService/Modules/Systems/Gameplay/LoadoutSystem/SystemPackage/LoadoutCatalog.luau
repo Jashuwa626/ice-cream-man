@@ -17,7 +17,7 @@ export type Item = {
 	IsBoxOnly: boolean?,
 	HasPower: boolean?, -- a pet that helps in a game, not only a cute one
 	SpeedShare: number?,
-	JumpShare: number?,
+	StunShare: number?, -- how long a fall takes
 }
 
 -- Pets that help cost more than every pet that is only cute.
@@ -38,12 +38,12 @@ const ITEMS: { Item } = {
 		Id = "Boingo",
 		Kind = "Pet",
 		Name = "Boingo",
-		Perk = "Jump a bit higher",
+		Perk = "Get back up twice as fast after a hit",
 		Color = Color3.fromRGB(110, 214, 90),
 		Price = { Coins = 45000, Robux = 599 },
 		Rarity = "Mythic",
 		HasPower = true,
-		JumpShare = 1.15,
+		StunShare = 0.5,
 	},
 	{
 		Id = "Zoomer",
@@ -70,13 +70,13 @@ const ITEMS: { Item } = {
 		Id = "Toasty",
 		Kind = "Pet",
 		Name = "Toasty the Dragon",
-		Perk = "A little speed and jump",
+		Perk = "Run a bit faster and get up sooner",
 		Color = Color3.fromRGB(170, 100, 236),
 		Price = { Coins = 120000, Robux = 1499 },
 		Rarity = "Transcendent",
 		HasPower = true,
 		SpeedShare = 1.03,
-		JumpShare = 1.08,
+		StunShare = 0.7,
 	},
 	{
 		Id = "Oatie",

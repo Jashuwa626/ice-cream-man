@@ -8,6 +8,6 @@ export type Phase =
 	| "HeadStart"
 	| "Live"
 	| "Results"
-export type Outcome = "DriverDefeated" | "RunnersDown" | "TimeUp" | "DriverLeft"
+export type Outcome = "GoldenScoop" | "DriverDefeated" | "RunnersDown" | "TimeUp" | "DriverLeft"
 
 return {}
