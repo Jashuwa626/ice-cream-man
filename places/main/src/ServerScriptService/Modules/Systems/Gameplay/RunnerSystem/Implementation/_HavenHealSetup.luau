@@ -37,7 +37,7 @@ local function check(runner: Runner)
 		runner.Character:SetAttribute("NextHealAt", ready)
 		return
 	end
-	local sooner = SkillServerService:GetAmount(runner.Player, "SecondWind")
+	local sooner = SkillServerService:GetAmount(runner.Player or runner.Character, "SecondWind")
 	times[haven] = now + REST_SECONDS - sooner
 	RunnerServerService:Heal(runner, HEAL_AMOUNT)
 	ReplicatedStorage.Remotes.Effect:FireAllClients("Heal", runner.Root.Position)

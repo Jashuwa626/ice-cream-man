@@ -13,6 +13,9 @@ const HillCourse = require(
 const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
 )
+const VehicleCatalog = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleCatalog"
+)
 
 -- What a bot reads from the runner it plays, and from its teammates.
 export type BotRunner = {
@@ -43,6 +46,18 @@ export type BotWorld = {
 	GetWires: () -> { CFrame },
 	-- Puts the truck back on the road.
 	ResetTruck: () -> (),
+	-- Gives a new bot its skills and maybe a pet, before it becomes a runner.
+	Prepare: (character: Model, skillPoints: number) -> (),
+	-- Gives a truck's driver skills and returns the stats they make.
+	TuneTruck: (
+		truck: Model,
+		stats: VehicleCatalog.VehicleStats,
+		skillPoints: number
+	) -> VehicleCatalog.VehicleStats,
+	-- The ultimate that is ready to use, if any.
+	GetUltimate: (runner: BotRunner) -> string?,
+	GetDriverUltimate: () -> string?,
+	UseDriverUltimate: () -> (),
 }
 
 type Bot = {
@@ -127,6 +142,17 @@ const MOST_HOPS = 0.014
 -- On a longer run a bot drifts across the road on the way.
 const DRIFT_DISTANCE = 30
 const DRIFT_ACROSS = 24
+const PUSH_REACH = 7
+const PUSH_FACING = 0.6 -- cosine of the widest angle off to the side
+-- Bots only shove each other and players in the race for first place, up here.
+const PUSH_FROM_SHARE = 0.7
+-- When a bot driver reaches for each ultimate: how far off its prey is, and the
+-- cosine of the widest angle to it.
+const DRIVER_MOMENTS: { [string]: { Range: NumberRange, Facing: number }? } = {
+	Turbo = { Range = NumberRange.new(25, 100), Facing = 0.95 },
+	TripMines = { Range = NumberRange.new(30, 90), Facing = 0.8 },
+	HomingMissile = { Range = NumberRange.new(30, 150), Facing = 0.6 },
+}
 
 local Module = {}
 
@@ -675,6 +701,71 @@ local function warmUp(bot: Bot): boolean
 	return os.clock() < bot.StartsAt
 end
 
+-- Whether somebody worth a shove is right in front of a bot.
+local function hasPushTarget(bot: Bot): boolean
+	assert(botWorld, "SetWorld must run first")
+	local root = bot.Runner.Root
+	local function isInReach(target: BasePart): boolean
+		local offset = target.Position - root.Position
+		return offset.Magnitude < PUSH_REACH
+			and offset.Magnitude > 0.1
+			and offset.Unit:Dot(root.CFrame.LookVector) > PUSH_FACING
+	end
+	local driverRoot = botWorld.GetTarget()
+	if driverRoot and driverRoot ~= botWorld.GetChassis() and isInReach(driverRoot) then
+		return true
+	end
+	local climb = HillLayout.toHill(root.Position).Z / HillLayout.RampLength
+	if climb < PUSH_FROM_SHARE or bot.IsHunting then
+		return false
+	end
+	for _, rival in botWorld.GetRunners() do
+		if rival ~= bot.Runner and isInReach(rival.Root) then
+			return true
+		end
+	end
+	return false
+end
+
+local function useUltimate(bot: Bot)
+	assert(botWorld, "SetWorld must run first")
+	local runner = bot.Runner
+	local ultimate = botWorld.GetUltimate(runner)
+	if not ultimate or random:NextNumber() > bot.Skill.UltimateChance then
+		return
+	end
+	local isRunning = runner.Root.AssemblyLinearVelocity.Magnitude > RUNNER_SPEED / 2
+	if ultimate == "SpeedBurst" and isRunning or ultimate == "BigPush" and hasPushTarget(bot) then
+		botWorld.Act(runner, "Ultimate", runner.Root.CFrame.LookVector)
+	end
+end
+
+local function useDriverUltimate()
+	local ultimate = botWorld and botWorld.GetDriverUltimate()
+	local chassis = botWorld and botWorld.GetChassis()
+	local moment = ultimate and DRIVER_MOMENTS[ultimate]
+	if not botWorld or not chassis or not moment then
+		return
+	end
+	if random:NextNumber() > driverSkill.UltimateChance then
+		return
+	end
+	for _, runner in botWorld.GetRunners() do
+		local offset = runner.Root.Position - chassis.Position
+		local distance = offset.Magnitude
+		if
+			distance > moment.Range.Min
+			and distance < moment.Range.Max
+			and offset.Unit:Dot(chassis.CFrame.LookVector) > moment.Facing
+			and not HillLayout.isSheltered(runner.Root.Position)
+			and not HillLayout.hasCrossed(runner.Root.Position)
+		then
+			botWorld.UseDriverUltimate()
+			return
+		end
+	end
+end
+
 local function think(bot: Bot)
 	assert(botWorld, "SetWorld must run first")
 	local runner = bot.Runner
@@ -683,6 +774,7 @@ local function think(bot: Bot)
 	if chassis and not HillLayout.isSheltered(position) then
 		hopWires(bot)
 		reactToTruck(bot, chassis)
+		useUltimate(bot)
 	end
 	if runner.HasLauncher or bot.IsHunting or HillLayout.hasCrossed(position) then
 		if not bot.IsHunting then
@@ -773,6 +865,7 @@ local function onHeartbeat()
 			updateAnimation(bot)
 		end
 	end
+	useDriverUltimate()
 end
 
 local function findPrey(chassis: BasePart): Vector3?
@@ -825,6 +918,22 @@ function Module:PickDriver(): string
 	driverSkill = BotProfiles.Skills[profile.Skill]
 	driver = BotDriver.new(driverSkill)
 	return profile.Name
+end
+
+-- How far a bot got with its skills, which differs even between two Pros.
+local function drawSkillPoints(skill: BotProfiles.Skill): number
+	return random:NextInteger(skill.SkillPoints.Min, skill.SkillPoints.Max)
+end
+
+--[[
+	Puts the round's bot driver's skills into its truck.
+]]
+function Module.tuneTruck(
+	truck: Model,
+	stats: VehicleCatalog.VehicleStats
+): VehicleCatalog.VehicleStats
+	assert(botWorld, "SetWorld must run before tuneTruck")
+	return botWorld.TuneTruck(truck, stats, drawSkillPoints(driverSkill))
 end
 
 local function loadTrack(
@@ -880,6 +989,7 @@ function Module:AddRunnerAsync(index: number): boolean
 	end
 	character.Parent = workspace
 
+	botWorld.Prepare(character, drawSkillPoints(BotProfiles.Skills[profile.Skill]))
 	local runner = botWorld.AddRunner(character)
 	if not runner then
 		character:Destroy()

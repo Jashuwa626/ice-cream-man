@@ -131,4 +131,32 @@ function Module.check(
 	return "Ready"
 end
 
+--[[
+	Spends points at random the way a player could, one at a time in whatever is
+	open. Skipped skills stay empty.
+]]
+function Module.spendAtRandom(
+	tree: SkillCatalog.Tree,
+	count: number,
+	random: Random,
+	skipped: { string }
+): Points
+	local points: Points = {}
+	for _ = 1, count do
+		local open: { string } = {}
+		for _, skill in tree.Skills do
+			local isOpen = Module.check(tree, skill, points, math.huge) == "Ready"
+			if isOpen and not table.find(skipped, skill.Id) then
+				table.insert(open, skill.Id)
+			end
+		end
+		if #open == 0 then
+			break
+		end
+		local id = open[random:NextInteger(1, #open)]
+		points[id] = (points[id] or 0) + 1
+	end
+	return points
+end
+
 return Module

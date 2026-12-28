@@ -66,4 +66,24 @@ describe("SkillRules", function()
 	it("refuses a point the player has not earned", function()
 		expect(SkillRules.check(driver, control, { VehicleControl = 1 }, 100)).toBe("NoPoints")
 	end)
+
+	it("spends random points only where a player could", function()
+		local wrong: { string } = {}
+		for seed = 1, 60 do
+			local count = seed % 19
+			local points =
+				SkillRules.spendAtRandom(driver, count, Random.new(seed), { "HomingMissile" })
+
+			local spent = SkillRules.getSpent(driver, points)
+			local ultimate = (points.Turbo or 0) + (points.TripMines or 0)
+			local isShared = (points.Turbo or 0) == 0 or (points.TripMines or 0) == 0
+			local isEarned = ultimate == 0 or spent - ultimate >= 9
+			local isSkipped = (points.HomingMissile or 0) == 0
+			if spent ~= count or not isShared or not isEarned or not isSkipped then
+				table.insert(wrong, `seed {seed}`)
+			end
+		end
+
+		expect(wrong).toEqual({})
+	end)
 end)

@@ -211,6 +211,7 @@ local function setUpMatchAsync(players: { Player })
 	else
 		VehicleServerService:Spawn(VehicleCatalog.Default, {
 			GetInput = BotServerService.getDriverInput,
+			Tune = BotServerService.tuneTruck,
 		})
 	end
 	placePickups()

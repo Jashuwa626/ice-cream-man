@@ -30,8 +30,19 @@ function Module:Equip(player: Player, item: LoadoutCatalog.Item)
 	player:SetAttribute(ATTRIBUTES[item.Kind], item.Id)
 end
 
-function Module:GetPet(player: Player): LoadoutCatalog.Item?
-	return LoadoutCatalog.find(player:GetAttribute(ATTRIBUTES.Pet))
+--[[
+	Gives a pet to a character that belongs to no player.
+]]
+function Module:GivePet(character: Model, pet: LoadoutCatalog.Item)
+	character:SetAttribute(ATTRIBUTES.Pet, pet.Id)
+	character:AddTag("PetOwner")
+end
+
+--[[
+	Returns the pet of a player, or of a character without one.
+]]
+function Module:GetPet(owner: Instance): LoadoutCatalog.Item?
+	return LoadoutCatalog.find(owner:GetAttribute(ATTRIBUTES.Pet))
 end
 
 function Module:GetGadget(player: Player): LoadoutCatalog.Item?

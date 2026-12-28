@@ -4,6 +4,7 @@ const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 
 const CoinScatter = require("./CoinScatter")
+const FinishRewards = require("../SystemPackage/FinishRewards")
 const HillCourse = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillCourse"
 )
@@ -45,14 +46,12 @@ type Progress = {
 	Havens: { [number]: boolean? },
 	Coins: { [number]: boolean? },
 	HasHiddenOnce: boolean,
-	HasReachedTop: boolean,
 }
 
--- A perfect game pays about 2,200, so a 30,000-coin pet is 14 perfect games or
+-- A perfect game pays about 2,400, so a 30,000-coin pet is 13 perfect games or
 -- more than twice as many ordinary ones.
 const COIN_VALUE = 10
 const HAVEN_REWARD = 100
-const TOP_REWARD = 300
 const WIN_REWARD = 1000
 const LAUNCH_REWARD = 150
 
@@ -67,6 +66,8 @@ local progress: { [Player]: Progress? } = {}
 local spots: { Vector3 } = {}
 local folder: Folder? = nil
 local driver: Player? = nil
+-- Everybody at the top so far, bots too, since they take places as well.
+local finishers: { Runner } = {}
 
 -- Whatever the player brought along finds a few more coins the higher its level is.
 local function getItems(player: Player, isDriver: boolean): { string }
@@ -137,9 +138,17 @@ local function checkRunner(player: Player, runner: Runner, current: Progress)
 		award(player, HAVEN_REWARD, "Safe haven!")
 		QuestServerService:Count(player, "Haven")
 	end
-	if not current.HasReachedTop and HillLayout.hasCrossed(position) then
-		current.HasReachedTop = true
-		award(player, TOP_REWARD, "You reached the top!")
+end
+
+local function checkFinish(runner: Runner)
+	if not HillLayout.hasCrossed(runner.Root.Position) or table.find(finishers, runner) then
+		return
+	end
+	table.insert(finishers, runner)
+	local player = runner.Player
+	if player then
+		const place = #finishers
+		award(player, FinishRewards.getCoins(place), FinishRewards.getText(place))
 		QuestServerService:Count(player, "Top")
 	end
 end
@@ -193,7 +202,6 @@ function Module:Init()
 				Havens = {},
 				Coins = {},
 				HasHiddenOnce = false,
-				HasReachedTop = false,
 			}
 		end
 	end)
@@ -210,6 +218,7 @@ function Module:Init()
 		local phase = state:GetAttribute("Phase")
 		if phase == "Intro" then
 			placeCoins()
+			table.clear(finishers)
 			-- Remembered now, because a defeated driver's truck is gone.
 			driver = VehicleServerService:GetDriverPlayer()
 		elseif phase == "Results" then
@@ -232,6 +241,7 @@ function Module:Init()
 		end
 		sinceCheck = 0
 		for _, runner in RunnerServerService:GetAlive() do
+			checkFinish(runner)
 			local player = runner.Player
 			local current = player and progress[player]
 			if player and current then

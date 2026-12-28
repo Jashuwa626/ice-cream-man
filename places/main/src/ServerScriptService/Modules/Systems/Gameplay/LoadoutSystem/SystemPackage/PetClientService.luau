@@ -1,5 +1,6 @@
 --!strict
 
+const CollectionService = game:GetService("CollectionService")
 const Players = game:GetService("Players")
 const RunService = game:GetService("RunService")
 
@@ -57,21 +58,38 @@ const WING_ANGLE = 0.5
 const NAP_WING_ANGLE = 0.35
 -- Pets farther from the camera than this hold still, to save the work.
 const FARTHEST_POSE = 160
+-- On a character that has a pet and no player.
+const OWNER_TAG = "PetOwner"
 
 local Module = {}
 
-local followers: { [Player]: Follower? } = {}
+local followers: { [Instance]: Follower? } = {}
 local displays: { { Pet: Pet, CFrame: CFrame } } = {}
 local voiceHandlers: { (event: PetEvent) -> () } = {}
 local random = Random.new()
 local vanished: { [Model]: boolean? } = {}
 
-local function dismiss(player: Player)
-	local follower = followers[player]
+local function dismiss(owner: Instance)
+	local follower = followers[owner]
 	if follower then
 		follower.Pet.Model:Destroy()
-		followers[player] = nil
+		followers[owner] = nil
 	end
+end
+
+local function getOwners(): { Instance }
+	local owners: { Instance } = CollectionService:GetTagged(OWNER_TAG)
+	for _, player in Players:GetPlayers() do
+		table.insert(owners, player)
+	end
+	return owners
+end
+
+local function getCharacter(owner: Instance): Model?
+	if owner:IsA("Player") then
+		return owner.Character
+	end
+	return if owner:IsA("Model") then owner else nil
 end
 
 -- A quick blink every few seconds, out of step with other pets.
@@ -228,18 +246,18 @@ local function updateMood(follower: Follower, root: BasePart)
 end
 
 local function updateFollower(
-	player: Player,
+	owner: Instance,
 	deltaTime: number,
 	parts: { BasePart },
 	cframes: { CFrame }
 )
-	local petId = player:GetAttribute("PetId")
-	local character = player.Character
+	local petId = owner:GetAttribute("PetId")
+	local character = getCharacter(owner)
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local isShown = typeof(petId) == "string" and root ~= nil and not root:IsA("Seat")
-	local follower = followers[player]
+	local follower = followers[owner]
 	if follower and (not isShown or follower.PetId ~= petId) then
-		dismiss(player)
+		dismiss(owner)
 		follower = nil
 	end
 	if not isShown or not root or not root:IsA("BasePart") then
@@ -264,7 +282,7 @@ local function updateFollower(
 			SpeaksAt = os.clock() + random:NextNumber(3, QUIETEST_SECONDS),
 			Phase = random:NextNumber(0, 6),
 		}
-		followers[player] = created
+		followers[owner] = created
 		follower = created
 	end
 	local current = follower :: Follower
@@ -313,8 +331,8 @@ local function setModifier(model: Model, amount: number)
 end
 
 local function updateVanished()
-	for _, player in Players:GetPlayers() do
-		local character = player.Character
+	for _, owner in getOwners() do
+		local character = getCharacter(owner)
 		if not character then
 			continue
 		end
@@ -325,10 +343,10 @@ local function updateVanished()
 			continue
 		end
 		-- The camera script resets this every frame, so it is set every frame.
-		local hidden = if player == Players.LocalPlayer then VANISHED_TO_OWNER else 1
+		local hidden = if owner == Players.LocalPlayer then VANISHED_TO_OWNER else 1
 		setModifier(character, if isVanished then hidden else 0)
 		vanished[character] = if isVanished then true else nil
-		local follower = followers[player]
+		local follower = followers[owner]
 		if follower then
 			setModifier(follower.Pet.Model, if isVanished then hidden else 0)
 		end
@@ -338,8 +356,8 @@ end
 local function update(deltaTime: number)
 	local parts: { BasePart } = {}
 	local cframes: { CFrame } = {}
-	for _, player in Players:GetPlayers() do
-		updateFollower(player, deltaTime, parts, cframes)
+	for _, owner in getOwners() do
+		updateFollower(owner, deltaTime, parts, cframes)
 	end
 	local now = os.clock()
 	local eye = workspace.CurrentCamera.CFrame.Position
@@ -383,6 +401,7 @@ end
 
 function Module:Init()
 	Players.PlayerRemoving:Connect(dismiss)
+	CollectionService:GetInstanceRemovedSignal(OWNER_TAG):Connect(dismiss)
 	RunService:BindToRenderStep("Pets", Enum.RenderPriority.Last.Value, update)
 end
 

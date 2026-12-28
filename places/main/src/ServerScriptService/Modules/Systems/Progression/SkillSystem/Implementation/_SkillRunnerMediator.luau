@@ -124,7 +124,7 @@ local function useUltimate(runner: Runner)
 		return
 	end
 	for _, ultimate in ULTIMATES do
-		local amount = SkillServerService:GetAmount(runner.Player, ultimate.Id)
+		local amount = SkillServerService:GetAmount(runner.Player or runner.Character, ultimate.Id)
 		if amount > 0 then
 			local ready = now + ultimate.Use(runner, amount)
 			readyAt[runner] = ready
@@ -136,11 +136,11 @@ end
 
 function Module:Init()
 	RunnerServerService:OnAdded(function(runner)
-		local player = runner.Player
+		local owner = runner.Player or runner.Character
 		RunnerServerService:SetTraining(runner, {
-			Speed = 1 + SkillServerService:GetAmount(player, "QuickFeet") / 100,
-			Jump = 1 + SkillServerService:GetAmount(player, "HighJump") / 100,
-			Stun = 1 - SkillServerService:GetAmount(player, "QuickRecovery") / 100,
+			Speed = 1 + SkillServerService:GetAmount(owner, "QuickFeet") / 100,
+			Jump = 1 + SkillServerService:GetAmount(owner, "HighJump") / 100,
+			Stun = 1 - SkillServerService:GetAmount(owner, "QuickRecovery") / 100,
 		})
 	end)
 	RunnerServerService:RegisterAction("Ultimate", useUltimate)

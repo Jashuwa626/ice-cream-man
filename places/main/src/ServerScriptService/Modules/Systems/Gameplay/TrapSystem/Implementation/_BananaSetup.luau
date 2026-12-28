@@ -25,7 +25,8 @@ local Module = {}
 
 -- The skill's id is from when it gave more bananas, and saves still use it.
 local function getReach(runner: Runner): number
-	return 1 + SkillServerService:GetAmount(runner.Player, "BananaBag") / 100
+	const owner = runner.Player or runner.Character
+	return 1 + SkillServerService:GetAmount(owner, "BananaBag") / 100
 end
 
 local function throw(runner: Runner, target: Vector3)

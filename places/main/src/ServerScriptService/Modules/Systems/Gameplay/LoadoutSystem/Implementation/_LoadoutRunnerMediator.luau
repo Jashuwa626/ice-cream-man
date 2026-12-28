@@ -105,8 +105,7 @@ local function grapple(runner: Runner, direction: Vector3)
 end
 
 local function vanishNearTruck(runner: Runner)
-	local player = runner.Player
-	local pet = player and LoadoutServerService:GetPet(player)
+	local pet = LoadoutServerService:GetPet(runner.Player or runner.Character)
 	local now = workspace:GetServerTimeNow()
 	local chassis = VehicleServerService:GetChassis()
 	if not pet or pet.Id ~= "BooBubble" or not chassis or now < runner.VanishReadyAt then
@@ -124,12 +123,12 @@ end
 
 local function equip(runner: Runner)
 	local player = runner.Player
-	if not player then
-		return
-	end
-	local pet = LoadoutServerService:GetPet(player)
+	local pet = LoadoutServerService:GetPet(player or runner.Character)
 	if pet then
 		RunnerServerService:SetPerks(runner, pet.SpeedShare or 1, pet.JumpShare or 1)
+	end
+	if not player then
+		return
 	end
 	local gadget = LoadoutServerService:GetGadget(player)
 	if not gadget then

@@ -45,7 +45,7 @@ type Ultimate = {
 	Id: string,
 	ReloadSeconds: number,
 	-- Returns false when there is nowhere for it to go, which costs nothing.
-	Use: (player: Player, chassis: BasePart, amount: number) -> boolean,
+	Use: (player: Player?, chassis: BasePart, amount: number) -> boolean,
 }
 const MINES_OFF_TERRACE = HillCourse.TerraceDepth / 2 + 3
 
@@ -56,7 +56,7 @@ local function isSafe(position: Vector3): boolean
 end
 
 -- Never enough for a healthy runner, but it finishes off a hurt one.
-local function blast(position: Vector3, radius: number, damage: number, byPlayer: Player)
+local function blast(position: Vector3, radius: number, damage: number, byPlayer: Player?)
 	ReplicatedStorage.Remotes.Effect:FireAllClients("RocketBlast", position)
 	for _, runner in RunnerServerService:GetAlive() do
 		local offset = runner.Root.Position - position
@@ -79,7 +79,7 @@ local function blast(position: Vector3, radius: number, damage: number, byPlayer
 	end
 end
 
-local function layMines(player: Player, chassis: BasePart, damage: number): boolean
+local function layMines(player: Player?, chassis: BasePart, damage: number): boolean
 	local spot = HillLayout.toHill(chassis.Position)
 	local isUphill = chassis.CFrame.LookVector.Z < 0
 	local distance = spot.Z + (if isUphill then MINES_AHEAD else -MINES_AHEAD)
@@ -131,7 +131,7 @@ local function findTarget(origin: Vector3, forward: Vector3): BasePart?
 	return found
 end
 
-local function fireMissile(player: Player, chassis: BasePart, damage: number): boolean
+local function fireMissile(player: Player?, chassis: BasePart, damage: number): boolean
 	local forward = chassis.CFrame.LookVector * FLAT
 	if forward.Magnitude < 0.1 then
 		return false
@@ -166,17 +166,19 @@ const ULTIMATES: { Ultimate } = {
 	{ Id = "HomingMissile", ReloadSeconds = 30, Use = fireMissile },
 }
 
-local function useUltimate(player: Player)
+-- No player means the driver is a bot, whose truck holds its skills.
+local function useUltimate(player: Player?)
 	local chassis = VehicleServerService:GetChassis()
-	if not chassis or not VehicleServerService:IsUltimateReady(player) then
+	local owner = player or (chassis and chassis.Parent)
+	if not chassis or not owner or not VehicleServerService:IsUltimateReady(player) then
 		return
 	end
 	for _, ultimate in ULTIMATES do
-		local amount = SkillServerService:GetAmount(player, ultimate.Id)
+		local amount = SkillServerService:GetAmount(owner, ultimate.Id)
 		if amount > 0 then
 			if ultimate.Use(player, chassis, amount) then
 				VehicleServerService:StartUltimateReload(ultimate.ReloadSeconds)
-			else
+			elseif player then
 				ReplicatedStorage.Remotes.UltimateDenied:FireClient(player, ultimate.Id)
 			end
 			return
@@ -197,7 +199,10 @@ function Module:Init()
 	MissileServerService:SetChaseRule(function(target)
 		return not isSafe(target.Position)
 	end)
-	ReplicatedStorage.Remotes.DriverUltimate.OnServerEvent:Connect(useUltimate)
+	VehicleServerService:SetUltimate(useUltimate)
+	ReplicatedStorage.Remotes.DriverUltimate.OnServerEvent:Connect(function(player: Player)
+		useUltimate(player)
+	end)
 end
 
 return Module

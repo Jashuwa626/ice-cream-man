@@ -32,6 +32,8 @@ const STUDIO_EXP = 1675
 local Module = {}
 
 local progresses: { [Player]: Progress? } = {}
+-- For anybody who is not a player: a character, or a truck for its driver.
+local taught: { [Instance]: SkillRules.Points? } = {}
 local isSaving: { [Player]: boolean? } = {}
 local leaving: { [Player]: boolean? } = {}
 
@@ -190,19 +192,49 @@ local function onSpend(player: Player, id: unknown)
 end
 
 --[[
-	Returns how many points a player has in a skill.
+	Gives a character or a truck skills of its own, for as long as it exists.
 ]]
-function Module:GetPoints(player: Player, id: string): number
-	local progress = progresses[player]
+function Module:Teach(owner: Instance, points: SkillRules.Points)
+	taught[owner] = points
+	owner.Destroying:Once(function()
+		taught[owner] = nil
+	end)
+end
+
+--[[
+	Returns how many points somebody has in a skill.
+]]
+function Module:GetPoints(owner: Instance, id: string): number
+	if not owner:IsA("Player") then
+		local points = taught[owner]
+		return if points then points[id] or 0 else 0
+	end
+	local progress = progresses[owner]
 	local _, tree = SkillCatalog.find(id)
 	return if progress and tree then getPoints(progress, tree)[id] or 0 else 0
 end
 
 --[[
-	Returns what a skill gives a player, and 0 for a bot or an empty skill.
+	Returns what a skill gives somebody, and 0 for an empty skill.
 ]]
-function Module:GetAmount(player: Player?, id: string): number
-	return if player then SkillCatalog.getAmount(id, Module:GetPoints(player, id)) else 0
+function Module:GetAmount(owner: Instance, id: string): number
+	return SkillCatalog.getAmount(id, Module:GetPoints(owner, id))
+end
+
+--[[
+	Returns the ultimate somebody has in a role, if any.
+]]
+function Module:GetUltimate(owner: Instance, role: Role): string?
+	local tree = SkillCatalog.getTree(role)
+	if not tree then
+		return nil
+	end
+	for _, skill in tree.Skills do
+		if skill.Tier == SkillCatalog.UltimateTier and Module:GetPoints(owner, skill.Id) > 0 then
+			return skill.Id
+		end
+	end
+	return nil
 end
 
 --[[
