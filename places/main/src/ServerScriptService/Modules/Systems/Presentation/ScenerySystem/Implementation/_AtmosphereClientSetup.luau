@@ -22,70 +22,81 @@ type Look = {
 	Haze: number,
 	Glare: number,
 	Tint: Color3,
+	Contrast: number,
+	Saturation: number,
 	Sky: ("Ashy" | "Starry")?, -- swaps the plain blue sky for another
 }
 
 const DAY: Look = {
 	ClockTime = 15.6,
 	Latitude = 30,
-	Brightness = 2.5,
-	Ambient = Color3.fromRGB(84, 88, 96),
-	OutdoorAmbient = Color3.fromRGB(142, 148, 156),
+	Brightness = 2.15,
+	Ambient = Color3.fromRGB(112, 114, 122),
+	OutdoorAmbient = Color3.fromRGB(156, 160, 166),
 	AirColor = Color3.fromRGB(190, 206, 222),
 	AirDecay = Color3.fromRGB(142, 152, 166),
 	Density = 0.26,
 	Haze = 1.2,
 	Glare = 0.1,
-	Tint = Color3.fromRGB(255, 250, 242),
+	Tint = Color3.fromRGB(255, 250, 244),
+	Contrast = 0.04,
+	Saturation = -0.06,
 }
 -- A day with candy floss along the horizon.
 const SWEET: Look = table.clone(DAY)
 SWEET.AirColor = Color3.fromRGB(246, 208, 226)
 SWEET.AirDecay = Color3.fromRGB(206, 160, 190)
 SWEET.Haze = 1.5
+SWEET.Saturation = -0.1
 -- A latitude at the pole is the only one that puts a low sun over the sea,
 -- behind the runners.
 const SUNSET: Look = {
 	ClockTime = 17,
 	Latitude = 90,
-	Brightness = 2.4,
-	Ambient = Color3.fromRGB(104, 92, 98),
-	OutdoorAmbient = Color3.fromRGB(142, 122, 122),
+	Brightness = 2.1,
+	Ambient = Color3.fromRGB(122, 112, 116),
+	OutdoorAmbient = Color3.fromRGB(160, 146, 146),
 	AirColor = Color3.fromRGB(255, 200, 140),
 	AirDecay = Color3.fromRGB(196, 118, 92),
 	Density = 0.3,
 	Haze = 2.2,
 	Glare = 0.6,
-	Tint = Color3.fromRGB(255, 244, 232),
+	Tint = Color3.fromRGB(255, 246, 236),
+	Contrast = 0.04,
+	Saturation = -0.06,
 }
 -- A cool morning, with fog that swallows the far hills and the bridge towers.
 const MORNING: Look = {
 	ClockTime = 10,
 	Latitude = 35,
-	Brightness = 2.2,
-	Ambient = Color3.fromRGB(92, 96, 104),
-	OutdoorAmbient = Color3.fromRGB(130, 136, 146),
+	Brightness = 2.05,
+	Ambient = Color3.fromRGB(116, 118, 124),
+	OutdoorAmbient = Color3.fromRGB(156, 158, 164),
 	AirColor = Color3.fromRGB(206, 214, 222),
 	AirDecay = Color3.fromRGB(162, 172, 184),
 	Density = 0.36,
 	Haze = 2.1,
 	Glare = 0.15,
-	Tint = Color3.fromRGB(250, 251, 255),
+	Tint = Color3.fromRGB(255, 252, 248),
+	Contrast = 0.04,
+	Saturation = -0.04,
 }
 -- Under an ash cloud: a dark sky for the lava to glow against, over ground light
 -- enough to spot a runner at the far end of the road.
 const ERUPTION: Look = {
 	ClockTime = 16.6,
 	Latitude = 90,
-	Brightness = 2,
-	Ambient = Color3.fromRGB(150, 122, 114),
-	OutdoorAmbient = Color3.fromRGB(172, 140, 130),
+	Brightness = 2.4,
+	Ambient = Color3.fromRGB(186, 162, 152),
+	OutdoorAmbient = Color3.fromRGB(206, 180, 168),
 	AirColor = Color3.fromRGB(196, 112, 84),
 	AirDecay = Color3.fromRGB(104, 50, 46),
 	Density = 0.3,
 	Haze = 2.4,
 	Glare = 0.2,
-	Tint = Color3.fromRGB(255, 240, 230),
+	Tint = Color3.fromRGB(255, 246, 238),
+	Contrast = 0.02,
+	Saturation = -0.05,
 	Sky = "Ashy",
 }
 -- A clear night. The moon hangs over the sea, and the light on the ground is far
@@ -93,30 +104,34 @@ const ERUPTION: Look = {
 const STARRY: Look = {
 	ClockTime = 0.6,
 	Latitude = 20,
-	Brightness = 2.4,
-	Ambient = Color3.fromRGB(128, 128, 160),
-	OutdoorAmbient = Color3.fromRGB(138, 144, 188),
+	Brightness = 2.5,
+	Ambient = Color3.fromRGB(150, 146, 166),
+	OutdoorAmbient = Color3.fromRGB(166, 164, 190),
 	AirColor = Color3.fromRGB(70, 112, 190),
 	AirDecay = Color3.fromRGB(34, 58, 130),
 	Density = 0.3,
 	Haze = 2,
 	Glare = 0,
-	Tint = Color3.fromRGB(246, 246, 255),
+	Tint = Color3.fromRGB(255, 250, 248),
+	Contrast = 0.03,
+	Saturation = -0.1,
 	Sky = "Starry",
 }
 -- Late light over the ice cream: a violet sky, and warm sun on the sweets.
 const DESSERT: Look = {
 	ClockTime = 16.7,
 	Latitude = 90,
-	Brightness = 2.3,
-	Ambient = Color3.fromRGB(118, 98, 126),
-	OutdoorAmbient = Color3.fromRGB(158, 138, 166),
+	Brightness = 1.8,
+	Ambient = Color3.fromRGB(124, 110, 128),
+	OutdoorAmbient = Color3.fromRGB(156, 142, 160),
 	AirColor = Color3.fromRGB(244, 178, 214),
 	AirDecay = Color3.fromRGB(136, 92, 168),
 	Density = 0.28,
 	Haze = 2,
 	Glare = 0.2,
-	Tint = Color3.fromRGB(255, 246, 248),
+	Tint = Color3.fromRGB(255, 250, 248),
+	Contrast = 0.06,
+	Saturation = -0.14,
 }
 const MAP_LOOKS: { [string]: Look? } = {
 	StorybookForest = SWEET,
@@ -252,6 +267,8 @@ local function show(look: Look)
 	local grade = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
 	if grade then
 		grade.TintColor = look.Tint
+		grade.Contrast = look.Contrast
+		grade.Saturation = look.Saturation
 	end
 end
 
