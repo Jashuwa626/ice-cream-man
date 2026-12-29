@@ -49,6 +49,7 @@ const HONKS: { [string]: string? } = {
 	LemonBolt = "HonkRoadster",
 	BonbonDiva = "HonkCabriolet",
 }
+const TRUCK_SMOKE = 16 -- studs
 const TURBO_PUFFS = 7
 const TURBO_PUFF_SECONDS = 0.08
 const HIT_WORDS = { "BONK!", "SPLAT!", "BOING!", "SQUISH!" }
@@ -125,6 +126,10 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 		BurstClientService:Pop(position, CANDY, 40, 40)
 		BurstClientService:Word(position + Vector3.yAxis * 6, "SPLAT!", PINK, 2.4)
 		SceneryClientService:Jiggle(position, 5, 160)
+	end,
+	TruckGone = function(position)
+		playSound("Pop", position)
+		BurstClientService:Smoke(position, TRUCK_SMOKE)
 	end,
 	Swallow = function(position)
 		playSound("Rustle", position)

@@ -30,4 +30,12 @@ function Module.find(id: unknown): Song
 	return SONGS[1]
 end
 
+--[[
+	Returns the song after another one, and the first one after the last.
+]]
+function Module.getNext(id: unknown): Song
+	local index = table.find(SONGS, Module.find(id)) or 1
+	return SONGS[index % #SONGS + 1]
+end
+
 return Module

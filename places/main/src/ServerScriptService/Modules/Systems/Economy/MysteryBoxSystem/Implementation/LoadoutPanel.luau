@@ -294,4 +294,17 @@ function Module.toggle()
 	end)
 end
 
+--[[
+	Opens the panel with one kind's slot picked.
+]]
+function Module.openAt(kind: string)
+	for _, slot in SLOTS do
+		if slot.Kind == kind then
+			lastSlot = slot
+		end
+	end
+	ModalPanel.close()
+	Module.toggle()
+end
+
 return Module

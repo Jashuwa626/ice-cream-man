@@ -8,6 +8,7 @@ const UserInputService = game:GetService("UserInputService")
 
 const HoseRules = require("./HoseRules")
 const TruckOrbit = require("./TruckOrbit")
+const TruckSongCatalog = require("./TruckSongCatalog")
 const VehicleCatalog = require("./VehicleCatalog")
 const VehicleDriveModel = require("./VehicleDriveModel")
 
@@ -41,6 +42,7 @@ local stuckFrom = Vector3.zero
 local uprightAt = 0
 local driveModel: VehicleDriveModel.DriveModel? = nil
 local drivenModel: Model? = nil
+local songHandlers: { (id: string) -> () } = {}
 local cameraLook = Vector3.zAxis
 local orbit = TruckOrbit.new()
 local isMouseLooking = false
@@ -362,6 +364,36 @@ function Module:ToggleQuiet()
 	end
 end
 
+--[[
+	Returns what the driven truck plays, or nil for one without songs to pick from.
+]]
+function Module:GetSong(): TruckSongCatalog.Song?
+	if drivenModel and drivenModel:GetAttribute("VehicleId") == VehicleCatalog.Default.Id then
+		return TruckSongCatalog.find(drivenModel:GetAttribute("SongId"))
+	end
+	return nil
+end
+
+--[[
+	Puts on the next song. The driver hears it at once, and everybody else when the
+	server passes it on.
+]]
+function Module:PlayNextSong()
+	local song = Module:GetSong()
+	if not song or not drivenModel then
+		return
+	end
+	local id = TruckSongCatalog.getNext(song.Id).Id
+	drivenModel:SetAttribute("SongId", id)
+	for _, handler in songHandlers do
+		handler(id)
+	end
+end
+
+function Module:OnSongPicked(handler: (id: string) -> ())
+	table.insert(songHandlers, handler)
+end
+
 function Module:Honk()
 	ReplicatedStorage.Remotes.VehicleHonk:FireServer()
 end
@@ -401,6 +433,8 @@ function Module:Init()
 			Module:Honk()
 		elseif input.KeyCode == Enum.KeyCode.T or input.KeyCode == Enum.KeyCode.DPadDown then
 			Module:ToggleQuiet()
+		elseif input.KeyCode == Enum.KeyCode.Y or input.KeyCode == Enum.KeyCode.DPadUp then
+			Module:PlayNextSong()
 		end
 	end)
 	UserInputService.InputChanged:Connect(function(input: InputObject)
