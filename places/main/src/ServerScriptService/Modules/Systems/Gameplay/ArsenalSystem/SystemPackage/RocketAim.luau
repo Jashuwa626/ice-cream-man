@@ -10,6 +10,8 @@ Module.TargetTag = "RocketTarget"
 const LONGEST_LOCK = 340
 -- The one locked on to already keeps the lock while another is barely closer.
 const KEEP_ANGLE = math.rad(6)
+-- A player who aims this close to a target locks on to it. Their screen does the same.
+const LOCK_ANGLE = math.rad(5)
 -- Radians a second. A truck that swerves behind something still gets away.
 const TURN_RATE = 1
 
@@ -94,6 +96,14 @@ function Module.canSee(from: Vector3, target: BasePart): boolean
 	return hit == nil
 		or hit.Instance.Name == target.Name
 		or (hit.Position - from).Magnitude > offset.Magnitude - target.Size.Magnitude / 2
+end
+
+--[[
+	Returns the target a player who aims this way is locked on to, or nil.
+]]
+function Module.findTarget(origin: Vector3, direction: Vector3): BasePart?
+	local target = Module.choose(origin, direction, Module.getTargets(), LOCK_ANGLE)
+	return if target and Module.canSee(origin, target) then target else nil
 end
 
 return Module

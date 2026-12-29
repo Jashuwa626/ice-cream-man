@@ -32,6 +32,14 @@ const SPIN_SPEED = 70
 const GROW_RESPONSE = 14
 const START_SCALE = 2
 
+const AIMED_ACTIONS: { [string]: true? } = {
+	FireRocket = true,
+	DrawBow = true,
+	WeaponBasic = true,
+	WeaponHeavy = true,
+	WeaponUltimate = true,
+}
+
 local Module = {}
 
 local player = Players.LocalPlayer
@@ -104,7 +112,7 @@ end
 local function getLauncherRoot(): BasePart?
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	local isAiming = RunnerClientService:GetMainAction() == "FireRocket"
+	local isAiming = AIMED_ACTIONS[RunnerClientService:GetMainAction() or ""]
 	return if isAiming and root and root:IsA("BasePart") then root else nil
 end
 
@@ -182,7 +190,7 @@ end
 
 function Module:Start()
 	RunnerClientService:SetAimAssist(function(action, root)
-		if action ~= "FireRocket" or not locked or not locked.Parent then
+		if not AIMED_ACTIONS[action] or not locked or not locked.Parent then
 			return nil
 		end
 		const hasTouch = UserInputService.PreferredInput == Enum.PreferredInput.Touch

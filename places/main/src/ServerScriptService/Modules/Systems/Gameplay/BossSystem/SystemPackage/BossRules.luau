@@ -72,13 +72,11 @@ function Module.getHealth(runners: number): number
 end
 
 --[[
-	Returns how much a rocket takes off. It grows as runners go down, so the last one
+	Returns how much each hit counts. It grows as runners go down, so the last one
 	standing still has a chance.
 ]]
-function Module.getRocketDamage(startedWith: number, alive: number, isGolden: boolean): number
-	local share = Module.getHealth(startedWith)
-		/ Module.getHealth(math.clamp(alive, 1, startedWith))
-	return share * (if isGolden then 2 else 1)
+function Module.getDamageShare(startedWith: number, alive: number): number
+	return Module.getHealth(startedWith) / Module.getHealth(math.clamp(alive, 1, startedWith))
 end
 
 --[[

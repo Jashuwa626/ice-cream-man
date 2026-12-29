@@ -6,8 +6,31 @@ const RunService = game:GetService("RunService")
 const RocketAim = require("./RocketAim")
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 
+-- What the server says about one in the air, or one that just stuck.
+type Flight = {
+	Origin: Vector3,
+	Velocity: Vector3,
+	IsGolden: boolean?,
+	Target: BasePart?,
+	Look: string?,
+	Roll: number?,
+	IsStuck: boolean?,
+	StuckTo: BasePart?,
+}
+
+-- Something else that flies like a rocket. Its parts are welded to an anchored root.
+export type Look = {
+	Model: Model,
+	Root: BasePart,
+	SpinSpeed: number?, -- radians a second around the way it flies
+	FlipSpeed: number?, -- and end over end
+}
+
 type Rocket = {
 	Parts: { { Part: Part, Offset: CFrame } },
+	Look: Look?,
+	Roll: number,
+	Stuck: { To: BasePart?, Offset: CFrame }?,
 	Position: Vector3,
 	Velocity: Vector3,
 	StartedAt: number,
@@ -24,6 +47,7 @@ const GOLD = Color3.fromRGB(255, 205, 84)
 local Module = {}
 
 local rockets: { [number]: Rocket? } = {}
+local lookBuilders: { [string]: (() -> Look)? } = {}
 local trailHandlers: { (position: Vector3) -> () } = {}
 local firedHandlers: { (position: Vector3) -> () } = {}
 
@@ -34,10 +58,13 @@ local function remove(id: number)
 		for _, piece in rocket.Parts do
 			piece.Part:Destroy()
 		end
+		if rocket.Look then
+			rocket.Look.Model:Destroy()
+		end
 	end
 end
 
-local function build(isGolden: boolean): { { Part: Part, Offset: CFrame } }
+local function buildRocket(isGolden: boolean): { { Part: Part, Offset: CFrame } }
 	local pieces = {}
 	local function add(part: Part, offset: CFrame)
 		part.Parent = workspace
@@ -57,27 +84,77 @@ local function build(isGolden: boolean): { { Part: Part, Offset: CFrame } }
 	return pieces
 end
 
-local function onRocket(
-	id: number,
-	origin: Vector3?,
-	velocity: Vector3?,
-	isGolden: boolean?,
-	target: BasePart?
-)
-	remove(id)
-	if not origin or not velocity then
+local function stick(rocket: Rocket, flight: Flight)
+	local frame = CFrame.lookAlong(flight.Origin, flight.Velocity)
+	local to = flight.StuckTo
+	rocket.Position = flight.Origin
+	rocket.StartedAt = os.clock()
+	rocket.Stuck = {
+		To = to,
+		Offset = if to then to.CFrame:ToObjectSpace(frame) else frame,
+	}
+end
+
+local function onRocket(id: number, flight: Flight?)
+	local flying = rockets[id]
+	if flight and flight.IsStuck and flying then
+		stick(flying, flight)
 		return
 	end
+	remove(id)
+	if not flight then
+		return
+	end
+	local build = flight.Look and lookBuilders[flight.Look]
+	local look = if build then build() else nil
+	if look then
+		look.Root.CFrame = CFrame.lookAlong(flight.Origin, flight.Velocity)
+		look.Model.Parent = workspace
+	end
 	rockets[id] = {
-		Parts = build(isGolden == true),
-		Position = origin,
-		Velocity = velocity,
+		Parts = if look then {} else buildRocket(flight.IsGolden == true),
+		Look = look,
+		Roll = math.rad(flight.Roll or 0),
+		Position = flight.Origin,
+		Velocity = flight.Velocity,
 		StartedAt = os.clock(),
 		SincePuff = 0,
-		Target = target,
+		Target = flight.Target,
 	}
+	if look then
+		return
+	end
 	for _, handler in firedHandlers do
-		handler(origin)
+		handler(flight.Origin)
+	end
+end
+
+local function place(rocket: Rocket)
+	local seconds = os.clock() - rocket.StartedAt
+	local stuck = rocket.Stuck
+	local look = rocket.Look
+	local frame: CFrame
+	if stuck then
+		local to = stuck.To
+		frame = if to and to.Parent then to.CFrame * stuck.Offset else stuck.Offset
+	else
+		frame = CFrame.lookAlong(rocket.Position, rocket.Velocity)
+	end
+	if look then
+		local spin = if stuck then 0 else seconds * (look.SpinSpeed or 0)
+		local flip = if stuck then 0 else seconds * (look.FlipSpeed or 0)
+		look.Root.CFrame = frame * CFrame.Angles(0, 0, rocket.Roll + spin) * CFrame.Angles(flip, 0, 0)
+		return
+	end
+	frame *= CFrame.Angles(0, 0, seconds * 9)
+	for _, piece in rocket.Parts do
+		piece.Part.CFrame = frame * piece.Offset
+	end
+	if rocket.SincePuff > PUFF_SECONDS then
+		rocket.SincePuff = 0
+		for _, handler in trailHandlers do
+			handler(frame * Vector3.new(0, 0, 2.5))
+		end
 	end
 end
 
@@ -88,25 +165,24 @@ local function update(deltaTime: number)
 			continue
 		end
 		local target = rocket.Target
-		-- The same turn the server gives it.
-		if target and target.Parent then
-			rocket.Velocity =
-				RocketAim.steer(rocket.Velocity, rocket.Position, target.Position, deltaTime)
-		end
-		rocket.Position += rocket.Velocity * deltaTime
-		local spin = CFrame.Angles(0, 0, os.clock() * 9)
-		local frame = CFrame.lookAlong(rocket.Position, rocket.Velocity) * spin
-		for _, piece in rocket.Parts do
-			piece.Part.CFrame = frame * piece.Offset
-		end
-		rocket.SincePuff += deltaTime
-		if rocket.SincePuff > PUFF_SECONDS then
-			rocket.SincePuff = 0
-			for _, handler in trailHandlers do
-				handler(frame * Vector3.new(0, 0, 2.5))
+		if not rocket.Stuck then
+			-- The same turn the server gives it.
+			if target and target.Parent then
+				rocket.Velocity =
+					RocketAim.steer(rocket.Velocity, rocket.Position, target.Position, deltaTime)
 			end
+			rocket.Position += rocket.Velocity * deltaTime
+			rocket.SincePuff += deltaTime
 		end
+		place(rocket)
 	end
+end
+
+--[[
+	Gives a kind of shot a look of its own in place of a rocket.
+]]
+function Module:RegisterLook(name: string, builder: () -> Look)
+	lookBuilders[name] = builder
 end
 
 --[[

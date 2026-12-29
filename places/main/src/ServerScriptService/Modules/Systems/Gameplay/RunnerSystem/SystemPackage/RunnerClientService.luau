@@ -17,6 +17,10 @@ export type Action =
 	| "FireRocket"
 	| "Ultimate"
 	| "Vanish"
+	| "DrawBow"
+	| "WeaponBasic"
+	| "WeaponHeavy"
+	| "WeaponUltimate"
 
 -- One button does everything, so phones need only that. These are extras
 -- for keyboards and gamepads.
@@ -24,6 +28,10 @@ const KEY_ACTIONS: { [Enum.KeyCode]: Action? } = {
 	[Enum.KeyCode.G] = "Grapple",
 	[Enum.KeyCode.Q] = "Banana",
 	[Enum.KeyCode.C] = "Vanish",
+	[Enum.KeyCode.F] = "WeaponHeavy",
+	[Enum.KeyCode.R] = "WeaponUltimate",
+	[Enum.KeyCode.ButtonL2] = "WeaponHeavy",
+	[Enum.KeyCode.ButtonY] = "WeaponUltimate",
 	[Enum.KeyCode.ButtonR1] = "Grapple",
 	[Enum.KeyCode.ButtonL1] = "Banana",
 	[Enum.KeyCode.ButtonX] = "Vanish",
@@ -49,16 +57,29 @@ const STEP_KEYS: { [Enum.KeyCode]: number? } = {
 }
 
 const AIM_DISTANCE = 600
+-- The right mouse button also turns the camera, so only a short press that stays put is
+-- an attack.
+const TAP_SECONDS = 0.25
+const TAP_TRAVEL = 12 -- pixels
+-- A held button asks this often, and the server says when each attack is ready.
+const REPEAT_SECONDS = 0.12
 
 local Module = {}
 
 local player = Players.LocalPlayer
-local isTriggerHeld = false
+-- What letting go of the button does.
+local releaseAction: Action? = nil
+local repeatedAt = 0
+local rightPress: { At: number, Travel: number }? = nil
+local actedHandlers: { (action: Action, direction: Vector3) -> () } = {}
 local lastRunner: Humanoid? = nil
 local holdHandlers: { [Action]: ((isHeld: boolean) -> ())? } = {}
 local heldAction: Action? = nil
 local getAssistedAim: (action: Action, root: BasePart) -> Vector3? = function(_action, _root)
 	return nil
+end
+local getDraws: (weapon: unknown) -> boolean = function(_weapon)
+	return false
 end
 local selected: RunnerItems.ItemName? = nil
 local lastCounts: RunnerItems.Counts = {}
@@ -178,7 +199,15 @@ end
 	the runner's hand. Returns nil with nothing to use.
 ]]
 function Module:GetMainAction(): Action?
-	return if selected and getRunnerHumanoid() then ITEM_ACTIONS[selected] else nil
+	if not selected or not getRunnerHumanoid() then
+		return nil
+	end
+	local character = player.Character
+	local weapon = if character then character:GetAttribute("HeldWeapon") else nil
+	if selected == "Launcher" and weapon then
+		return if getDraws(weapon) then "DrawBow" else "WeaponBasic"
+	end
+	return ITEM_ACTIONS[selected]
 end
 
 local function spectate()
@@ -249,10 +278,38 @@ function Module:Act(action: Action)
 	local humanoid = getRunnerHumanoid()
 	local root = humanoid and humanoid.RootPart
 	if camera and root then
-		ReplicatedStorage.Remotes.RunnerAction:FireServer(
-			action,
-			getAssistedAim(action, root) or getAim(root, camera)
-		)
+		local direction = getAssistedAim(action, root) or getAim(root, camera)
+		ReplicatedStorage.Remotes.RunnerAction:FireServer(action, direction)
+		for _, handler in actedHandlers do
+			handler(action, direction)
+		end
+	end
+end
+
+--[[
+	Calls a handler with each action the player asks for, before the server answers.
+]]
+function Module:OnActed(handler: (action: Action, direction: Vector3) -> ())
+	table.insert(actedHandlers, handler)
+end
+
+--[[
+	Sets which weapons charge while the button is held.
+]]
+function Module:SetDrawRule(rule: (weapon: unknown) -> boolean)
+	getDraws = rule
+end
+
+-- Holding the button keeps a weapon swinging.
+local function repeatAttack()
+	if releaseAction ~= "WeaponBasic" or Module:GetMainAction() ~= "WeaponBasic" then
+		return
+	end
+	local readyAt = (player.Character :: Model):GetAttribute("WeaponBasicReadyAt")
+	local isReady = typeof(readyAt) ~= "number" or readyAt <= workspace:GetServerTimeNow()
+	if isReady and os.clock() - repeatedAt > REPEAT_SECONDS then
+		repeatedAt = os.clock()
+		Module:Act("WeaponBasic")
 	end
 end
 
@@ -281,7 +338,7 @@ end
 
 --[[
 	Holds or lets go of the one main button. The ray gun charges while it is held
-	and shoots on release.
+	and shoots on release, and so does a bow.
 ]]
 function Module:SetTriggerHeld(isHeld: boolean)
 	if isHeld then
@@ -290,15 +347,23 @@ function Module:SetTriggerHeld(isHeld: boolean)
 			setHeld(action :: Action, true)
 			return
 		end
-		isTriggerHeld = action == "ChargeRay"
+		repeatedAt = os.clock()
+		releaseAction = if action == "ChargeRay"
+			then "FireRay"
+			elseif action == "DrawBow" or action == "WeaponBasic" then "WeaponBasic"
+			else nil
 		if action then
 			Module:Act(action :: Action)
 		end
 	elseif heldAction then
 		setHeld(heldAction, false)
-	elseif isTriggerHeld then
-		isTriggerHeld = false
-		Module:Act("FireRay")
+	elseif releaseAction then
+		local action = releaseAction
+		releaseAction = nil
+		-- A swing already happened, and a bow or a ray gun goes off now.
+		if action == "FireRay" or Module:GetMainAction() == "DrawBow" then
+			Module:Act(action)
+		end
 	end
 end
 
@@ -309,6 +374,7 @@ function Module:Init()
 		faceUphill()
 		updateItems()
 		updateJumping()
+		repeatAttack()
 	end)
 
 	local function isTrigger(input: InputObject): boolean
@@ -318,6 +384,10 @@ function Module:Init()
 	end
 	UserInputService.InputBegan:Connect(function(input: InputObject, isHandled: boolean)
 		if isHandled then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseButton2 then
+			rightPress = { At = os.clock(), Travel = 0 }
 			return
 		end
 		local action = KEY_ACTIONS[input.KeyCode]
@@ -335,7 +405,20 @@ function Module:Init()
 			Module:Act(action :: Action)
 		end
 	end)
+	UserInputService.InputChanged:Connect(function(input: InputObject)
+		if rightPress and input.UserInputType == Enum.UserInputType.MouseMovement then
+			rightPress.Travel += input.Delta.Magnitude
+		end
+	end)
 	UserInputService.InputEnded:Connect(function(input: InputObject)
+		local press = rightPress
+		if input.UserInputType == Enum.UserInputType.MouseButton2 and press then
+			rightPress = nil
+			if os.clock() - press.At < TAP_SECONDS and press.Travel < TAP_TRAVEL then
+				Module:Act("WeaponHeavy")
+			end
+			return
+		end
 		local isHeldKey = heldAction ~= nil and KEY_ACTIONS[input.KeyCode] == heldAction
 		if isTrigger(input) or isHeldKey then
 			Module:SetTriggerHeld(false)

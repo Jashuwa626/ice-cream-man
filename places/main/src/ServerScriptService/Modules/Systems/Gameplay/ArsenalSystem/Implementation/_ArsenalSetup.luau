@@ -29,35 +29,32 @@ const GOLDEN_BLAST_RADIUS = 14
 -- Golden rockets fly faster and blast wider, but hit no harder, so a truck always
 -- takes three rockets, or a fourth when it had time to mend.
 const DAMAGE = 34
-
--- A player who aims this close to a target locks on to it. Their screen does the same.
-const LOCK_ANGLE = math.rad(5)
+const BOSS_DAMAGE = 1
+const GOLDEN_BOSS_DAMAGE = 2
 
 local Module = {}
 
--- Bots miss as much as they are meant to, so only a player's rockets follow a target.
-local function findTarget(runner: Runner, origin: Vector3, direction: Vector3): BasePart?
-	if not runner.Player then
-		return nil
-	end
-	local target = RocketAim.choose(origin, direction, RocketAim.getTargets(), LOCK_ANGLE)
-	return if target and RocketAim.canSee(origin, target) then target else nil
-end
-
 local function fire(runner: Runner, direction: Vector3)
-	if not runner.HasLauncher or os.clock() - runner.LastAttackAt < RELOAD_SECONDS then
+	local hasRocket = runner.HasLauncher and not runner.Weapon
+	if not hasRocket or os.clock() - runner.LastAttackAt < RELOAD_SECONDS then
 		return
 	end
 	runner.LastAttackAt = os.clock()
 	local isGolden = RunnerServerService:IsPowered(runner)
 	local origin = runner.Root.Position + Vector3.yAxis * 2
-	RocketServerService:Fire(
-		origin + direction * 2,
-		direction * (if isGolden then GOLDEN_ROCKET_SPEED else ROCKET_SPEED),
-		isGolden,
-		runner.Player,
-		findTarget(runner, origin, direction)
-	)
+	RocketServerService:Fire({
+		Origin = origin + direction * 2,
+		Velocity = direction * (if isGolden then GOLDEN_ROCKET_SPEED else ROCKET_SPEED),
+		IsGolden = isGolden,
+		ByPlayer = runner.Player,
+		-- Bots miss as much as they are meant to, so only a player's rockets follow a target.
+		Target = if runner.Player then RocketAim.findTarget(origin, direction) else nil,
+		Power = {
+			Radius = if isGolden then GOLDEN_BLAST_RADIUS else BLAST_RADIUS,
+			BossDamage = if isGolden then GOLDEN_BOSS_DAMAGE else BOSS_DAMAGE,
+			TruckDamage = DAMAGE,
+		},
+	})
 	RunnerServerService:SetRocketReadyAt(runner, workspace:GetServerTimeNow() + RELOAD_SECONDS)
 end
 
@@ -77,12 +74,11 @@ local function defeatDriver(blast: RocketServerService.Blast, position: Vector3)
 end
 
 local function onBlast(blast: RocketServerService.Blast)
-	local radius = if blast.IsGolden then GOLDEN_BLAST_RADIUS else BLAST_RADIUS
 	-- Walls protect whoever is behind them.
 	local function isReached(part: BasePart): boolean
 		local offset = part.Position - blast.Position
 		local gap = (part:GetClosestPointOnSurface(blast.Position) - blast.Position).Magnitude
-		return gap <= radius and RocketServerService:Raycast(blast.Position, offset) == nil
+		return gap <= blast.Power.Radius and RocketServerService:Raycast(blast.Position, offset) == nil
 	end
 
 	local chassis = VehicleServerService:GetChassis()
@@ -91,7 +87,10 @@ local function onBlast(blast: RocketServerService.Blast)
 	end
 	local position = chassis.Position
 	local isInside = not VehicleServerService:IsDriverOut()
-	if VehicleServerService:Damage(DAMAGE) and isInside then
+	if blast.OnHit then
+		blast.OnHit()
+	end
+	if VehicleServerService:Damage(blast.Power.TruckDamage) and isInside then
 		defeatDriver(blast, position)
 	end
 end
