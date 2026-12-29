@@ -236,8 +236,12 @@ SOUNDS = {
 }
 
 
-def finish(x):
-    """No clicks at either end, no rumble or hiss, and an even level."""
+def finish(x, is_loop):
+    """No rumble or hiss, an even level, and no clicks at either end."""
+    if is_loop:
+        size = len(x)
+        x = band(np.concatenate([x, x, x]), 38, 11000)[size : size * 2]
+        return norm(x - x.mean(), 0.82)
     x = band(np.concatenate([x, np.zeros(200)]), 38, 11000)
     x -= x.mean()
     loud = np.nonzero(np.abs(x) > np.abs(x).max() * 0.002)[0]
@@ -248,30 +252,30 @@ def finish(x):
     return norm(x, 0.82)
 
 
-def main(folder):
+def pack(folder, file, module, sounds):
     gap = np.zeros(int(GAP * RATE))
     pieces, lines, at = [gap], [], len(gap)
-    for name, make in SOUNDS.items():
-        x = finish(make())
+    for name, make in sounds.items():
+        x = finish(make(), name.endswith("Bed"))
         rms = np.sqrt(np.mean(x**2))
         spectrum = np.abs(np.fft.rfft(x)) ** 2
-        f = np.fft.rfftfreq(len(x), 1 / RATE)
-        middle = (spectrum * f).sum() / spectrum.sum()
+        middle = (spectrum * np.fft.rfftfreq(len(x), 1 / RATE)).sum() / spectrum.sum()
         lines.append(f"\t{name} = NumberRange.new({at / RATE:.3f}, {(at + len(x)) / RATE:.3f}),")
         print(f"{name:14} {len(x) / RATE:5.2f}s  rms {rms:.2f}  middle {middle:6.0f} Hz")
         pieces += [x, gap]
         at += len(x) + len(gap)
     data = (np.concatenate(pieces) * 32767).astype("<i2")
-    with wave.open(f"{folder}/toy_sounds.wav", "wb") as out:
+    with wave.open(f"{folder}/{file}.wav", "wb") as out:
         out.setnchannels(1)
         out.setsampwidth(2)
         out.setframerate(RATE)
         out.writeframes(data.tobytes())
-    with open(f"{folder}/ToyRegions.luau", "w", newline="\n") as out:
-        out.write("--!strict\n\n-- Made by tools/sounds/toy_sounds.py, in seconds.\n")
+    with open(f"{folder}/{module}.luau", "w", newline="\n") as out:
+        out.write(f"--!strict\n\n-- Made by tools/sounds/{file}.py, in seconds.\n")
         out.write("const REGIONS: { [string]: NumberRange } = {\n")
         out.write("\n".join(lines) + "\n}\n\nreturn REGIONS\n")
     print(f"{len(data) / RATE:.1f} seconds")
 
 
-main(sys.argv[1])
+if __name__ == "__main__":
+    pack(sys.argv[1], "toy_sounds", "ToyRegions", SOUNDS)
