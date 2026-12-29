@@ -23,6 +23,7 @@ export type Arena = {
 	HalfWidth: number,
 	HalfDepth: number,
 	Body: { Vector2 }, -- balls that stop rockets: height, and width
+	Challenge: number, -- of the map, which makes the boss tougher or weaker
 	Moves: { BossTypes.Move }, -- in order, with a rest after the last one
 	-- Everybody the boss can see on the floor.
 	GetVictims: () -> { Victim },
@@ -46,7 +47,7 @@ const LANES = 8
 
 const CRACKS = 5
 const ANGRY_CRACKS = 6
-const CRACK_SPREAD = math.rad(150) -- the fan they make, facing the crest
+const CRACK_START = 12 -- studs from the edge of the floor, at its feet
 
 local Module = {}
 
@@ -77,6 +78,12 @@ local function isAngry(): boolean
 	return health <= mostHealth * ANGRY_SHARE
 end
 
+-- Bosses of harder maps throw more, and rest less.
+local function getCount(count: number): number
+	assert(arena, "Wake must run first")
+	return math.round(count * arena.Challenge)
+end
+
 local function keepInside(spot: Vector3): Vector3
 	assert(arena, "Wake must run first")
 	local offset = spot - arena.Center
@@ -101,7 +108,7 @@ end
 -- One cone for each runner, and the rest at random, so standing still or bunching
 -- up is what gets somebody hit.
 local function pickCones(victims: { Victim }): { Vector3 }
-	local most = if isAngry() then ANGRY_MOST_CONES else MOST_CONES
+	local most = getCount(if isAngry() then ANGRY_MOST_CONES else MOST_CONES)
 	local spots: { Vector3 } = {}
 	for _, victim in victims do
 		if #spots < most then
@@ -125,22 +132,19 @@ local function pickSweep(victims: { Victim }): { Vector3 }
 	return { keepInside(through - along), keepInside(through + along) }
 end
 
--- Cracks fan out over the floor from in front of the boss, one of them right through
--- a runner. Between any two there is room to stand.
+-- Cracks fan out evenly to both sides from the boss's feet, one of them through a
+-- runner when it can be. Between any two there is room to stand.
 local function pickCracks(victims: { Victim }): { Vector3 }
 	assert(arena, "Wake must run first")
-	local side = if random:NextNumber() < 0.5 then -1 else 1
-	local foot = arena.Center + Vector3.new(side * 24, 0, -arena.HalfDepth + 12)
-	local count = if isAngry() then ANGRY_CRACKS else CRACKS
-	local step = CRACK_SPREAD / (count - 1)
-	local aim = random:NextNumber(-0.5, 0.5) * step
+	local foot =
+		Vector3.new(arena.Boss.X, arena.Center.Y, arena.Center.Z - arena.HalfDepth + CRACK_START)
+	local aim = 0
 	if #victims > 0 then
 		local offset = victims[random:NextInteger(1, #victims)].Position - foot
-		aim = math.atan2(offset.X, math.max(offset.Z, 1)) % step
+		aim = math.atan2(offset.X, math.max(offset.Z, 1))
 	end
 	local spots = { foot }
-	for crack = 0, count - 1 do
-		local angle = aim + (crack - count // 2) * step
+	for _, angle in BossRules.getCrackAngles(if isAngry() then ANGRY_CRACKS else CRACKS, aim) do
 		local along = Vector3.new(math.sin(angle), 0, math.cos(angle))
 		table.insert(spots, foot + along * BossRules.SlamReach)
 	end
@@ -150,7 +154,7 @@ end
 -- Drops land all over, with every fourth one near a runner.
 local function pickDrops(victims: { Victim }): { Vector3 }
 	local spots: { Vector3 } = {}
-	for drop = 1, if isAngry() then ANGRY_DROPS else DROPS do
+	for drop = 1, getCount(if isAngry() then ANGRY_DROPS else DROPS) do
 		if drop % 4 == 0 and #victims > 0 then
 			local victim = victims[drop // 4 % #victims + 1]
 			local aside = Vector3.new(random:NextNumber(-7, 7), 0, random:NextNumber(-7, 7))
@@ -273,7 +277,10 @@ local function step()
 		local attack = attacks[index]
 		for _, victim in field.GetVictims() do
 			if BossRules.isHit(attack, victim.Position, from, now) then
-				victim.Hurt(getDamage(attack.Kind), getSource(attack, victim.Position, now))
+				victim.Hurt(
+					math.round(getDamage(attack.Kind) * field.Challenge),
+					getSource(attack, victim.Position, now)
+				)
 			end
 		end
 		if now > BossRules.getEnd(attack) then
@@ -294,7 +301,7 @@ local function step()
 		nextAttackAt = now + math.min(busy, 3.4) + random:NextNumber(gap.Min, gap.Max)
 		if turn % #field.Moves == 0 then
 			-- It takes a break, which is everybody's chance.
-			nextAttackAt = now + busy + BossRules.RestSeconds
+			nextAttackAt = now + busy + BossRules.RestSeconds / field.Challenge
 			ReplicatedStorage.RoundState:SetAttribute("BossRestsAt", now + busy)
 		end
 	end
@@ -307,7 +314,7 @@ end
 function Module:Wake(newArena: Arena, name: string, runners: number)
 	Module:Clear()
 	startedWith = math.max(runners, 1)
-	local startingHealth = BossRules.getHealth(startedWith)
+	local startingHealth = BossRules.getHealth(startedWith, newArena.Challenge)
 	arena = newArena
 	health = startingHealth
 	mostHealth = startingHealth

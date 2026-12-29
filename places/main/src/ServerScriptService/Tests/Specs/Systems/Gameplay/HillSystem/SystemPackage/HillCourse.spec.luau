@@ -20,6 +20,15 @@ const VehicleCatalog = require(
 const COURSE = HillCourse.get("SanFrancisco")
 
 describe("HillCourse", function()
+	it("counts winding maps and longer maps as harder than a straight road", function()
+		local straight = HillCourse.getChallenge(HillCourse.get("SunnyPier"), 540)
+		local winding = HillCourse.getChallenge(HillCourse.get("StarfallSteps"), 540)
+		local long = HillCourse.getChallenge(HillCourse.get("SunnyPier"), 900)
+
+		expect(winding).toBeGreaterThan(straight)
+		expect(long).toBeGreaterThan(straight)
+	end)
+
 	it("keeps flower beds clear of haven doors and trail ends", function()
 		local blocked = {}
 		for _, cubby in HillLayout.getCubbies() do

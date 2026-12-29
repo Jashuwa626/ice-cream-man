@@ -7,8 +7,6 @@ const BotServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/BotSystem/SystemPackage/BotServerService"
 )
 const BossFight = require("./BossFight")
-const BossRules =
-	require("@game/ServerScriptService/Modules/Systems/Gameplay/BossSystem/SystemPackage/BossRules")
 const DriverRotation = require("../SystemPackage/DriverRotation")
 const BananaServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/TrapSystem/SystemPackage/BananaServerService"
@@ -72,8 +70,6 @@ const GET_READY_SECONDS = 3
 -- Eight crossings take a bit over a minute of running, so this allows roughly
 -- 13 seconds of hiding at each stop.
 const ROUND_SECONDS = 210
--- The clock from the moment somebody reaches the top and wakes the boss up.
-const BOSS_SECONDS = BossRules.EntranceSeconds + BossRules.FightSeconds
 const DRIVER_RETURN_SECONDS = 10
 -- From the finish line, for the first runner to pick up a launcher.
 const ARMING_SECONDS = 8
@@ -480,8 +476,10 @@ local function playLiveAsync()
 		local isLate = crossedAt ~= nil and os.clock() - crossedAt > ARMING_SECONDS
 		if leader and (isLate or isAnybodyArmed()) then
 			isBossAwake = true
-			endsAt = os.clock() + BOSS_SECONDS
-			RoundServerService:SetPhase("Live", BOSS_SECONDS)
+			-- The clock starts over when somebody reaches the top and wakes the boss up.
+			local seconds = BossFight.getSeconds(mapId)
+			endsAt = os.clock() + seconds
+			RoundServerService:SetPhase("Live", seconds)
 			BossFight.start(mapId)
 		end
 		if BossFight.isWon() then

@@ -65,6 +65,14 @@ const PASSAGE_BONUS = 24
 const ROAD_START = 80
 const ROAD_FINISH = 76
 
+-- What a straight road counts for, and what each thing to steer around adds. An island
+-- takes two turns to get past.
+const STRAIGHT_CHALLENGE = 0.75
+const TURN_CHALLENGE = 0.06
+const ISLAND_TURNS = 2
+const USUAL_LENGTH = 540
+const MOST_CHALLENGE = 2
+
 local Module = {}
 
 -- Studs past the middle of the road that a bed's tip reaches.
@@ -164,6 +172,16 @@ const COURSES: { [string]: Course? } = {
 ]]
 function Module.get(mapId: unknown): Course
 	return if typeof(mapId) == "string" then COURSES[mapId] or OPEN_ROAD else OPEN_ROAD
+end
+
+--[[
+	Returns how hard a map is to climb, where 1 is a road of the usual length with a few
+	turns. Longer and more winding maps have more.
+]]
+function Module.getChallenge(course: Course, length: number): number
+	local turns = #course.Beds + #course.Terraces + #course.Obstacles * ISLAND_TURNS
+	local challenge = (STRAIGHT_CHALLENGE + TURN_CHALLENGE * turns) * length / USUAL_LENGTH
+	return math.min(challenge, MOST_CHALLENGE)
 end
 
 --[[
