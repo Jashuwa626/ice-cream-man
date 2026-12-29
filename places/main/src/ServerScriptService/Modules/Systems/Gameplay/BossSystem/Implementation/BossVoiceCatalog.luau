@@ -18,6 +18,7 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 			"I was MINT to be alone!",
 			"I'm not cold. I'm just fed up.",
 			"Turn that music down!",
+			"That Golden Scoop is older than you!",
 		},
 		Attacks = {
 			Spray = { "Now look! My beard is falling off!", "Icicles! And they're ALL yours!" },
@@ -44,6 +45,7 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 			"Seven seas? I be wantin' seven scoops!",
 			"Yo ho ho and a bottle of fudge!",
 			"Smile, crew! They came to see ME!",
+			"Keep yer paws off me golden booty!",
 		},
 		Attacks = {
 			Cones = { "Fire the GUM-nons!", "Gumballs away!" },
@@ -70,6 +72,7 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 			"Do try to lose with some taste.",
 			"One leg over the other. So must you be. Over.",
 			"How very one flavor of you.",
+			"A heist? In MY castle? Adorable.",
 		},
 		Attacks = {
 			Stripes = { "Chocolate. Vanilla. Strawberry. Checkmate.", "Choose a flavor. Wrong." },
@@ -96,6 +99,7 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 			"I never skip cone day!",
 			"I'm not melting. I'm SHREDDED!",
 			"Hang on. Gotta flex. Okay, we're good!",
+			"I bench the Golden Scoop, bro!",
 		},
 		Attacks = {
 			Cones = { "Spot me, bro! Weights coming down!", "Catch these GAINS!" },
@@ -122,6 +126,7 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 			"My cup is always half melted.",
 			"Don't mind me. I'm just berry sad.",
 			"The stars are nice. They're leaving too.",
+			"The Golden Scoop is all I have left.",
 		},
 		Attacks = {
 			Spray = { "Don't look at me. I'm leaking.", "Watch out for the puddles. Sniff." },

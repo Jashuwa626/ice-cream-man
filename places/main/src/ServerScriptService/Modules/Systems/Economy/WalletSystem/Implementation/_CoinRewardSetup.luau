@@ -55,6 +55,8 @@ const COIN_VALUE = 25
 const HAVEN_REWARD = 60
 const WIN_REWARD = 1000
 const LAUNCH_REWARD = 150
+-- For the coins that burst out of a beaten boss.
+const LOOT_REWARD = 100
 
 const COLLECT_RANGE = 5.5
 const CHECK_SECONDS = 0.1
@@ -154,6 +156,14 @@ local function checkFinish(runner: Runner)
 	end
 end
 
+local function payLoot()
+	for _, runner in RunnerServerService:GetAlive() do
+		if runner.Player and HillLayout.hasCrossed(runner.Root.Position) then
+			award(runner.Player, LOOT_REWARD, "Boss loot!")
+		end
+	end
+end
+
 local function finishGame(player: Player)
 	if not player.Parent then
 		return
@@ -224,6 +234,11 @@ function Module:Init()
 			driver = VehicleServerService:GetDriverPlayer()
 		elseif phase == "Results" then
 			clearCoins()
+		end
+	end)
+	state:GetAttributeChangedSignal("BossStage"):Connect(function()
+		if state:GetAttribute("BossStage") == "Scoop" then
+			payLoot()
 		end
 	end)
 	state:GetAttributeChangedSignal("Outcome"):Connect(function()

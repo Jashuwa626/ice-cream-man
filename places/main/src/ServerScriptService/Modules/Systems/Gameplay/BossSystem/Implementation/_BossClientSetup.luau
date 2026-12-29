@@ -40,6 +40,7 @@ const SettingsClientService = require(
 const SettingsRules = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/SettingsSystem/SystemPackage/SettingsRules"
 )
+const LootClientService = require("../SystemPackage/LootClientService")
 const ShotClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/IntroSystem/SystemPackage/ShotClientService"
 )
@@ -80,8 +81,15 @@ const SHAKE_FADE = 5
 const FOOTSTEP_GAP = 0.45
 -- Everybody up here watches a beaten boss fly away, from this spot off the crest.
 const FLIGHT_EYE = Vector3.new(0, 9, -26)
-const FLIGHT_WATCH_SECONDS = BossRules.FlingAt + BossRules.FlightSeconds + 0.6
+const FLIGHT_WATCH_SECONDS = BossRules.FlingAt + BossRules.FlightSeconds + 0.1
 const FLIGHT_EASE_SECONDS = 0.35
+-- They see the coins gush out before they look up after it.
+const LOOKS_UP = NumberRange.new(1.5, 2.4)
+-- Coins gush out of a beaten boss, then rain from where it left the sky.
+const LOOT_BURSTS = { 50, 34, 26 }
+const LOOT_GAP = 0.32
+const LOOT_RAIN = 60
+const RAIN_HEIGHT = 120
 -- The view closes in on it as it gets smaller.
 const FLIGHT_VIEW = NumberRange.new(26, 70)
 const FLIGHT_TRAIL_SECONDS = 1.6
@@ -143,6 +151,7 @@ local function removeShow()
 	lastAttack = nil
 	isTalking = false
 	BossAttackEffects.clear()
+	LootClientService:Clear()
 end
 
 local function getStage(): BossTypes.Stage?
@@ -337,11 +346,21 @@ local function flingBoss(current: Show)
 			shake(1.6)
 		end
 	end)
+	for burst, count in LOOT_BURSTS do
+		task.delay(BossRules.FlingAt + (burst - 1) * LOOT_GAP, function()
+			if show == current then
+				LootClientService:Burst(HillLayout.BossPosition, count, colors)
+				playSound("Pickup", HillLayout.BossPosition)
+				BurstClientService:Impact(HillLayout.BossPosition, STAR_COLOR, 16)
+			end
+		end)
+	end
 	task.delay(BossRules.FlingAt + BossRules.FlightSeconds, function()
 		local head = current.Bones.Head
 		if show == current and head then
 			BurstClientService:Pop(head.Position, { STAR_COLOR }, 18, 90)
 			playSound("Pop", HillLayout.BossPosition)
+			LootClientService:Rain(RAIN_HEIGHT, LOOT_RAIN, colors)
 		end
 	end)
 end
@@ -595,8 +614,10 @@ local function watchFlight()
 		SceneClientService:SetGuisShown(false)
 	end
 	const flown = math.clamp((age - BossRules.FlingAt) / (BossRules.FlightSeconds * 0.6), 0, 1)
-	camera.FieldOfView = FLIGHT_VIEW.Max + (FLIGHT_VIEW.Min - FLIGHT_VIEW.Max) * flown
-	const goal = CFrame.lookAt(HillLayout.CrestPosition + FLIGHT_EYE, head.Position)
+	const raised = math.clamp((age - LOOKS_UP.Min) / (LOOKS_UP.Max - LOOKS_UP.Min), 0, 1)
+	const target = HillLayout.BossPosition:Lerp(head.Position, raised * raised * (3 - 2 * raised))
+	camera.FieldOfView = FLIGHT_VIEW.Max + (FLIGHT_VIEW.Min - FLIGHT_VIEW.Max) * flown * raised
+	const goal = CFrame.lookAt(HillLayout.CrestPosition + FLIGHT_EYE, target)
 	const share = math.min(age / FLIGHT_EASE_SECONDS, 1)
 	camera.CFrame = camera.CFrame:Lerp(goal, share)
 end

@@ -163,7 +163,7 @@ function Module.build(stage: EndingTypes.Stage): EndingTypes.Scene
 		TitleSeconds = 3.6,
 		Voice = "Victory!",
 		VoiceAt = 0,
-		Caption = if typeof(holder) == "string" then `{holder} won the Golden Scoop!` else nil,
+		Caption = if typeof(holder) == "string" then `{holder} stole the Golden Scoop!` else nil,
 		Update = function(time)
 			local down = MARCH_FROM + time * MARCH_SPEED
 			for _, marcher in marchers do

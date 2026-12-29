@@ -66,11 +66,11 @@ const RAY_CHARGE_SECONDS = 1.2
 const NEEDLE_RESPONSE = 0.2 -- share of the gap closed each frame
 
 const OUTCOME_TEXT: { [string]: string? } = {
-	GoldenScoop = "Runners win the Golden Scoop!",
+	GoldenScoop = "Runners win! They stole the Golden Scoop!",
 	DriverDefeated = "Runners win! The driver got splatted!",
 	DriverLeft = "Runners win! The driver left.",
-	RunnersDown = "Driver wins! Everybody got scooped.",
-	TimeUp = "Driver wins! Time ran out.",
+	RunnersDown = "Driver wins! The Golden Scoop is safe.",
+	TimeUp = "Driver wins! The castle held.",
 }
 
 const DENIED_NEWS_SECONDS = 1.5
@@ -446,7 +446,7 @@ local function getGoalText(phase: unknown, isDriving: boolean, isRunner: boolean
 	end
 	local stage = state:GetAttribute("BossStage")
 	if stage == "Falling" or stage == "Scoop" then
-		return if isRunner then "Grab the Golden Scoop!" else "The boss is down!"
+		return if isRunner then "Grab the Golden Scoop!" else "They got the Golden Scoop!"
 	end
 	local returnsAt = state:GetAttribute("DriverReturnsAt")
 	local isDriver = character ~= nil and not isRunner
@@ -465,19 +465,19 @@ local function getGoalText(phase: unknown, isDriving: boolean, isRunner: boolean
 			return `The castle opens to you in {left}`
 		end
 		return if hunter
-			then "Protect the boss! Run them over!"
-			else "Run them over before they reach the top!"
+			then "Protect the boss and the Golden Scoop!"
+			else "Guard the castle! Run them over!"
 	end
 	if not isRunner then
 		return ""
 	end
 	if character and character:GetAttribute("HasLauncher") then
-		return if stage then "Fight the boss! Keep moving!" else "Blow up the driver!"
+		return if stage then "Beat the boss! It has the Golden Scoop!" else "Blow up the driver!"
 	end
 	local hasWeapon = WeaponCatalog.find(player:GetAttribute("WeaponId")) ~= nil
 	return if hunter
 		then `Grab {if hasWeapon then "your weapon" else "a rocket launcher"} at the castle!`
-		else "Reach the castle and win the Golden Scoop!"
+		else "Break into the castle! Steal the Golden Scoop!"
 end
 
 local function updateTimer(hud: Hud, phase: unknown)

@@ -21,9 +21,12 @@ Module.EmoteTo = 5.8
 Module.TurnedAt = 6.5
 Module.ArrivedAt = 9.3
 Module.RestSeconds = 5 -- after each round of attacks
-Module.FallSeconds = 5
+Module.FallSeconds = 7.2
 Module.FlingAt = 0.55 -- seconds into the fall
 Module.FlightSeconds = 3.2
+-- The prize comes down last, after every coin.
+Module.PrizeDropsAt = 5.2
+Module.PrizeLandsAt = 6.4
 -- After this long the prize goes to the nearest runner.
 Module.ScoopSeconds = 15
 Module.ScoopReach = 8
