@@ -16,6 +16,7 @@ describe("SettingsRules", function()
 			Sounds = 99,
 			IsMusicMuted = "yes",
 			HasVoice = false,
+			TruckSong = 7,
 			Hotbar = string.rep("Banana,", 100),
 		})
 
@@ -26,6 +27,7 @@ describe("SettingsRules", function()
 			HasMatchMusic = false,
 			HasVoice = false,
 			HasCalmCamera = false,
+			TruckSong = "",
 			Hotbar = "",
 		})
 	end)

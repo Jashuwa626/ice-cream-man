@@ -16,6 +16,13 @@ const ModalPanel = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/HudSystem/SystemPackage/ModalPanel"
 )
 const ShopPanel = require("./ShopPanel")
+const SongPicker = require("./_SongPicker")
+const TruckTuneClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/TruckTuneClientService"
+)
+const VehicleCatalog = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleCatalog"
+)
 
 type Item = EquippedItems.Item
 type Slot = {
@@ -152,7 +159,25 @@ local function addCards(slot: Slot, page: Frame)
 		cards[item] = card
 	end
 	addShopCard(slot, list)
+	local songs = if slot.Kind == "Truck" then SongPicker.build(page) else nil
+	-- Only the free truck changes its song.
+	local function refreshSongs()
+		if not songs then
+			return
+		end
+		local truck = EquippedItems.getEquipped(player, "Truck")
+		local hasSongs = truck ~= nil and truck.Id == VehicleCatalog.Default.Id
+		local top = if hasSongs then SongPicker.Height else 0
+		songs.Visible = hasSongs
+		list.Position = UDim2.fromOffset(0, top)
+		list.Size = UDim2.new(1, 0, 1, -top)
+		if not hasSongs then
+			TruckTuneClientService:StopPreview()
+		end
+	end
+	refreshSongs()
 	local connection = player.AttributeChanged:Connect(function()
+		refreshSongs()
 		for item, card in cards do
 			refreshCard(card, item)
 		end
