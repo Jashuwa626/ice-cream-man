@@ -222,6 +222,8 @@ function Module:Spawn(definition: VehicleCatalog.Vehicle, driver: Driver, spot: 
 		LastSlipAt = 0,
 	}
 	model:SetAttribute("DriverUserId", if driver.Player then driver.Player.UserId else 0)
+	-- Rockets lock on to this.
+	chassis:AddTag("RocketTarget")
 	model.Parent = workspace
 	if definition.CannonReloadSeconds then
 		model:SetAttribute("CannonReadyAt", 0)

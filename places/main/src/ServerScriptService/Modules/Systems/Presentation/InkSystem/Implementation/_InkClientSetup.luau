@@ -61,7 +61,7 @@ local function getActors(): { Instance }
 			table.insert(actors, child)
 		elseif child.Name == "Parade" then
 			for _, marcher in child:GetChildren() do
-				if marcher.Name == "Marcher" then
+				if marcher.Name == "Marcher" or ACTORS[marcher.Name] then
 					table.insert(actors, marcher)
 				end
 			end

@@ -24,8 +24,6 @@ type Tile = {
 -- The gadget has its own place in the hotbar.
 const KINDS = { "Suit", "Truck", "Pet", "Move" }
 const TILE_SIZE = 64
--- From the middle of the screen, clear of a full hotbar.
-const OFFSET = 158
 const PANEL_COLOR = Color3.fromRGB(52, 36, 48)
 const GOLD = Color3.fromRGB(255, 205, 84)
 const CREAM = Color3.fromRGB(255, 250, 240)
@@ -165,14 +163,16 @@ local function refresh(tile: Tile, canCelebrate: boolean)
 end
 
 --[[
-	Shows the suit, truck, pet, and move the player has on, left of the hotbar. A tile
-	glows when its item changes, so a purchase shows up at once.
+	Shows the suit, truck, pet, and move the player has on, in the corner on the
+	right. A tile glows when its item changes, so a purchase shows up at once.
 ]]
 function Module.build(gui: ScreenGui): Frame
 	local tray = HudView.createRow("Equipped", gui)
-	tray.AnchorPoint = Vector2.new(1, 1)
-	HudView.fitTownBar(gui, tray, function(scale)
-		tray.Position = UDim2.new(0.5, -OFFSET * scale, 1, -HudView.DockHeight * scale)
+	HudView.fitTownBar(gui, tray)
+	-- On a touch screen the bottom corner belongs to the jump button.
+	HudView.observeTouch(function(hasTouch)
+		tray.AnchorPoint = Vector2.new(1, if hasTouch then 0 else 1)
+		tray.Position = if hasTouch then UDim2.new(1, -12, 0, 6) else UDim2.new(1, -12, 1, -12)
 	end)
 	local tiles: { Tile } = {}
 	for order, kind in KINDS do

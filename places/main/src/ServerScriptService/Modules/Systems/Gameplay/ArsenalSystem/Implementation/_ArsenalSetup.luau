@@ -5,6 +5,7 @@ const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const PickupServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/PickupSystem/SystemPackage/PickupServerService"
 )
+const RocketAim = require("../SystemPackage/RocketAim")
 const RocketServerService = require("../SystemPackage/RocketServerService")
 const RunnerServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/RunnerServerService"
@@ -29,7 +30,19 @@ const GOLDEN_BLAST_RADIUS = 14
 -- takes the same number of rockets.
 const DAMAGE = 1
 
+-- A player who aims this close to a target locks on to it. Their screen does the same.
+const LOCK_ANGLE = math.rad(5)
+
 local Module = {}
+
+-- Bots miss as much as they are meant to, so only a player's rockets follow a target.
+local function findTarget(runner: Runner, origin: Vector3, direction: Vector3): BasePart?
+	if not runner.Player then
+		return nil
+	end
+	local target = RocketAim.choose(origin, direction, RocketAim.getTargets(), LOCK_ANGLE)
+	return if target and RocketAim.canSee(origin, target) then target else nil
+end
 
 local function fire(runner: Runner, direction: Vector3)
 	if not runner.HasLauncher or os.clock() - runner.LastAttackAt < RELOAD_SECONDS then
@@ -37,11 +50,13 @@ local function fire(runner: Runner, direction: Vector3)
 	end
 	runner.LastAttackAt = os.clock()
 	local isGolden = RunnerServerService:IsPowered(runner)
+	local origin = runner.Root.Position + Vector3.yAxis * 2
 	RocketServerService:Fire(
-		runner.Root.Position + Vector3.yAxis * 2 + direction * 2,
+		origin + direction * 2,
 		direction * (if isGolden then GOLDEN_ROCKET_SPEED else ROCKET_SPEED),
 		isGolden,
-		runner.Player
+		runner.Player,
+		findTarget(runner, origin, direction)
 	)
 	RunnerServerService:SetRocketReadyAt(runner, workspace:GetServerTimeNow() + RELOAD_SECONDS)
 end

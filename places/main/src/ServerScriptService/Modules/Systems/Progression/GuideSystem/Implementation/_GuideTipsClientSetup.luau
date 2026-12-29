@@ -10,9 +10,6 @@ const GuideRules = require("../SystemPackage/GuideRules")
 const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
 )
-const HudView = require(
-	"@game/ServerScriptService/Modules/Systems/Presentation/HudSystem/SystemPackage/HudView"
-)
 const playLocalSound = require("@game/ServerScriptService/Modules/Utilities/playLocalSound")
 
 type Bubble = { Frame: Frame, Words: TextLabel }
@@ -25,7 +22,6 @@ const PAPER = Color3.fromRGB(253, 252, 246)
 const INK = Color3.fromRGB(58, 48, 66)
 -- Long enough to read a tip that is done at once.
 const LEAST_SECONDS = 2.5
-const TOUCH_SCALE = 0.8
 const TRAIL_REACH = 3
 const FINISH_CLIMB = HillLayout.RampLength
 
@@ -78,12 +74,6 @@ local function buildAsync(): Bubble
 	words.TextSize = 19
 	words.TextWrapped = true
 	words.Parent = page
-	-- A phone has little room to spare in the middle of a game.
-	local scale = Instance.new("UIScale")
-	scale.Parent = frame
-	HudView.observeTouch(function(hasTouch)
-		scale.Scale = if hasTouch then TOUCH_SCALE else 1
-	end)
 	frame.Visible = false
 	frame.Parent = top
 	return { Frame = frame, Words = words }

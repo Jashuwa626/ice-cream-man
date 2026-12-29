@@ -336,6 +336,18 @@ function Module:Wake(newArena: Arena, name: string, runners: number)
 end
 
 function Module:Fight()
+	local widest: BasePart? = nil
+	for _, part in parts do
+		if part.Name == "BossBody" and part:IsA("BasePart") then
+			if not widest or part.Size.X > widest.Size.X then
+				widest = part
+			end
+		end
+	end
+	if widest then
+		-- Rockets lock on to this.
+		widest:AddTag("RocketTarget")
+	end
 	nextAttackAt = workspace:GetServerTimeNow() + FIRST_ATTACK_SECONDS
 	setStage("Fighting")
 end

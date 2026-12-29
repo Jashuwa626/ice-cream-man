@@ -6,6 +6,7 @@ const RunService = game:GetService("RunService")
 
 const BotDriver = require("./BotDriver")
 const BotProfiles = require("./BotProfiles")
+const BotWardrobe = require("./BotWardrobe")
 const BotWarmup = require("./BotWarmup")
 const HillCourse = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillCourse"
@@ -176,6 +177,8 @@ local favoriteDeck: { BotWarmup.Activity } = {}
 -- Two for each thing in the way between two havens.
 const MOST_STEPS = 4
 
+-- Kept between rounds on purpose.
+local closet: BotWardrobe.Closet = {}
 local takenNames: { [string]: boolean? } = {}
 local driverSkill = BotProfiles.Skills["Regular" :: BotProfiles.SkillName]
 local driver = BotDriver.new(driverSkill)
@@ -1025,37 +1028,35 @@ local function loadTrack(
 	return track
 end
 
+local function buildCharacterAsync(): Model?
+	local outfit = BotWardrobe.dress(closet, random)
+	for _, isPlain in { false, true } do
+		-- Building an avatar can fail when Roblox's avatar service is down, or over a
+		-- single item.
+		local isLoaded, result = pcall(function()
+			return Players:CreateHumanoidModelFromDescriptionAsync(
+				BotWardrobe.describe(outfit, isPlain),
+				Enum.HumanoidRigType.R15
+			)
+		end)
+		if isLoaded then
+			return result :: Model
+		end
+		warn(`Bot runner did not load: {result}`)
+	end
+	return nil
+end
+
 --[[
 	Adds a bot to the runners' team at the base.
 ]]
 function Module:AddRunnerAsync(index: number): boolean
 	assert(botWorld, "SetWorld must run before AddRunnerAsync")
-	local description = Instance.new("HumanoidDescription")
 	local profile = BotProfiles.create(runnerDeck, takenNames, random)
-	local outfit = profile.Outfit
-	description.HeadColor = outfit.Skin
-	description.TorsoColor = outfit.Skin
-	description.LeftArmColor = outfit.Skin
-	description.RightArmColor = outfit.Skin
-	description.LeftLegColor = outfit.Skin
-	description.RightLegColor = outfit.Skin
-	description.HairAccessory = tostring(outfit.Hair)
-	description.Shirt = outfit.Shirt
-	description.Pants = outfit.Pants
-	description.HeightScale = outfit.Height
-
-	local isLoaded, result = pcall(function()
-		return Players:CreateHumanoidModelFromDescriptionAsync(
-			description,
-			Enum.HumanoidRigType.R15
-		)
-	end)
-	-- Building an avatar can fail when Roblox's avatar service is down.
-	if not isLoaded then
-		warn(`Bot runner did not load: {result}`)
+	local character = buildCharacterAsync()
+	if not character then
 		return false
 	end
-	local character = result :: Model
 	character.Name = profile.Name
 	character:PivotTo(CFrame.new(HillLayout.BasePosition + Vector3.new((index - 2.5) * 7, 4, -4)))
 	-- The default Animate and Health scripts expect a player.

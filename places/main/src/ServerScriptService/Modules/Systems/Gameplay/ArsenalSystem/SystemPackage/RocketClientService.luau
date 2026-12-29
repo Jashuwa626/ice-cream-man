@@ -3,6 +3,7 @@
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 
+const RocketAim = require("./RocketAim")
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 
 type Rocket = {
@@ -11,6 +12,7 @@ type Rocket = {
 	Velocity: Vector3,
 	StartedAt: number,
 	SincePuff: number,
+	Target: BasePart?,
 }
 
 const LONGEST_SECONDS = 7
@@ -55,7 +57,13 @@ local function build(isGolden: boolean): { { Part: Part, Offset: CFrame } }
 	return pieces
 end
 
-local function onRocket(id: number, origin: Vector3?, velocity: Vector3?, isGolden: boolean?)
+local function onRocket(
+	id: number,
+	origin: Vector3?,
+	velocity: Vector3?,
+	isGolden: boolean?,
+	target: BasePart?
+)
 	remove(id)
 	if not origin or not velocity then
 		return
@@ -66,6 +74,7 @@ local function onRocket(id: number, origin: Vector3?, velocity: Vector3?, isGold
 		Velocity = velocity,
 		StartedAt = os.clock(),
 		SincePuff = 0,
+		Target = target,
 	}
 	for _, handler in firedHandlers do
 		handler(origin)
@@ -77,6 +86,12 @@ local function update(deltaTime: number)
 		if not rocket or os.clock() - rocket.StartedAt > LONGEST_SECONDS then
 			remove(id)
 			continue
+		end
+		local target = rocket.Target
+		-- The same turn the server gives it.
+		if target and target.Parent then
+			rocket.Velocity =
+				RocketAim.steer(rocket.Velocity, rocket.Position, target.Position, deltaTime)
 		end
 		rocket.Position += rocket.Velocity * deltaTime
 		local spin = CFrame.Angles(0, 0, os.clock() * 9)

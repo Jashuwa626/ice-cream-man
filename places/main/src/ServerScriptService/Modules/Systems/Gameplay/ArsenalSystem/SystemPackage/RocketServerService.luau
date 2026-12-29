@@ -3,6 +3,8 @@
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 
+const RocketAim = require("./RocketAim")
+
 export type Blast = {
 	Position: Vector3,
 	IsGolden: boolean,
@@ -16,6 +18,7 @@ type Rocket = {
 	Travelled: number,
 	IsGolden: boolean,
 	ByPlayer: Player?,
+	Target: BasePart?, -- what it turns toward
 }
 
 const LONGEST_TRIP = 700
@@ -68,6 +71,11 @@ local function step(deltaTime: number)
 	local world = getWorld()
 	for index = #rockets, 1, -1 do
 		local rocket = rockets[index]
+		local target = rocket.Target
+		if target and target.Parent then
+			rocket.Velocity =
+				RocketAim.steer(rocket.Velocity, rocket.Position, target.Position, deltaTime)
+		end
 		local offset = rocket.Velocity * deltaTime
 		local wall = Module:Raycast(rocket.Position, offset)
 		local targetDistance = getTargetDistance(rocket, offset)
@@ -99,7 +107,16 @@ function Module:Raycast(origin: Vector3, offset: Vector3): RaycastResult?
 	return workspace:Raycast(origin, offset, params)
 end
 
-function Module:Fire(origin: Vector3, velocity: Vector3, isGolden: boolean, byPlayer: Player?)
+--[[
+	Fires a rocket, which turns toward its target if it has one.
+]]
+function Module:Fire(
+	origin: Vector3,
+	velocity: Vector3,
+	isGolden: boolean,
+	byPlayer: Player?,
+	target: BasePart?
+)
 	nextId += 1
 	table.insert(rockets, {
 		Id = nextId,
@@ -108,8 +125,9 @@ function Module:Fire(origin: Vector3, velocity: Vector3, isGolden: boolean, byPl
 		Travelled = 0,
 		IsGolden = isGolden,
 		ByPlayer = byPlayer,
+		Target = target,
 	})
-	ReplicatedStorage.Remotes.Rocket:FireAllClients(nextId, origin, velocity, isGolden)
+	ReplicatedStorage.Remotes.Rocket:FireAllClients(nextId, origin, velocity, isGolden, target)
 end
 
 function Module:OnBlast(handler: (blast: Blast) -> ())

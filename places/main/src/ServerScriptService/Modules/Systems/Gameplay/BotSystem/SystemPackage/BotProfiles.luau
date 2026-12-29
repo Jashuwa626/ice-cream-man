@@ -23,15 +23,7 @@ export type Skill = {
 	UltimateChance: number, -- each think with a good moment for it
 }
 
-export type Outfit = {
-	Hair: number,
-	Shirt: number,
-	Pants: number,
-	Skin: Color3,
-	Height: number,
-}
-
-export type Profile = { Name: string, Skill: SkillName, Outfit: Outfit }
+export type Profile = { Name: string, Skill: SkillName }
 
 -- Everybody runs equally fast. Skill is in the choices, so a player can learn
 -- to beat a Pro.
@@ -147,19 +139,6 @@ const NICKNAMES = {
 	"Sage",
 }
 
--- All made by Roblox itself.
-const HAIR =
-	{ 63690008, 451220849, 376548738, 376524487, 451221329, 62234425, 2956239660, 607702162 }
-const SHIRTS = { 607785314, 144076358, 398634295, 382538295 }
-const PANTS = { 382537569, 144076760, 398635338, 398633812 }
-const SKINS = {
-	Color3.fromRGB(255, 219, 188),
-	Color3.fromRGB(234, 184, 146),
-	Color3.fromRGB(204, 142, 105),
-	Color3.fromRGB(160, 95, 53),
-	Color3.fromRGB(105, 64, 40),
-}
-
 const LONGEST_NAME = 20 -- the most Roblox allows
 const EVERY_SKILL: { SkillName } = { "Rookie", "Regular", "Pro" }
 -- One set covers the most bots a round has, so a round has one straggler at most.
@@ -229,13 +208,6 @@ function Module.create(
 	return {
 		Name = name,
 		Skill = Module.drawSkill(deck, random),
-		Outfit = {
-			Hair = pick(HAIR, random),
-			Shirt = pick(SHIRTS, random),
-			Pants = pick(PANTS, random),
-			Skin = pick(SKINS, random),
-			Height = random:NextNumber(0.92, 1.05),
-		},
 	}
 end
 

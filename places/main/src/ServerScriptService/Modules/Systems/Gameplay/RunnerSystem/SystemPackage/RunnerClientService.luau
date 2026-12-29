@@ -57,6 +57,9 @@ local isTriggerHeld = false
 local lastRunner: Humanoid? = nil
 local holdHandlers: { [Action]: ((isHeld: boolean) -> ())? } = {}
 local heldAction: Action? = nil
+local getAssistedAim: (action: Action, root: BasePart) -> Vector3? = function(_action, _root)
+	return nil
+end
 local selected: RunnerItems.ItemName? = nil
 local lastCounts: RunnerItems.Counts = {}
 local order = RunnerItems.readOrder("")
@@ -231,6 +234,14 @@ local function getAim(root: BasePart, camera: Camera): Vector3
 end
 
 --[[
+	Sets what may aim for the player. It returns a direction, or nil to leave the aim
+	to them.
+]]
+function Module:SetAimAssist(handler: (action: Action, root: BasePart) -> Vector3?)
+	getAssistedAim = handler
+end
+
+--[[
 	Asks the server to act toward whatever the player is aiming at.
 ]]
 function Module:Act(action: Action)
@@ -238,7 +249,10 @@ function Module:Act(action: Action)
 	local humanoid = getRunnerHumanoid()
 	local root = humanoid and humanoid.RootPart
 	if camera and root then
-		ReplicatedStorage.Remotes.RunnerAction:FireServer(action, getAim(root, camera))
+		ReplicatedStorage.Remotes.RunnerAction:FireServer(
+			action,
+			getAssistedAim(action, root) or getAim(root, camera)
+		)
 	end
 end
 

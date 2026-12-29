@@ -210,7 +210,7 @@ const STEPS: { Step } = {
 	},
 	{
 		Text = `That's all! Here's {GuideRules.Reward} coins. Tap Play!`,
-		Path = { "HubMenu", "Menu", "Play" },
+		Path = { "HubMenu", "Play" },
 		Begin = ModalPanel.close,
 		IsDone = function()
 			return player:GetAttribute("Activity") ~= "Hub"

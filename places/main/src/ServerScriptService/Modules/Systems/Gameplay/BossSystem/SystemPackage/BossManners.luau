@@ -504,6 +504,25 @@ function Module.getPlain(rig: Rig, now: number): Goal
 end
 
 --[[
+	Moves a boss's pose toward another one. Every part of it chases where it wants to
+	be, so nothing it does ever snaps.
+]]
+function Module.follow(goal: Goal, wanted: Goal, deltaTime: number)
+	local share = 1 - math.exp(-wanted.Haste * deltaTime)
+	goal.Hips = goal.Hips:Lerp(wanted.Hips, share)
+	goal.Lean = goal.Lean:Lerp(wanted.Lean, share)
+	goal.Left = goal.Left:Lerp(wanted.Left, share)
+	goal.Right = goal.Right:Lerp(wanted.Right, share)
+	goal.LeftFoot = goal.LeftFoot:Lerp(wanted.LeftFoot, share)
+	goal.RightFoot = goal.RightFoot:Lerp(wanted.RightFoot, share)
+	goal.Nod += (wanted.Nod - goal.Nod) * share
+	goal.Turn += (wanted.Turn - goal.Turn) * share
+	goal.Tilt += (wanted.Tilt - goal.Tilt) * share
+	goal.Grasp += (wanted.Grasp - goal.Grasp) * share
+	goal.Roar += (wanted.Roar - goal.Roar) * share
+end
+
+--[[
 	Whether one of a boss's thumps falls between two ages of its show.
 ]]
 function Module.isThump(stance: BossTypes.Stance, from: number, to: number): boolean

@@ -31,16 +31,14 @@ export type Acting = {
 	Facing: number, -- radians around, with 0 toward the castle and pi toward the crest
 	HasProp: boolean,
 	IsWalking: boolean,
+	Spin: number, -- radians, backward around its middle
+	IsGone: boolean,
 }
 
 const IDLE_SECONDS = 6
 const REST_SECONDS = 7
 const SIT_SECONDS = 1.1
-const DAZE_SECONDS = 3.4 -- on its throne, before it gets up
 const STEPS_LENGTH = 18 -- studs in front of the throne that lead up to it
-const STROLL_SPEED = 13
-const STROLL_WIDTH = 24 -- studs either side of the middle
-const STROLL_LENGTH = 26
 const WATCH_TURN = 0.65 -- of the way is the head's, and the rest the chest's
 
 local Module = {}
@@ -208,24 +206,30 @@ local function actEntrance(acting: Acting, rig: Rig, moment: Moment, marks: Mark
 	end
 end
 
--- From its throne to the middle of the floor, and then around it for as long as
--- anybody watches.
-local function stroll(acting: Acting, rig: Rig, moment: Moment, marks: Marks)
-	local studs = moment.Age * STROLL_SPEED
-	local start = marks.Middle - Vector3.zAxis * 14
-	local path = start - marks.Throne
-	acting.IsWalking = true
-	walk(acting.Goal, rig, studs, moment.Now)
-	if studs < path.Magnitude then
-		acting.Place = getGround(marks, marks.Throne + path.Unit * studs)
+-- The last rocket throws it off its throne and into the sky, head over heels.
+local function flyOff(acting: Acting, rig: Rig, moment: Moment, marks: Marks)
+	local goal = acting.Goal
+	local flight = moment.Age - BossRules.FlingAt
+	local tumble = moment.Now * 13
+	goal.Left = rig.Shoulder + Vector3.new(18, 16 + math.sin(tumble) * 10, -6)
+	goal.Right = rig.Shoulder + Vector3.new(18, 16 - math.sin(tumble) * 10, -6)
+	goal.Nod = 0.3
+	goal.Roar = 1
+	goal.Haste = 20
+	if flight < 0 then
+		-- Held for a breath, bent over the blast.
+		sit(goal, rig, moment.Now)
+		goal.Lean = Vector3.new(0.3, 0, math.sin(moment.Now * 60) * 0.05)
+		goal.Nod = 0.3
+		goal.Roar = 1
 		return
 	end
-	local angle = (studs - path.Magnitude) / ((STROLL_WIDTH + STROLL_LENGTH) / 2)
-	local middle = start + Vector3.zAxis * STROLL_LENGTH
-	acting.Place = middle
-		+ Vector3.new(math.sin(angle) * STROLL_WIDTH, 0, -math.cos(angle) * STROLL_LENGTH)
-	local along = Vector3.new(math.cos(angle) * STROLL_WIDTH, 0, math.sin(angle) * STROLL_LENGTH)
-	acting.Facing = math.atan2(-along.X, -along.Z)
+	local share = math.min(flight / BossRules.FlightSeconds, 1)
+	-- Fast off its seat, then easing out as it shrinks into the sky.
+	local eased = 1 - (1 - share) ^ 1.3
+	acting.Place = marks.Throne + Vector3.new(30, 380, -300) * eased
+	acting.Spin = flight * 7
+	acting.IsGone = share >= 1
 end
 
 --[[
@@ -247,6 +251,8 @@ function Module.act(rig: Rig, moment: Moment, marks: Marks): Acting
 		Facing = math.pi,
 		HasProp = false,
 		IsWalking = false,
+		Spin = 0,
+		IsGone = false,
 	}
 	local manners = BossManners.get(rig.Stance)
 	local watch = moment.Heading
@@ -261,22 +267,15 @@ function Module.act(rig: Rig, moment: Moment, marks: Marks): Acting
 	elseif moment.Stage == "Entrance" then
 		actEntrance(acting, rig, moment, marks)
 		watch = 0
-	elseif moment.Stage == "Scoop" then
-		stroll(acting, rig, moment, marks)
+	elseif moment.Stage == "Falling" then
+		flyOff(acting, rig, moment, marks)
 		watch = 0
+	elseif moment.Stage == "Scoop" then
+		acting.IsGone = true
 	else
 		acting.Place = marks.Throne
 		sit(goal, rig, now)
-		if moment.Stage == "Falling" then
-			-- It reels in its seat, and then goes for a walk.
-			local daze = 1 - ease((moment.Age - DAZE_SECONDS) / 0.8)
-			goal.Left = mix(goal.Left, rig.Shoulder + Vector3.new(16, 18, -10), daze)
-			goal.Right = mix(goal.Right, Vector3.new(4, rig.Neck.Y + 8, rig.Neck.Z - 12), daze)
-			goal.Lean = Vector3.new(math.sin(now * 5) * 0.1, 0, math.sin(now * 3.4) * 0.22) * daze
-			goal.Tilt = math.sin(now * 4.4) * 0.3 * daze
-			goal.Roar = 0.6 * daze
-			watch = 0
-		elseif moment.IsResting then
+		if moment.IsResting then
 			acting.HasProp = true
 			manners.Rest(goal, rig, now)
 			watch *= 0.3

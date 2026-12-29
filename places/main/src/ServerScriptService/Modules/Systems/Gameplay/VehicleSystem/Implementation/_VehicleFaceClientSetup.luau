@@ -233,6 +233,13 @@ local function update(_time: number, deltaTime: number)
 	if driven then
 		updateFace(driven, deltaTime)
 	end
+	-- One that plays in a scene after a match.
+	local parade = workspace:FindFirstChild("Parade")
+	local actor = parade and parade:FindFirstChild("Truck")
+	local acting = if actor and actor:IsA("Model") then getFace(actor, false) else nil
+	if acting then
+		updateFace(acting, deltaTime)
+	end
 	for _, model in CollectionService:GetTagged(DISPLAY_TAG) do
 		local face = if model:IsA("Model") then getFace(model, true) else nil
 		if face and (face.Chassis.Position - eye).Magnitude < FARTHEST then
