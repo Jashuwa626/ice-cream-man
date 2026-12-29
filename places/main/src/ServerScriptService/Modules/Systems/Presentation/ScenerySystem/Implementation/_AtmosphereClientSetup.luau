@@ -132,15 +132,17 @@ const GLOOM = {
 	-- The light comes from behind the runners, onto the front of the castle.
 	ClockTime = 16.2,
 	Latitude = 90,
-	Brightness = 1.15, -- a share of the map's own
+	Brightness = 1, -- a share of the map's own
 	Ambient = Color3.fromRGB(150, 140, 160),
 	OutdoorAmbient = Color3.fromRGB(196, 184, 202),
-	AirColor = Color3.fromRGB(196, 150, 190),
-	AirDecay = Color3.fromRGB(112, 72, 128),
-	Density = 0.26,
-	Haze = 1.7,
+	AirColor = Color3.fromRGB(162, 116, 196),
+	AirDecay = Color3.fromRGB(98, 62, 146),
+	Density = 0.32,
+	Haze = 2.4,
 	Tint = Color3.fromRGB(255, 246, 250),
 }
+const CLOUDS = Color3.fromRGB(235, 240, 245)
+const GLOOMY_CLOUDS = Color3.fromRGB(190, 150, 214)
 const GLOOM_SECONDS = 1.6
 const CHECK_SECONDS = 0.05
 const HUB_REACH = 1500
@@ -197,10 +199,11 @@ local function mix(look: Look, share: number): Look
 	mixed.Haze = look.Haze + (GLOOM.Haze - look.Haze) * share
 	mixed.Glare = look.Glare * (1 - share)
 	mixed.Tint = look.Tint:Lerp(GLOOM.Tint, share)
-	if share > 0.5 then
+	-- A night map keeps its stars, under the brighter ground light.
+	if share > 0.5 and look.Sky ~= "Starry" then
 		mixed.ClockTime = GLOOM.ClockTime
 		mixed.Latitude = GLOOM.Latitude
-		mixed.Sky = "Ashy"
+		mixed.Sky = nil
 	end
 	return mixed
 end
@@ -236,6 +239,7 @@ local function show(look: Look)
 	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
 	if clouds then
 		clouds.Enabled = look.Sky ~= "Starry"
+		clouds.Color = CLOUDS:Lerp(GLOOMY_CLOUDS, gloom)
 	end
 	local air = Lighting:FindFirstChildOfClass("Atmosphere")
 	if air then

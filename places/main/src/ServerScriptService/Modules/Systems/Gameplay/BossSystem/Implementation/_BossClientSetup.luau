@@ -5,14 +5,17 @@ const Players = game:GetService("Players")
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 
+const BossActor = require("../SystemPackage/BossActor")
 const BossAttackEffects = require("./BossAttackEffects")
 const BossBarView = require("../SystemPackage/BossBarView")
 const BossCatalog = require("./BossCatalog")
-const BossModelBuilder = require("../SystemPackage/BossModelBuilder")
-const BossPose = require("../SystemPackage/BossPose")
+const BossManners = require("../SystemPackage/BossManners")
+const BossProps = require("../SystemPackage/BossProps")
+const BossRules = require("../SystemPackage/BossRules")
 const BossSculpture = require("../SystemPackage/BossSculpture")
 const BossSpeech = require("../SystemPackage/BossSpeech")
 const BossSpeechView = require("../SystemPackage/BossSpeechView")
+const BossThrone = require("../SystemPackage/BossThrone")
 const BossTypes = require("../SystemPackage/BossTypes")
 const BossVoiceCatalog = require("./BossVoiceCatalog")
 const BurnTitleClientService = require(
@@ -36,35 +39,62 @@ const ShotClientService = require(
 const SpectateClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/SpectateSystem/SystemPackage/SpectateClientService"
 )
+const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 const playSound = require("@game/ServerScriptService/Modules/Utilities/playSound")
 
 type Shot = ShotClientService.Shot
+type Bones = { [string]: CFrame }
 
-const TITLE_AT = 3.9
+-- A boss as this player sees it.
+type Show = {
+	Hill: Instance,
+	Look: BossTypes.Look,
+	Boss: BossSculpture.Boss,
+	Prop: BossProps.Prop,
+	Throne: Model,
+	Block: BasePart, -- keeps runners from walking through its boots
+	GetLine: (BossSpeech.Fight) -> BossSpeech.Line?,
+	Goal: BossManners.Goal,
+	Facing: number,
+	Bones: Bones, -- in the world, after the last frame
+	Stage: BossTypes.Stage?,
+	HasProp: boolean,
+}
+
+const TITLE_AT = 2.5
 const TITLE_SECONDS = 2.9
 const TURN_RESPONSE = 2
+const FACING_RESPONSE = 6
 const MOST_TURN = 0.7
 const HURT_SECONDS = 0.35
 const TRAIL_RESPONSE = 2.4
 const SHAKE_FADE = 5
-const SPLASH_GAP = 0.12
 const GROWL_GAP = NumberRange.new(9, 15)
+const FOOTSTEP_GAP = 0.45
+const FOOTSTEP_REACH = 130
+const SMOKE_REACH = 11
+const BLOCK_SIZE = Vector3.new(26, 30, 16)
+-- Around a match, whenever there is a map to stand on.
+const WAITING_PHASES: { [unknown]: boolean? } = {
+	Intro = true,
+	GetReady = true,
+	HeadStart = true,
+	Live = true,
+	Results = true,
+}
 
 local Module = {}
 
 local player = Players.LocalPlayer
-local boss: BossModelBuilder.Boss? = nil
-local look: BossTypes.Look? = nil
-local isSculpted = false
+local show: Show? = nil
 local lastAttack: BossTypes.Attack? = nil
-local getLine: ((BossSpeech.Fight) -> BossSpeech.Line?)? = nil
 local isTalking = false
 local heading = 0
 local hurtAt = 0
 local trailShare = 1
-local splashedAt = 0
 local growlAt = 0
-local hasRoared = false
+local steppedAt = 0
+local shownAge = 0
 local shakeAmount = 0
 local random = Random.new()
 
@@ -83,103 +113,144 @@ local function shake(amount: number)
 	end
 end
 
-local function removeBoss()
-	if boss then
-		boss.Model:Destroy()
+local function removeShow()
+	if show then
+		show.Boss.Model:Destroy()
+		show.Prop.Model:Destroy()
+		show.Throne:Destroy()
+		show.Block:Destroy()
 	end
-	boss = nil
+	show = nil
 	lastAttack = nil
-	getLine = nil
 	isTalking = false
 	BossAttackEffects.clear()
 end
 
-local function getMapId(): unknown
-	local hill = workspace:FindFirstChild("Hill")
-	return hill and hill:GetAttribute("MapId")
+local function getStage(): BossTypes.Stage?
+	local state = ReplicatedStorage.RoundState
+	local stage = state:GetAttribute("BossStage")
+	if typeof(stage) == "string" then
+		return stage :: BossTypes.Stage
+	end
+	return if WAITING_PHASES[state:GetAttribute("Phase")] then "Waiting" else nil
 end
 
-local function getShots(): { Shot }
-	local crest = HillLayout.CrestPosition
-	local foot = HillLayout.BossPosition
-	local face = if look and isSculpted then look.Rig.Jaw.Y else 46
+local function buildShow(hill: Instance, bar: BossBarView.BossBar): Show
+	local mapId = hill:GetAttribute("MapId")
+	local look = BossCatalog.get(mapId)
+	local boss = BossSculpture.build(look)
+	boss.Model.Parent = workspace
+	local throne =
+		BossThrone.build(look, CFrame.new(HillLayout.ThronePosition) * CFrame.Angles(0, math.pi, 0))
+	throne.Parent = workspace
+	local block = Shapes.block(
+		"BossBlock",
+		BLOCK_SIZE,
+		CFrame.new(HillLayout.BossMiddle + Vector3.yAxis * BLOCK_SIZE.Y / 2),
+		Color3.new(1, 1, 1),
+		{ Transparency = 1 }
+	)
+	block.CastShadow = false
+	block.Parent = workspace
+	BossBarView.setBoss(bar, look)
+	heading = 0
+	trailShare = 1
 	return {
-		-- Low over the castle floor, as something stirs in the moat.
+		Hill = hill,
+		Look = look,
+		Boss = boss,
+		Prop = BossProps.build(look),
+		Throne = throne,
+		Block = block,
+		GetLine = BossSpeech.new(BossVoiceCatalog.get(mapId)),
+		Goal = BossManners.getPlain(look.Rig, 0),
+		Facing = math.pi,
+		Bones = {},
+		HasProp = false,
+	}
+end
+
+local function getShots(rig: BossTypes.Rig): { Shot }
+	local middle = HillLayout.BossMiddle
+	local throne = HillLayout.ThronePosition
+	local face = (rig.Leg + BossRules.AnkleHeight + rig.Jaw.Y) * BossRules.Scale
+	return {
+		-- Up from its boots, while it minds its own business.
 		{
-			Seconds = 2.6,
+			Seconds = BossRules.EmoteFrom,
 			FieldOfView = 62,
-			From = { Eye = crest + Vector3.new(-26, 7, -34), Target = foot + Vector3.new(0, 10, 0) },
-			To = { Eye = crest + Vector3.new(-18, 6, -48), Target = foot + Vector3.new(0, 38, 0) },
-		},
-		-- Right up at the face for the roar.
-		{
-			Seconds = 2.7,
-			FieldOfView = 58,
 			From = {
-				Eye = foot + Vector3.new(34, face - 12, 76),
-				Target = foot + Vector3.new(0, face, 0),
+				Eye = middle + Vector3.new(-20, 4, 44),
+				Target = middle + Vector3.new(0, face * 0.35, 0),
 			},
 			To = {
-				Eye = foot + Vector3.new(14, face - 8, 54),
-				Target = foot + Vector3.new(0, face + 6, 0),
+				Eye = middle + Vector3.new(-15, 9, 52),
+				Target = middle + Vector3.new(0, face * 0.8, 0),
 			},
 		},
-		-- Back to the gate, for how big it is.
+		-- Close enough to see its face as it shows off.
 		{
-			Seconds = 1.7,
-			FieldOfView = 72,
-			From = { Eye = crest + Vector3.new(0, 10, -40), Target = foot + Vector3.new(0, 44, 0) },
-			To = { Eye = crest + Vector3.new(0, 16, 14), Target = foot + Vector3.new(0, 40, 0) },
+			Seconds = BossRules.EmoteTo - BossRules.EmoteFrom,
+			FieldOfView = 52,
+			From = {
+				Eye = middle + Vector3.new(22, face - 6, 66),
+				Target = middle + Vector3.new(0, face - 7, 0),
+			},
+			To = {
+				Eye = middle + Vector3.new(9, face - 9, 58),
+				Target = middle + Vector3.new(0, face - 6, 0),
+			},
+		},
+		-- After it, as it walks away.
+		{
+			Seconds = BossRules.ArrivedAt - BossRules.EmoteTo,
+			FieldOfView = 64,
+			From = {
+				Eye = middle + Vector3.new(-32, 12, 44),
+				Target = middle + Vector3.new(0, face * 0.7, 0),
+			},
+			To = {
+				Eye = middle + Vector3.new(-24, 18, 14),
+				Target = throne + Vector3.new(0, face * 0.6, 0),
+			},
+		},
+		-- And how it sits down.
+		{
+			Seconds = BossRules.EntranceSeconds - BossRules.ArrivedAt,
+			FieldOfView = 60,
+			From = {
+				Eye = throne + Vector3.new(16, 22, 92),
+				Target = throne + Vector3.new(0, 28, 0),
+			},
+			To = {
+				Eye = throne + Vector3.new(8, 24, 82),
+				Target = throne + Vector3.new(0, 30, 0),
+			},
 		},
 	}
 end
 
-local function playEntranceAsync()
-	if not isAtGame() then
-		return
-	end
-	local state = ReplicatedStorage.RoundState
-	local name = state:GetAttribute("BossName")
+local function playEntranceAsync(look: BossTypes.Look)
 	SceneClientService:SetGuisShown(false)
 	task.delay(TITLE_AT, function()
-		if typeof(name) == "string" and state:GetAttribute("BossStage") == "Rising" then
-			BurnTitleClientService:ShowAsync(string.upper(name), TITLE_SECONDS, isCalm())
+		if getStage() == "Entrance" then
+			BurnTitleClientService:ShowAsync(string.upper(look.Name), TITLE_SECONDS, isCalm())
 		end
 	end)
-	ShotClientService:PlayAsync(getShots(), isCalm())
+	ShotClientService:PlayAsync(getShots(look.Rig), isCalm())
 	SceneClientService:ReturnCamera()
 	SceneClientService:SetGuisShown(true)
 end
 
-local function onStageChanged(bar: BossBarView.BossBar)
-	local stage = ReplicatedStorage.RoundState:GetAttribute("BossStage")
-	if stage == nil then
-		removeBoss()
-		return
-	end
-	if not boss then
-		local newLook = BossCatalog.get(getMapId())
-		look = newLook
-		getLine = BossSpeech.new(BossVoiceCatalog.get(getMapId()))
-		local sculpted = BossSculpture.build(newLook)
-		isSculpted = sculpted ~= nil
-		local newBoss = sculpted or BossModelBuilder.build(newLook)
-		newBoss.Model.Parent = workspace
-		boss = newBoss
-		heading = 0
-		trailShare = 1
-		hasRoared = false
-		BossBarView.setBoss(bar, newLook)
-	end
-	if stage == "Rising" then
-		task.spawn(playEntranceAsync)
+local function onStageChanged(newShow: Show, stage: BossTypes.Stage, age: number)
+	newShow.Block.CanCollide = stage == "Waiting"
+	if stage == "Entrance" and age < 1 then
+		task.spawn(playEntranceAsync, newShow.Look)
 	elseif stage == "Fighting" then
 		growlAt = os.clock() + random:NextNumber(GROWL_GAP.Min, GROWL_GAP.Max)
 	elseif stage == "Falling" then
 		BossAttackEffects.clear()
-		playSound("BossGrowl", HillLayout.BossPosition + Vector3.yAxis * 50)
-	elseif stage == "Scoop" then
-		removeBoss()
+		playSound("BossGrowl", HillLayout.BossPosition)
 	end
 end
 
@@ -193,66 +264,144 @@ local function getHeadingGoal(): number
 			and character:GetAttribute("IsRunner")
 		then root.Position
 		else camera.CFrame.Position
-	local offset = watched - HillLayout.BossPosition
+	local offset = watched - HillLayout.BossMiddle
 	return math.clamp(math.atan2(offset.X, offset.Z), -MOST_TURN, MOST_TURN)
 end
 
--- What it throws up as it comes out of the moat, and as it melts back into it.
-local function splash(bossLook: BossTypes.Look, reach: number)
-	if os.clock() - splashedAt < SPLASH_GAP then
-		return
-	end
-	splashedAt = os.clock()
-	local angle = random:NextNumber(0, math.pi * 2)
-	local spot = HillLayout.BossPosition
-		+ Vector3.new(math.cos(angle) * reach, 4, math.sin(angle) * reach * 0.6)
-	BurstClientService:Pop(spot, bossLook.Scoops, 5, 18)
-	shake(0.35)
+local function getResponse(rate: number, deltaTime: number): number
+	return 1 - math.exp(-rate * deltaTime)
 end
 
-local function updateBoss(deltaTime: number)
-	local state = ReplicatedStorage.RoundState
-	local stage = state:GetAttribute("BossStage")
-	local stageAt = state:GetAttribute("BossStageAt")
-	if not boss or not look or typeof(stageAt) ~= "number" or typeof(stage) ~= "string" then
+-- Every part of a boss chases where it wants to be, so nothing it does ever snaps.
+local function followGoal(goal: BossManners.Goal, wanted: BossManners.Goal, deltaTime: number)
+	local share = getResponse(wanted.Haste, deltaTime)
+	goal.Hips = goal.Hips:Lerp(wanted.Hips, share)
+	goal.Lean = goal.Lean:Lerp(wanted.Lean, share)
+	goal.Left = goal.Left:Lerp(wanted.Left, share)
+	goal.Right = goal.Right:Lerp(wanted.Right, share)
+	goal.LeftFoot = goal.LeftFoot:Lerp(wanted.LeftFoot, share)
+	goal.RightFoot = goal.RightFoot:Lerp(wanted.RightFoot, share)
+	goal.Nod += (wanted.Nod - goal.Nod) * share
+	goal.Turn += (wanted.Turn - goal.Turn) * share
+	goal.Tilt += (wanted.Tilt - goal.Tilt) * share
+	goal.Roar += (wanted.Roar - goal.Roar) * share
+end
+
+local function smokeProp(current: Show)
+	for _, bone in current.Prop.Poofs do
+		local place = current.Bones[bone]
+		if place then
+			BurstClientService:Smoke(place.Position, SMOKE_REACH)
+			playSound("Pop", place.Position)
+		end
+	end
+end
+
+local function movePieces(current: Show)
+	local parts: { BasePart } = {}
+	local cframes: { CFrame } = {}
+	local function add(pieces: { BossSculpture.Piece })
+		for _, piece in pieces do
+			local bone = current.Bones[piece.Bone]
+			local offset = piece.Offset
+			table.insert(parts, piece.Part)
+			table.insert(cframes, bone * (offset.Rotation + offset.Position * BossRules.Scale))
+		end
+	end
+	add(current.Boss.Pieces)
+	if current.HasProp then
+		add(current.Prop.Pieces)
+	end
+	workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+local function stepLoudly(place: Vector3)
+	if os.clock() - steppedAt < FOOTSTEP_GAP then
 		return
 	end
-	local now = workspace:GetServerTimeNow()
-	local age = now - stageAt
-	heading += (getHeadingGoal() - heading) * (1 - math.exp(-TURN_RESPONSE * deltaTime))
-	if stage == "Rising" then
-		if age > 0.4 and age < 3.6 then
-			splash(look, 24)
+	steppedAt = os.clock()
+	local gap = (workspace.CurrentCamera.CFrame.Position - place).Magnitude
+	shake(0.4 * math.clamp(1 - gap / FOOTSTEP_REACH, 0, 1))
+	playSound("Land", place)
+end
+
+local function playMoments(current: Show, stage: BossTypes.Stage, age: number)
+	local rig: BossTypes.Rig = current.Look.Rig
+	if stage == "Entrance" then
+		local shown = age - BossRules.EmoteFrom
+		if BossManners.isThump(rig.Stance, shownAge, shown) then
+			shake(1.1)
+			playSound("BossSlam", HillLayout.BossMiddle)
+			BurstClientService:Smoke(HillLayout.BossMiddle + Vector3.yAxis * 2, SMOKE_REACH)
 		end
-		if age > BossPose.RoarFrom and not hasRoared then
-			hasRoared = true
-			playSound("BossRoar", HillLayout.BossPosition + Vector3.yAxis * 50)
+		if shownAge < 2 and shown >= 2 then
+			playSound("BossRoar", HillLayout.BossMiddle + Vector3.yAxis * 40)
 		end
-		shake(BossPose.getRoar(age) * 0.7)
-	elseif stage == "Falling" then
-		splash(look, 26)
+		shownAge = shown
 	elseif stage == "Fighting" and os.clock() > growlAt then
 		growlAt = os.clock() + random:NextNumber(GROWL_GAP.Min, GROWL_GAP.Max)
-		playSound("BossGrowl", HillLayout.BossPosition + Vector3.yAxis * 50)
+		playSound("BossGrowl", HillLayout.BossPosition)
 	end
-	local moment: BossPose.Moment = {
-		Stage = stage :: BossTypes.Stage,
+end
+
+local function updateBoss(current: Show, stage: BossTypes.Stage, deltaTime: number)
+	local state = ReplicatedStorage.RoundState
+	local stageAt = state:GetAttribute("BossStageAt")
+	local now = workspace:GetServerTimeNow()
+	local age = if typeof(stageAt) == "number" then now - stageAt else 0
+	if current.Stage ~= stage then
+		current.Stage = stage
+		onStageChanged(current, stage, age)
+	end
+	heading += (getHeadingGoal() - heading) * getResponse(TURN_RESPONSE, deltaTime)
+	playMoments(current, stage, age)
+
+	local restsAt = state:GetAttribute("BossRestsAt")
+	local rig = current.Look.Rig
+	local acting = BossActor.act(rig, {
+		Stage = stage,
 		Age = age,
 		Now = now,
 		Attack = lastAttack,
 		Heading = heading,
 		HurtShare = math.clamp(1 - (os.clock() - hurtAt) / HURT_SECONDS, 0, 1),
 		IsTalking = isTalking,
-	}
-	local pose = if isSculpted then BossSculpture.getPose(look, moment) else BossPose.get(moment)
-	local root = CFrame.new(HillLayout.BossPosition) * CFrame.Angles(0, math.pi, 0)
-	local parts: { BasePart } = table.create(#boss.Pieces)
-	local cframes: { CFrame } = table.create(#boss.Pieces)
-	for _, piece in boss.Pieces do
-		table.insert(parts, piece.Part)
-		table.insert(cframes, root * pose[piece.Bone] * piece.Offset)
+		IsResting = typeof(restsAt) == "number"
+			and now > restsAt
+			and now < restsAt + BossRules.RestSeconds - 0.4,
+	}, { Middle = HillLayout.BossMiddle, Throne = HillLayout.ThronePosition })
+	followGoal(current.Goal, acting.Goal, deltaTime)
+	-- The short way around.
+	local turn = (acting.Facing - current.Facing + math.pi) % (math.pi * 2) - math.pi
+	current.Facing += turn * getResponse(FACING_RESPONSE, deltaTime)
+	if acting.IsWalking then
+		stepLoudly(acting.Place)
 	end
-	workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
+
+	local bones = BossSculpture.getBones(rig, current.Goal)
+	if current.Prop.Move then
+		current.Prop.Move(bones, now)
+	end
+	local root = CFrame.new(acting.Place) * CFrame.Angles(0, current.Facing, 0)
+	for name, bone in bones do
+		current.Bones[name] = root * (bone.Rotation + bone.Position * BossRules.Scale)
+	end
+	if acting.HasProp ~= current.HasProp then
+		current.HasProp = acting.HasProp
+		current.Prop.Model.Parent = if acting.HasProp then workspace else nil
+		smokeProp(current)
+	end
+	movePieces(current)
+end
+
+local function getSource(cast: BossTypes.Cast): Vector3
+	local bone = if show then show.Bones[if cast == "Throw" then "RightHand" else "Head"] else nil
+	if not bone then
+		return HillLayout.BossPosition
+	end
+	-- From the eyes, or off the top of the head.
+	local lift = if cast == "Glare" then 5 elseif cast == "Shake" then 12 else 0
+	return (bone * CFrame.new(0, lift, if cast == "Glare" then -7 else 0)).Position
 end
 
 local function updateBar(bar: BossBarView.BossBar, deltaTime: number)
@@ -280,7 +429,7 @@ local function updateSpeech(bubble: BossSpeechView.SpeechBubble)
 	local health = state:GetAttribute("BossHealth")
 	local most = state:GetAttribute("BossMaxHealth")
 	if
-		not getLine
+		not show
 		or typeof(stage) ~= "string"
 		or typeof(stageAt) ~= "number"
 		or typeof(health) ~= "number"
@@ -290,7 +439,7 @@ local function updateSpeech(bubble: BossSpeechView.SpeechBubble)
 		return
 	end
 	local now = workspace:GetServerTimeNow()
-	local line = getLine({
+	local line = show.GetLine({
 		Stage = stage :: BossTypes.Stage,
 		StageAt = stageAt,
 		Now = now,
@@ -319,29 +468,34 @@ function Module:Start()
 		bar.Gui.Enabled = true
 		local bubble = BossSpeechView.build(bar.Gui:FindFirstChild("Holder") :: Frame)
 		BossAttackEffects.setShake(shake)
-		state:GetAttributeChangedSignal("BossStage"):Connect(function()
-			onStageChanged(bar)
-		end)
+		BossAttackEffects.setSource(getSource)
 		state:GetAttributeChangedSignal("BossHealth"):Connect(function()
-			if state:GetAttribute("BossStage") == "Fighting" and look then
+			if state:GetAttribute("BossStage") == "Fighting" and show then
 				hurtAt = os.clock()
 				local spot = HillLayout.BossPosition
-					+ Vector3.new(random:NextNumber(-12, 12), random:NextNumber(20, 55), 20)
-				BurstClientService:Pop(spot, look.Scoops, 8, 12)
+					+ Vector3.new(random:NextNumber(-10, 10), random:NextNumber(-12, 12), 12)
+				BurstClientService:Pop(spot, show.Look.Scoops, 8, 10)
 			end
 		end)
 		ReplicatedStorage.Remotes.BossAttack.OnClientEvent:Connect(
 			function(attack: BossTypes.Attack)
 				lastAttack = attack
-				if boss and look then
-					BossAttackEffects.add(attack, look)
+				if show then
+					BossAttackEffects.add(attack, show.Look)
 				end
 			end
 		)
-		-- Joining in the middle of a fight.
-		onStageChanged(bar)
 		RunService.PreRender:Connect(function(deltaTime: number)
-			updateBoss(deltaTime)
+			local hill = workspace:FindFirstChild("Hill")
+			local stage = if hill and isAtGame() then getStage() else nil
+			if show and (not stage or show.Hill ~= hill) then
+				removeShow()
+			end
+			if hill and stage then
+				local current = show or buildShow(hill, bar)
+				show = current
+				updateBoss(current, stage :: BossTypes.Stage, deltaTime)
+			end
 			BossAttackEffects.update(workspace:GetServerTimeNow())
 			updateBar(bar, deltaTime)
 			updateSpeech(bubble)

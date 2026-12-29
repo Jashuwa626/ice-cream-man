@@ -9,6 +9,10 @@ const FONT = Enum.Font.FredokaOne
 const DOZE_SECONDS = 2.4
 const SAY_SECONDS = 2.6
 const SAY_RANGE = 170
+const SMOKE = Color3.fromRGB(255, 255, 255)
+const SMOKE_SHADE = Color3.fromRGB(214, 220, 236)
+const SMOKE_PUFFS = 13
+const SMOKE_SECONDS = 0.85
 
 local Module = {}
 
@@ -47,6 +51,44 @@ function Module:Pop(position: Vector3, colors: { Color3 }, count: number, reach:
 		):Play()
 		task.delay(seconds * 0.5, function()
 			TweenService:Create(blob, TweenInfo.new(seconds * 0.5), { Size = Vector3.one * 0.05 })
+				:Play()
+		end)
+	end
+end
+
+--[[
+	Puffs up a white cloud of smoke that hides whatever comes or goes inside it.
+]]
+function Module:Smoke(position: Vector3, reach: number)
+	for index = 1, SMOKE_PUFFS do
+		local direction = random:NextUnitVector()
+		local size = reach * random:NextNumber(0.7, 1.15)
+		local shade = SMOKE:Lerp(SMOKE_SHADE, (index % 3) / 2)
+		local start = position + direction * reach * 0.15
+		local puff = Shapes.puff("Smoke", Vector3.one * size * 0.5, CFrame.new(start), shade)
+		show(puff, SMOKE_SECONDS)
+		TweenService:Create(
+			puff,
+			TweenInfo.new(0.18, Enum.EasingStyle.Back),
+			{ Size = Vector3.one * size, Position = position + direction * reach * 0.55 }
+		):Play()
+		task.delay(0.22, function()
+			TweenService
+				:Create(
+					puff,
+					TweenInfo.new(
+						SMOKE_SECONDS - 0.22,
+						Enum.EasingStyle.Quad,
+						Enum.EasingDirection.Out
+					),
+					{
+						Size = Vector3.one * size * 0.3,
+						Position = position
+							+ direction * reach * 1.15
+							+ Vector3.yAxis * reach * 0.4,
+						Transparency = 1,
+					}
+				)
 				:Play()
 		end)
 	end

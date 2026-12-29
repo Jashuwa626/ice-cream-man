@@ -144,6 +144,11 @@ local function updateExtras(model: Model, chassis: BasePart, speed: number, isDi
 		-- Blinking in the last two seconds tells runners when to charge.
 		local isBlink = secondsLeft < 2 and math.floor(secondsLeft * 5) % 2 == 0
 		shield.Transparency = if isShown and not isBlink then SHIELD_TRANSPARENCY else 1
+		-- An outline around the truck would go around a bubble nobody can see.
+		local mesh = shield:FindFirstChildOfClass("SpecialMesh")
+		if mesh then
+			mesh.Scale = if isShown then Vector3.one else Vector3.zero
+		end
 	end
 end
 

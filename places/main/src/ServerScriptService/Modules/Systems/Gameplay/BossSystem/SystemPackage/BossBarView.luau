@@ -1,6 +1,5 @@
 --!strict
 
-const BossModelBuilder = require("./BossModelBuilder")
 const BossSculpture = require("./BossSculpture")
 const BossTypes = require("./BossTypes")
 const ModelPicture = require("@game/ServerScriptService/Modules/Utilities/ModelPicture")
@@ -17,7 +16,7 @@ export type BossBar = {
 
 -- The health is a stack of bars, each with its own color, and the one on top drains
 -- first.
-const LAYERS = 6
+const LAYERS = 3
 const COLORS = {
 	Color3.fromRGB(226, 52, 60),
 	Color3.fromRGB(240, 124, 40),
@@ -153,7 +152,7 @@ function Module.setBoss(bar: BossBar, look: BossTypes.Look)
 	if old then
 		old:Destroy()
 	end
-	local model = (BossSculpture.build(look, true) or BossModelBuilder.build(look, true)).Model
+	local model = BossSculpture.build(look, true).Model
 	local picture = ModelPicture.add(model, Vector3.new(-0.3, 0.02, -1), 0.8, bar.Portrait)
 	picture.Size = UDim2.fromScale(1, 1)
 end

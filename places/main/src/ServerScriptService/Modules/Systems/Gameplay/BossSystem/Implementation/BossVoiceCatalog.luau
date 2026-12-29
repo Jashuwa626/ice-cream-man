@@ -16,9 +16,9 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 			"Turn that music down!",
 		},
 		Attacks = {
-			Cones = { "Take your cones and GO HOME!", "Heads up! Or don't. See if I care!" },
+			Spray = { "Now look! My beard is falling off!", "Icicles! And they're ALL yours!" },
 			Slam = { "Quit stomping! That's MY job!", "Down in front!" },
-			Beam = { "Hold still! I'm being MINT to you!", "Get out of my light!" },
+			Cones = { "Take my chips and GO HOME!", "Heads up! Or don't. See if I care!" },
 		},
 		Hurts = {
 			"Hey! That was my good chocolate chip!",
@@ -39,8 +39,8 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 			"Smile, crew! They came to see ME!",
 		},
 		Attacks = {
-			Cones = { "Fire the CONE-nons!", "Cones away!" },
-			Slam = { "All hands on DESSERT!", "Mind the splash, matey!" },
+			Cones = { "Fire the GUM-nons!", "Gumballs away!" },
+			Spray = { "Watch this one, crew! No hands!", "Scoops for everybody!" },
 			Beam = { "Feel the FREEZE, landlubbers!", "Chill out! That be an order!" },
 		},
 		Hurts = {
@@ -54,17 +54,17 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 	SanFrancisco = {
 		Opening = "Ah, guests. I planned for you three flavors ago.",
 		Taunts = {
-			"Chocolate. Vanilla. Strawberry. Checkmate.",
+			"I have read how this ends.",
 			"You eat it straight from the tub. I can tell.",
 			"It is all going according to flan.",
 			"Do try to lose with some taste.",
-			"I only use a very small spoon.",
+			"One leg over the other. So must you be. Over.",
 			"How very one flavor of you.",
 		},
 		Attacks = {
-			Cones = { "Something from the top shelf.", "You will want to move. Too late." },
-			Slam = { "Allow me to break the ice.", "Watch your step. I did." },
+			Stripes = { "Chocolate. Vanilla. Strawberry. Checkmate.", "Choose a flavor. Wrong." },
 			Beam = { "Let me highlight your mistake.", "Do hold still. It is neater." },
+			Cones = { "I only use a very small spoon.", "You will want to move. Too late." },
 		},
 		Hurts = {
 			"Impossible. I accounted for rockets.",
@@ -85,9 +85,9 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 			"Hang on. Gotta flex. Okay, we're good!",
 		},
 		Attacks = {
-			Cones = { "Spot me, bro! Cones coming down!", "Catch these GAINS!" },
+			Cones = { "Spot me, bro! Weights coming down!", "Catch these GAINS!" },
 			Slam = { "LEG DAY!", "One more rep!" },
-			Beam = { "Feel the BURN!", "That's called CARDIO, bro!" },
+			Spray = { "Hair flip! Feel the BURN!", "Free samples, bro! They're HOT!" },
 		},
 		Hurts = {
 			"Bro! Not the hair!",
@@ -108,9 +108,9 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 			"The stars are nice. They're leaving too.",
 		},
 		Attacks = {
-			Cones = { "Even my cones fall down. Typical.", "Watch out. Or don't. Sigh." },
+			Spray = { "Don't look at me. I'm leaking.", "Watch out for the puddles. Sniff." },
+			Beam = { "My cloud wants to meet you.", "It only rains on people I know." },
 			Slam = { "Sorry about the floor.", "Everything cracks in the end." },
-			Beam = { "This is the brightest I've ever been.", "It won't last. Nothing does." },
 		},
 		Hurts = {
 			"Ow. I was expecting that.",
@@ -131,9 +131,10 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 			"Somebody hold my cape!",
 		},
 		Attacks = {
-			Cones = { "Off with their CONES!", "A gift from your king!" },
-			Slam = { "Dance on my royal floor!", "The kingdom trembles!" },
+			Spray = { "Behold! My royal SPRINKLES!", "Do NOT touch the hair!" },
+			Cones = { "Off with their CHERRIES!", "A gift from your king!" },
 			Beam = { "Bask in my glow, peasants!", "Behold! ME!" },
+			Slam = { "Dance on my royal floor!", "The kingdom trembles!" },
 		},
 		Hurts = {
 			"You DARE dent the crown?",

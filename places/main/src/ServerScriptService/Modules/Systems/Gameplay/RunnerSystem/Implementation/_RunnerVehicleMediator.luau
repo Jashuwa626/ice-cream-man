@@ -18,6 +18,9 @@ const VehicleServerService = require(
 type Runner = RunnerServerService.Runner
 
 const HIT_COOLDOWN = 1
+-- Safe for as long as a survivor tumbles, and this long back on their feet.
+const SAFE_ON_FEET_SECONDS = 0.25
+const TUMBLE_SECONDS = 1
 const MIN_DAMAGE = 5
 -- A bump slows the truck before its speed is read here, so a hit counts the
 -- fastest it went over this long.
@@ -150,7 +153,12 @@ local function strikeRunner(runner: Runner, chassis: Part, topSpeed: number, sla
 	local aside = right * (if math.abs(offset) > 0.12 then math.sign(offset) else toMiddle)
 	RunnerServerService:Launch(
 		runner,
-		velocity * THROW_SHARE + aside * THROW_ASIDE + Vector3.yAxis * THROW_LIFT
+		velocity * THROW_SHARE + aside * THROW_ASIDE + Vector3.yAxis * THROW_LIFT,
+		TUMBLE_SECONDS
+	)
+	RunnerServerService:Shield(
+		runner,
+		RunnerServerService:GetStunSeconds(runner, TUMBLE_SECONDS) + SAFE_ON_FEET_SECONDS
 	)
 	ReplicatedStorage.Remotes.Effect:FireAllClients("Hit", runner.Root.Position)
 end

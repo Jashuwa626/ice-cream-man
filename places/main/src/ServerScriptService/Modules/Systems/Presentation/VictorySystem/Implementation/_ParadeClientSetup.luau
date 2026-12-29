@@ -42,7 +42,12 @@ const SpectateClientService = require(
 const loopSound = require("@game/ServerScriptService/Modules/Utilities/loopSound")
 
 type Shot = ShotClientService.Shot
-type Marcher = { Model: Model, Offset: Vector3, Height: number }
+type Marcher = {
+	Model: Model,
+	Offset: Vector3,
+	Height: number,
+	Shoulder: Instance?, -- the joint of the arm it waves with
+}
 
 -- Together with the fades this fills the seconds _RoundSetup leaves for it.
 const MARCH_SECONDS = 12.6
@@ -58,7 +63,7 @@ const TITLE_SECONDS = 3.6
 const CONFETTI_GAP = 0.5
 const WALK_ANIMATION = "rbxassetid://507777826"
 const HOLD_ANIMATION = "rbxassetid://507768375"
-const WAVE_ANIMATION = "rbxassetid://507770239"
+const WAVE_SPEED = 9
 
 local Module = {}
 
@@ -101,8 +106,8 @@ local function dressMarcher(model: Model)
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BaseScript") or descendant:IsA("Model") or descendant:IsA("Sound") then
 			descendant:Destroy()
-		elseif descendant:IsA("Motor6D") then
-			descendant.Enabled = true
+		elseif descendant:IsA("Motor6D") or descendant:IsA("AnimationConstraint") then
+			(descendant :: any).Enabled = true
 		elseif descendant:IsA("BasePart") then
 			descendant.CanCollide = false
 			descendant.CanQuery = false
@@ -163,15 +168,25 @@ local function gatherMarchers(stage: Instance): { Marcher }
 			others += 1
 			local side = if others % 2 == 0 then 1 else -1
 			offset = Vector3.new(side * 5, 0, -2 - 5 * ((others - 1) // 2))
-			playTrack(animator, WAVE_ANIMATION, Enum.AnimationPriority.Action)
 		end
 		table.insert(marchers, {
 			Model = model,
 			Offset = offset,
 			Height = humanoid.HipHeight + root.Size.Y / 2,
+			Shoulder = if isHolder then nil else model:FindFirstChild("RightShoulder", true),
 		})
 	end
 	return marchers
+end
+
+-- An emote would stop their legs, so the wave goes on top of the walk.
+local function wave(marchers: { Marcher }, time: number)
+	for index, marcher in marchers do
+		if marcher.Shoulder then
+			local swing = math.sin(time * WAVE_SPEED + index * 1.7) * 0.35
+			(marcher.Shoulder :: any).Transform = CFrame.Angles(math.rad(168), 0, 0.3 + swing)
+		end
+	end
 end
 
 local function fillCrowd(stage: Instance)
@@ -218,11 +233,36 @@ local function getShots(): { Shot }
 	}
 end
 
-local function hideTruck()
+-- The truck, and whoever drove it. They are still up there after it blows up.
+local function gatherHidden(): { Instance }
+	local hidden: { Instance } = {}
 	local truck = workspace:FindFirstChild("Truck")
-	for _, part in if truck then truck:GetDescendants() else {} do
-		if part:IsA("BasePart") or part:IsA("Decal") then
-			part.LocalTransparencyModifier = 1
+	if truck then
+		table.insert(hidden, truck)
+	end
+	for _, other in Players:GetPlayers() do
+		local character = other.Character
+		local isInRound = other:GetAttribute("Activity") == "Round"
+		if character and isInRound and not character:GetAttribute("IsRunner") then
+			table.insert(hidden, character)
+		end
+	end
+	for _, model in hidden do
+		model:SetAttribute("IsOffstage", true)
+	end
+	return hidden
+end
+
+-- The camera scripts keep showing a player their own character, so this has to run on
+-- every frame.
+local function setHidden(models: { Instance }, isHidden: boolean)
+	for _, model in models do
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") or part:IsA("Decal") then
+				(part :: any).LocalTransparencyModifier = if isHidden then 1 else 0
+			elseif part:IsA("LayerCollector") then
+				part.Enabled = not isHidden
+			end
 		end
 	end
 end
@@ -257,13 +297,14 @@ local function playAsync()
 	stage.Parent = workspace
 	local marchers = gatherMarchers(stage)
 	fillCrowd(stage)
-	hideTruck()
+	local hidden = gatherHidden()
 	local cheer = loopSound("Crowd", SoundService)
 	local startedAt = os.clock()
 	local confettiAt = 0
 	local march = RunService.PreRender:Connect(function()
 		local time = os.clock() - startedAt
 		local down = MARCH_FROM + time * MARCH_SPEED
+		setHidden(hidden, true)
 		for _, marcher in marchers do
 			local spot = getRoad(marcher.Offset.X, down + marcher.Offset.Z)
 			local ground = Vector3.new(spot.X, findGround(spot) + marcher.Height, spot.Z)
@@ -279,6 +320,10 @@ local function playAsync()
 			end
 		end
 	end)
+	-- After the walk has set every joint for this frame.
+	local waving = RunService.PreSimulation:Connect(function()
+		wave(marchers, os.clock() - startedAt)
+	end)
 	fade(cover, 1, FADE_SECONDS)
 	AnnouncerClientService:Say("Victory!")
 	task.spawn(function()
@@ -293,8 +338,10 @@ local function playAsync()
 	end)
 	task.delay(MARCH_SECONDS - LAST_FADE_SECONDS, fade, cover, 0, LAST_FADE_SECONDS)
 	ShotClientService:PlayAsync(getShots(), isStill)
+	SceneClientService:ReturnCamera()
 
 	march:Disconnect()
+	waving:Disconnect()
 	CrowdClientService:Clear()
 	stage:Destroy()
 	TweenService:Create(cheer, TweenInfo.new(1), { Volume = 0 }):Play()
@@ -304,6 +351,10 @@ local function playAsync()
 	local blackSince = os.clock()
 	while isAtGame() and os.clock() - blackSince < LONGEST_BLACK_SECONDS do
 		task.wait()
+	end
+	setHidden(hidden, false)
+	for _, model in hidden do
+		model:SetAttribute("IsOffstage", nil)
 	end
 	SceneClientService:SetGuisShown(true)
 	fade(cover, 1, FADE_SECONDS)

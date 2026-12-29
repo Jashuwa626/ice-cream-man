@@ -1,25 +1,54 @@
 --!strict
 
 export type Stage =
-	"Rising" -- the entrance, while everybody is held still
-	| "Fighting"
+	"Waiting" -- in the middle of the castle floor, before anybody is armed
+	| "Entrance" -- the scene that shows who it is, while everybody is held still
+	| "Fighting" -- from its throne
 	| "Falling"
 	| "Scoop" -- the prize waits for a runner
 
-export type AttackKind = "Cones" | "Beam" | "Slam"
+export type AttackKind = "Cones" | "Beam" | "Slam" | "Spray" | "Stripes"
+
+-- What a boss does with its body to start an attack.
+export type Cast = "Throw" | "Shake" | "Stomp" | "Pound" | "Snap" | "Glare" | "Point" | "Weep"
+
+-- What an attack throws, or what a beam comes out of.
+export type Missile =
+	"Chip"
+	| "Icicle"
+	| "Gumball"
+	| "Scoop"
+	| "Spoon"
+	| "Weight"
+	| "Fudge"
+	| "Tear"
+	| "Cherry"
+	| "Sprinkle"
+	| "Sky"
+	| "Eyes"
+	| "Cloud"
+
+export type Move = {
+	Kind: AttackKind,
+	Cast: Cast,
+	Missile: Missile?,
+}
 
 export type Attack = {
 	Kind: AttackKind,
+	Cast: Cast,
+	Missile: Missile?,
 	StartsAt: number, -- workspace server time of the first warning
-	-- Where cones land. A beam goes from the first spot to the second. A slam
-	-- cracks the floor open from the first spot to each of the others.
+	-- Where cones and sprayed drops land. A beam goes from the first spot to the
+	-- second. A slam cracks the floor open from the first spot to each of the others.
+	-- Stripes are the middles of the lanes hit first. The lanes between them follow.
 	Spots: { Vector3 },
 }
 
 export type Stance = "Grump" | "Showman" | "Schemer" | "Flexer" | "Moper" | "Tyrant"
 
--- The joints of a sculpted boss, from the middle of its foot, as tools/bosses made
--- them. The front is along -Z.
+-- The joints of a sculpted boss, from between its hips, as tools/bosses made them.
+-- The front is along -Z.
 export type Rig = {
 	Meshes: string, -- the folder of its meshes
 	Stance: Stance,
@@ -28,6 +57,9 @@ export type Rig = {
 	Fore: number,
 	Neck: Vector3,
 	Jaw: Vector3,
+	Hip: number, -- from the middle to each leg
+	Leg: number, -- how long a whole leg is
+	LegWidth: number,
 	Body: { Vector2 }, -- balls that stop rockets: height, and width
 }
 
@@ -36,18 +68,23 @@ export type Look = {
 	Rig: Rig,
 	Scoops: { Color3 }, -- bottom, middle, and head
 	Sauce: Color3,
-	Arm: Color3,
+	Boot: Color3,
 	Waffle: Color3,
 	Eye: Color3,
-	Mouth: Color3,
 	Sprinkles: { Color3 },
-	Topper: "Cherry" | "Anchor" | "Trolley" | "Volcano" | "Laurel" | "Crown",
+	Moves: { Move }, -- in order, with a rest after the last one
 }
 
 export type Voice = {
 	Opening: string,
 	Taunts: { string },
-	Attacks: { Cones: { string }, Slam: { string }, Beam: { string } },
+	Attacks: {
+		Cones: { string }?,
+		Beam: { string }?,
+		Slam: { string }?,
+		Spray: { string }?,
+		Stripes: { string }?,
+	},
 	Hurts: { string }, -- as it falls past three quarters, half, and a quarter
 	Defeat: string,
 }

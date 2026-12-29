@@ -64,10 +64,11 @@ function Module.new(voice: BossTypes.Voice): (Fight) -> Line?
 		if attack and attack ~= seenAttack then
 			seenAttack = attack
 			local seed = attack.StartsAt * 10
+			local lines = voice.Attacks[attack.Kind]
 			-- A line for every other attack leaves room for the taunts.
-			attackLine = if math.floor(seed) % 2 == 0
+			attackLine = if lines and math.floor(seed) % 2 == 0
 				then {
-					Text = pick(voice.Attacks[attack.Kind], seed / 2),
+					Text = pick(lines, seed / 2),
 					StartsAt = attack.StartsAt,
 				}
 				else nil

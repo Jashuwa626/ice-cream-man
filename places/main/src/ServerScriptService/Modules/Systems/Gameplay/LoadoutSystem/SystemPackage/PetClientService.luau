@@ -287,7 +287,11 @@ local function updateFollower(
 	local petId = owner:GetAttribute("PetId")
 	local character = getCharacter(owner)
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	local isShown = typeof(petId) == "string" and root ~= nil and not root:IsA("Seat")
+	local isOffstage = character ~= nil and character:GetAttribute("IsOffstage") == true
+	local isShown = typeof(petId) == "string"
+		and root ~= nil
+		and not root:IsA("Seat")
+		and not isOffstage
 	local follower = followers[owner]
 	if follower and (not isShown or follower.PetId ~= petId) then
 		dismiss(owner)
