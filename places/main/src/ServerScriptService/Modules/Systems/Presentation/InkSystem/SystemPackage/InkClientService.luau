@@ -123,7 +123,7 @@ local function sortSome(sheet: Sheet, budget: number): number
 	return budget
 end
 
-local function draw(wanted: { [Instance]: number? })
+local function draw(wanted: { [Instance]: number })
 	local free: { Highlight } = {}
 	for model, pen in pens do
 		if not wanted[model] then
@@ -153,9 +153,9 @@ local function draw(wanted: { [Instance]: number? })
 end
 
 -- Returns everything that gets a line, with how see-through the line is.
-local function getWanted(): { [Instance]: number? }
+local function getWanted(): { [Instance]: number }
 	local view = workspace.CurrentCamera.CFrame
-	local wanted: { [Instance]: number? } = {}
+	local wanted: { [Instance]: number } = {}
 	local count = 0
 	for _, actor in getActors() do
 		local place = if actor:IsA("Model") then actor:GetPivot().Position else view.Position
