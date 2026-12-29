@@ -196,9 +196,10 @@ local function buildPlungerBlaster(cframe: CFrame): Model
 	addNut(add, barrel * CFrame.new(0, 0, -1.85), 1.6, 0.5, YELLOW)
 	addEyes(add, barrel * CFrame.new(0, 0.95, -1.5), 0.5, 0.34)
 	add.Block(Vector3.new(0.9, 0.5, 0.7), CFrame.new(0.55, 2, 0.8), PURPLE)
-	add.Column(0.46, 1.5, facing(Vector3.new(1.45, 2, -2.7)), WOOD, Enum.Material.Wood)
+	add.Column(0.46, 1.5, facing(Vector3.new(1.45, 2, -2.7)), WOOD, Enum.Material.Wood).Name =
+		"Plunger"
 	add.Column(1.5, 0.5, facing(Vector3.new(1.45, 2, -3.4)), RED).Name = "Plunger"
-	add.Column(2.2, 0.5, facing(Vector3.new(1.45, 2, -3.85)), RED)
+	add.Column(2.2, 0.5, facing(Vector3.new(1.45, 2, -3.85)), RED).Name = "Plunger"
 	return model
 end
 

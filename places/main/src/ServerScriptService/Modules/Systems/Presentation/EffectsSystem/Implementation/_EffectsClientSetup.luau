@@ -52,6 +52,8 @@ const HONKS: { [string]: string? } = {
 const TRUCK_SMOKE = 16 -- studs
 const TURBO_PUFFS = 7
 const TURBO_PUFF_SECONDS = 0.08
+-- One more rocket finishes a truck with less health than this.
+const WEAK_TRUCK = 34
 const HIT_WORDS = { "BONK!", "SPLAT!", "BOING!", "SQUISH!" }
 
 local Module = {}
@@ -74,10 +76,6 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 		BurstClientService:Word(position + Vector3.yAxis * 5, "SQUEAK!", PINK, 1.7)
 		SceneryClientService:Jiggle(position, 3, 70)
 		VehicleWobbleClientService:Kick(5)
-	end,
-	GrappleMiss = function(position)
-		playSound("Pop", position)
-		BurstClientService:Pop(position, { WHITE }, 5, 3)
 	end,
 	Heal = function(position)
 		playSound("Bubble", position)
@@ -105,8 +103,9 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 	ArmorHit = function(position)
 		playSound("Bonk", position)
 		local truck = workspace:FindFirstChild("Truck")
-		local left = truck and truck:GetAttribute("Armor")
-		local word = if typeof(left) == "number" and left > 1 then `{left} MORE!` else "ONE MORE!"
+		local health = truck and truck:GetAttribute("Health")
+		local isWeak = typeof(health) == "number" and health < WEAK_TRUCK
+		local word = if isWeak then "ONE MORE!" else "CRUNCH!"
 		BurstClientService:Word(position + Vector3.yAxis * 9, word, YELLOW, 1.4)
 		VehicleWobbleClientService:Kick(6)
 	end,
@@ -307,6 +306,9 @@ function Module:Init()
 		playSound("Launch", position)
 		playSound("Pop", position)
 		BurstClientService:Word(position, "THWOP!", YELLOW, 0.9)
+	end)
+	GrappleClientService:OnRetracted(function(position)
+		playSound("Pop", position)
 	end)
 	RollClientService:OnRolled(function(character)
 		local root = character:FindFirstChild("HumanoidRootPart")

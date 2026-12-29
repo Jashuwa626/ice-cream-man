@@ -88,6 +88,9 @@ type Hud = {
 	Timer: TextLabel,
 	Goal: TextLabel,
 	Status: TextLabel,
+	Truck: Frame,
+	TruckFill: Frame,
+	TruckNumber: TextLabel,
 	Health: Frame,
 	HealthFill: Frame,
 	HealthNumber: TextLabel,
@@ -144,11 +147,15 @@ local function build(): Hud
 	news.LayoutOrder = 4
 	news.Visible = false
 	local water, waterNeedle = HudView.createWaterGauge(left)
-	water.LayoutOrder = 3
+	water.LayoutOrder = 4
 	local status = HudView.createLabel("Status", 18, left)
 	status.LayoutOrder = 1
 	local health, healthFill, healthNumber = HudView.createHealthBar(left)
 	health.LayoutOrder = 2
+	-- Everybody sees how the truck holds up, its driver included.
+	local truckBar, truckFill, truckNumber = HudView.createHealthBar(left)
+	truckBar.Name = "Truck"
+	truckBar.LayoutOrder = 3
 	local items = Hotbar.build(bottom)
 	items.LayoutOrder = 2
 	HudView.fitTownBar(gui, bottom)
@@ -196,6 +203,9 @@ local function build(): Hud
 		Timer = timer,
 		Goal = goal,
 		Status = status,
+		Truck = truckBar,
+		TruckFill = truckFill,
+		TruckNumber = truckNumber,
 		Health = health,
 		HealthFill = healthFill,
 		HealthNumber = healthNumber,
@@ -574,6 +584,19 @@ local function updateUltimate(
 	showCooldown(button, skill.ButtonName or skill.Name, source, clock)
 end
 
+local function updateTruckBar(hud: Hud, truck: Instance?)
+	local health = truck and truck:GetAttribute("Health")
+	local most = truck and truck:GetAttribute("MaxHealth")
+	local isKnown = typeof(health) == "number" and typeof(most) == "number"
+	hud.Truck.Visible = isKnown
+	if isKnown then
+		local share = math.clamp((health :: number) / (most :: number), 0, 1)
+		hud.TruckFill.Size = UDim2.fromScale(share, 1)
+		hud.TruckFill.BackgroundColor3 = if share > 0.34 then PINK else RED
+		hud.TruckNumber.Text = `Truck {math.ceil(health :: number)}`
+	end
+end
+
 local function updateRunner(hud: Hud, character: Model?, humanoid: Humanoid?)
 	hud.Health.Visible = humanoid ~= nil
 	local hasTouch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
@@ -722,10 +745,10 @@ local function update(hud: Hud)
 		local alive = state:GetAttribute("RunnersAlive") or 0
 		local total = state:GetAttribute("RunnersTotal") or 0
 		local truck = workspace:FindFirstChild("Truck")
-		local armor = truck and truck:GetAttribute("Armor") or 0
-		local runners = `Runners {alive}/{total}`
-		local hearts = string.rep("\u{2665}", armor)
-		hud.Status.Text = if truck then `{runners}   Truck {hearts}` else runners
+		hud.Status.Text = `Runners {alive}/{total}`
+		updateTruckBar(hud, truck)
+	else
+		hud.Truck.Visible = false
 	end
 
 	updateDriver(hud, isDriving, phase == "Live" and isPlaying)

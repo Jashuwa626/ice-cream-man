@@ -36,6 +36,7 @@ const GRAPPLE_RANGE = 58
 const GRAPPLE_SLACK = 6
 const SHORTEST_PULL = 4
 const WALL_SLACK = 0.5
+const FAINTEST = 0.5 -- a wall more see-through than this looks like thin air
 const GRAPPLE_COOLDOWN = 1.2
 const SQUEAKINATOR_HITS = 2
 const ZAPPER_SHOTS = 2
@@ -59,12 +60,14 @@ local function getHillParams(): RaycastParams
 	local hill = workspace:FindFirstChild("Hill")
 	params.FilterDescendantsInstances = if hill then { hill } else {}
 	params.RespectCanCollide = true
+	-- Walls that only stop the truck are open to a plunger.
+	params.CollisionGroup = "Runner"
 	return params
 end
 
 -- Clients have the lamps, hydrants, and the rest of the scenery to themselves, so
 -- the shooter says where the plunger stuck. Everything after that is decided here.
-local function grapple(player: Player, point: unknown)
+local function grapple(player: Player, point: unknown, isStuck: unknown)
 	local runner = RunnerServerService:Find(player)
 	local now = os.clock()
 	if
@@ -80,21 +83,23 @@ local function grapple(player: Player, point: unknown)
 	end
 	local origin = runner.Root.Position + Vector3.yAxis * 2
 	local offset = point - origin
-	local target: Vector3 = point
-	if offset.Magnitude > 1 then
-		local reach = math.min(offset.Magnitude + WALL_SLACK, GRAPPLE_RANGE + GRAPPLE_SLACK)
-		local wall = workspace:Raycast(origin, offset.Unit * reach, getHillParams())
-		target = if wall then wall.Position else origin + offset.Unit * reach
-	end
-	local landing = HillFooting.findLanding(runner.Root.Position, target)
-	local isTooFar = offset.Magnitude > GRAPPLE_RANGE + GRAPPLE_SLACK
-	if isTooFar or not landing or (landing - runner.Root.Position).Magnitude < SHORTEST_PULL then
-		-- A miss costs nothing, or thumbs on a phone would waste the lot.
-		ReplicatedStorage.Remotes.Effect:FireAllClients("GrappleMiss", target)
+	if offset.Magnitude < 0.1 or offset.Magnitude > GRAPPLE_RANGE + GRAPPLE_SLACK then
 		return
 	end
 	lastGrappleAt[runner] = now
-	RunnerServerService:SetGrappleShots(runner, runner.GrappleShots - 1)
+	local reach = offset.Unit * (offset.Magnitude + WALL_SLACK)
+	local wall = workspace:Raycast(origin, reach, getHillParams())
+	local target = if wall then wall.Position else point
+	local isThinAir = isStuck ~= true
+		or wall ~= nil and (wall.Instance :: BasePart).Transparency > FAINTEST
+	local landing = if isThinAir then nil else HillFooting.findLanding(runner.Root.Position, target)
+	if landing and (landing - runner.Root.Position).Magnitude < SHORTEST_PULL then
+		landing = nil
+	end
+	-- A miss costs nothing, or thumbs on a phone would waste the lot.
+	if landing then
+		RunnerServerService:SetGrappleShots(runner, runner.GrappleShots - 1)
+	end
 	ReplicatedStorage.Remotes.RunnerGrapple:FireAllClients(runner.Character, target, landing)
 end
 
