@@ -266,38 +266,6 @@ function Module.lightSlot(slot: TextButton, isLit: boolean)
 end
 
 --[[
-	Creates a health bar and returns it with its fill and its number.
-]]
-function Module.createHealthBar(parent: Instance): (Frame, Frame, TextLabel)
-	local bar = Instance.new("Frame")
-	bar.Name = "Health"
-	bar.Size = UDim2.fromOffset(240, 26)
-	bar.BackgroundColor3 = PANEL_COLOR
-	bar.BackgroundTransparency = 0.2
-	bar.BorderSizePixel = 0
-	addCorner(bar, 13)
-
-	local fill = Instance.new("Frame")
-	fill.Name = "Fill"
-	fill.Size = UDim2.fromScale(1, 1)
-	fill.BorderSizePixel = 0
-	addCorner(fill, 13)
-	fill.Parent = bar
-
-	local number = Instance.new("TextLabel")
-	number.Name = "Number"
-	number.Size = UDim2.fromScale(1, 1)
-	number.BackgroundTransparency = 1
-	number.Font = FONT
-	number.TextSize = 18
-	number.TextColor3 = TEXT_COLOR
-	number.TextStrokeTransparency = 0.4
-	number.Parent = bar
-	bar.Parent = parent
-	return bar, fill, number
-end
-
---[[
 	Creates a fuel-style dial that reads E to F, and returns it with its needle.
 	The needle turns by its Rotation, from -GaugeSweep at E to GaugeSweep at F.
 ]]

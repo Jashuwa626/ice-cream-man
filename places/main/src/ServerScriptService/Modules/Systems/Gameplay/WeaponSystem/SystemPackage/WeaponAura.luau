@@ -5,7 +5,7 @@ const SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 const RIGHT_PARTS = { "RightUpperArm", "RightLowerArm", "RightUpperLeg", "RightLowerLeg" }
 const LEFT_PARTS = { "LeftUpperArm", "LeftLowerArm", "LeftUpperLeg", "LeftLowerLeg" }
 const CORE_PARTS = { "UpperTorso", "Head" }
-const BODY_RATE = 15
+const BODY_RATE = 11
 const BLADE_RATE = 26
 
 export type Aura = {
@@ -34,7 +34,7 @@ local function addFlames(aura: Aura, parent: Instance, color: Color3, size: numb
 		NumberSequenceKeypoint.new(0.3, size),
 		NumberSequenceKeypoint.new(1, 0),
 	})
-	emitter.Transparency = fade(0.3)
+	emitter.Transparency = fade(0.5)
 	emitter.Lifetime = NumberRange.new(0.45, 0.8)
 	emitter.Speed = NumberRange.new(0.6, 1.6)
 	emitter.Acceleration = Vector3.new(0, 7, 0)

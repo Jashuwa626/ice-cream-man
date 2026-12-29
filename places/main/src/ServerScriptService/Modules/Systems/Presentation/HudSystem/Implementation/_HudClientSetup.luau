@@ -9,6 +9,7 @@ const UserInputService = game:GetService("UserInputService")
 const Hotbar = require("./_Hotbar")
 const HudView = require("../SystemPackage/HudView")
 const ModalPanel = require("../SystemPackage/ModalPanel")
+const VitalsView = require("../SystemPackage/VitalsView")
 const BossBarView = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/BossSystem/SystemPackage/BossBarView"
 )
@@ -87,9 +88,8 @@ local bestClimb = 0
 type Hud = {
 	Side: Frame,
 	Fight: Frame, -- the buttons of a weapon, beside the others
-	Rage: Frame,
-	RageFill: Frame,
-	RageNumber: TextLabel,
+	Runner: VitalsView.Vitals,
+	Truck: VitalsView.Vitals,
 	WeaponHeavy: TextButton,
 	WeaponUltimate: TextButton,
 	Left: Frame,
@@ -97,12 +97,6 @@ type Hud = {
 	Timer: TextLabel,
 	Goal: TextLabel,
 	Status: TextLabel,
-	Truck: Frame,
-	TruckFill: Frame,
-	TruckNumber: TextLabel,
-	Health: Frame,
-	HealthFill: Frame,
-	HealthNumber: TextLabel,
 	Items: Frame,
 	Bottom: Frame,
 	Attack: TextButton,
@@ -161,15 +155,11 @@ local function build(): Hud
 	water.LayoutOrder = 4
 	local status = HudView.createLabel("Status", 18, left)
 	status.LayoutOrder = 1
-	local health, healthFill, healthNumber = HudView.createHealthBar(left)
-	health.LayoutOrder = 2
-	-- Everybody sees how the truck holds up, its driver included.
-	local truckBar, truckFill, truckNumber = HudView.createHealthBar(left)
-	truckBar.Name = "Truck"
-	truckBar.LayoutOrder = 3
-	local rage, rageFill, rageNumber = HudView.createHealthBar(left)
-	rage.Name = "Rage"
-	rage.LayoutOrder = 4
+	-- Each side only sees its own health, right above what its hands are on.
+	local runner = VitalsView.build("Runner", "Heart", bottom)
+	runner.Panel.LayoutOrder = 1
+	local truck = VitalsView.build("Truck", "Truck", bottom)
+	truck.Panel.LayoutOrder = 1
 	local items = Hotbar.build(bottom)
 	items.LayoutOrder = 2
 	HudView.fitTownBar(gui, bottom)
@@ -214,9 +204,8 @@ local function build(): Hud
 	local hud: Hud = {
 		Side = side,
 		Fight = fight,
-		Rage = rage,
-		RageFill = rageFill,
-		RageNumber = rageNumber,
+		Runner = runner,
+		Truck = truck,
 		WeaponHeavy = createSideButton("WeaponHeavy", "", GOLD, 2, fight),
 		WeaponUltimate = createSideButton("WeaponUltimate", "", RED, 1, fight),
 		Left = left,
@@ -224,12 +213,6 @@ local function build(): Hud
 		Timer = timer,
 		Goal = goal,
 		Status = status,
-		Truck = truckBar,
-		TruckFill = truckFill,
-		TruckNumber = truckNumber,
-		Health = health,
-		HealthFill = healthFill,
-		HealthNumber = healthNumber,
 		Items = items,
 		Bottom = bottom,
 		Attack = createSideButton("Attack", "", MINT, 6),
@@ -621,32 +604,28 @@ local function updateUltimate(
 	showCooldown(button, skill.ButtonName or skill.Name, source, clock)
 end
 
-local function updateTruckBar(hud: Hud, truck: Instance?)
+-- Only the driver knows how the truck holds up.
+local function updateTruckHealth(hud: Hud, isDriving: boolean, deltaTime: number)
+	local truck = if isDriving then workspace:FindFirstChild("Truck") else nil
 	local health = truck and truck:GetAttribute("Health")
 	local most = truck and truck:GetAttribute("MaxHealth")
 	local isKnown = typeof(health) == "number" and typeof(most) == "number"
-	hud.Truck.Visible = isKnown
+	hud.Truck.Panel.Visible = isKnown
 	if isKnown then
-		local share = math.clamp((health :: number) / (most :: number), 0, 1)
-		hud.TruckFill.Size = UDim2.fromScale(share, 1)
-		hud.TruckFill.BackgroundColor3 = if share > 0.34 then PINK else RED
-		hud.TruckNumber.Text = `Truck {math.ceil(health :: number)}`
+		VitalsView.setHealth(hud.Truck, health :: number, most :: number, deltaTime)
 	end
 end
 
-local function updateRunner(hud: Hud, character: Model?, humanoid: Humanoid?)
-	hud.Health.Visible = humanoid ~= nil
+local function updateRunner(hud: Hud, character: Model?, humanoid: Humanoid?, deltaTime: number)
+	hud.Runner.Panel.Visible = humanoid ~= nil
 	local hasTouch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	if not character or not humanoid then
 		hud.Attack.Visible = false
 		return
 	end
-	local share = math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1)
-	hud.HealthFill.Size = UDim2.fromScale(share, 1)
-	hud.HealthFill.BackgroundColor3 = if share > 0.4 then GREEN else RED
-	local health = math.ceil(humanoid.Health)
+	VitalsView.setHealth(hud.Runner, humanoid.Health, humanoid.MaxHealth, deltaTime)
 	local wait = getSecondsLeft(character, "NextHealAt")
-	hud.HealthNumber.Text = if wait > 0 then `{health}   Next heal in {wait}` else tostring(health)
+	hud.Runner.Health.Label.Text = if wait > 0 then `Next heal {wait}` else ""
 
 	local action = RunnerClientService:GetMainAction()
 	local text = getActionText(character, action)
@@ -662,18 +641,16 @@ local function updateWeapon(hud: Hud, character: Model?)
 	local weapon = if character
 		then WeaponCatalog.find(character:GetAttribute("HeldWeapon"))
 		else nil
-	hud.Rage.Visible = weapon ~= nil
 	hud.WeaponHeavy.Visible = weapon ~= nil
 	hud.WeaponUltimate.Visible = false
 	if not character or not weapon then
+		VitalsView.setRage(hud.Runner, nil)
 		return
 	end
 	local rage = character:GetAttribute("Rage")
 	local share = if typeof(rage) == "number" then rage / WeaponCatalog.FullRage else 0
 	local isFull = share >= 1
-	hud.RageFill.Size = UDim2.fromScale(share, 1)
-	hud.RageFill.BackgroundColor3 = if isFull then GOLD else weapon.RightColor
-	hud.RageNumber.Text = if isFull then "RAGE FULL!" else `Rage {math.floor(share * 100)}%`
+	VitalsView.setRage(hud.Runner, share, weapon.RightColor)
 	const heavyClock = { Attribute = "WeaponHeavyReadyAt", Key = "Right click" }
 	showCooldown(hud.WeaponHeavy, weapon.HeavyName, character, heavyClock)
 	hud.WeaponUltimate.Visible = isFull
@@ -759,7 +736,7 @@ local function placeSides(hud: Hud, isInTown: boolean, hasBossBar: boolean)
 	hud.Fight.Position = UDim2.new(1, -across, 1, -below)
 end
 
-local function update(hud: Hud)
+local function update(hud: Hud, deltaTime: number)
 	local state = ReplicatedStorage.RoundState
 	local phase = state:GetAttribute("Phase")
 	local character = player.Character
@@ -786,7 +763,7 @@ local function update(hud: Hud)
 	-- In the hub the ring's own sign does the talking.
 	-- The guide says the same thing in more words.
 	hud.Goal.Visible = hud.Goal.Text ~= "" and not player:GetAttribute("HasGuideTip")
-	updateRunner(hud, character, if isRunner then humanoid else nil)
+	updateRunner(hud, character, if isRunner then humanoid else nil, deltaTime)
 	local isInTown = isInTownNow() and not player:GetAttribute("IsOpeningBox")
 	hud.Items.Visible = isRunner or isInTown and not ModalPanel.isOpen()
 	if hud.Items.Visible then
@@ -810,12 +787,9 @@ local function update(hud: Hud)
 	if isPlaying then
 		local alive = state:GetAttribute("RunnersAlive") or 0
 		local total = state:GetAttribute("RunnersTotal") or 0
-		local truck = workspace:FindFirstChild("Truck")
 		hud.Status.Text = `Runners {alive}/{total}`
-		updateTruckBar(hud, truck)
-	else
-		hud.Truck.Visible = false
 	end
+	updateTruckHealth(hud, isDriving and isPlaying, deltaTime)
 
 	updateDriver(hud, isDriving, phase == "Live" and isPlaying)
 	updateChoices(hud, phase)
@@ -827,8 +801,8 @@ function Module:Start()
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 		local hud = build()
 		connect(hud)
-		RunService.Heartbeat:Connect(function()
-			update(hud)
+		RunService.Heartbeat:Connect(function(deltaTime: number)
+			update(hud, deltaTime)
 		end)
 	end)
 end
