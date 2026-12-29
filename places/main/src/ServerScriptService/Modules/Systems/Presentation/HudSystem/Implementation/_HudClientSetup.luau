@@ -388,11 +388,26 @@ local function getHubText(phase: unknown): string
 	return ""
 end
 
+-- Seconds until a driver whose truck blew up gets a new one, or nil for anybody else.
+local function getTruckWait(): number?
+	local returnsAt = ReplicatedStorage.RoundState:GetAttribute("DriverReturnsAt")
+	if
+		typeof(returnsAt) ~= "number"
+		or player:GetAttribute("Activity") ~= "Round"
+		or player:GetAttribute("Side") ~= "Driver"
+	then
+		return nil
+	end
+	return math.max(math.ceil(returnsAt - workspace:GetServerTimeNow()), 0)
+end
+
 local function getGoalText(phase: unknown, isDriving: boolean, isRunner: boolean): string
 	local state = ReplicatedStorage.RoundState
 	if SpectateClientService:IsWatching() and phase ~= "Results" then
 		local name = SpectateClientService:GetTargetName()
-		return if name then `Watching {name}` else "Watching"
+		local watching = if name then `Watching {name}` else "Watching"
+		local wait = getTruckWait()
+		return if wait then `New truck in {wait}\n{watching}` else watching
 	end
 	if isInHub() then
 		return getHubText(phase)
@@ -422,6 +437,9 @@ local function getGoalText(phase: unknown, isDriving: boolean, isRunner: boolean
 	if isRunner and state:GetAttribute("IsDriverAway") then
 		return "The driver lost connection. Keep running!"
 	end
+	if isRunner and character and character:GetAttribute("IsInBrush") then
+		return "The bushes slow you down!"
+	end
 	if phase == "HeadStart" and (isDriving or isRunner) then
 		return if isDriving
 			then "Your engine is warming up..."
@@ -431,10 +449,9 @@ local function getGoalText(phase: unknown, isDriving: boolean, isRunner: boolean
 	if stage == "Falling" or stage == "Scoop" then
 		return if isRunner then "Grab the Golden Scoop!" else "They got the Golden Scoop!"
 	end
-	local returnsAt = state:GetAttribute("DriverReturnsAt")
-	local isDriver = character ~= nil and not isRunner
-	if typeof(returnsAt) == "number" and isDriver and not isDriving then
-		return `New truck in {math.max(math.ceil(returnsAt - workspace:GetServerTimeNow()), 0)}`
+	local wait = getTruckWait()
+	if wait then
+		return `New truck in {wait}`
 	end
 	local hunter = state:GetAttribute("HuntLeader")
 	if isDriving then
@@ -482,10 +499,12 @@ local function updateChoices(hud: Hud, phase: unknown)
 	local isOver = phase == "Results" and not isInHub()
 	local isSignedUp = player:GetAttribute("PlaysNext") == true
 		or player:GetAttribute("Activity") == "Queued"
-	hud.PlayNext.Visible = isWatching or isOver
+	-- A driver between two trucks is still in this one.
+	local isWaiting = getTruckWait() ~= nil
+	hud.PlayNext.Visible = isWatching and not isWaiting or isOver
 	hud.PlayNext.Text = if isSignedUp then "Playing next!" else "Play next game"
 	hud.PlayNext.BackgroundColor3 = if isSignedUp then GREEN else GOLD
-	hud.GoToHub.Visible = isWatching
+	hud.GoToHub.Visible = isWatching and not isWaiting
 	-- Watching from the screen in town, there is no game to leave.
 	hud.GoToHub.Text = if isInHub() then "Back to town" else "Leave game"
 	hud.NextView.Visible = isWatching

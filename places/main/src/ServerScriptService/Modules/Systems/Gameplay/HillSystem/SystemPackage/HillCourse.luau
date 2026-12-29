@@ -75,8 +75,9 @@ const MOST_CHALLENGE = 2
 
 local Module = {}
 
--- Studs past the middle of the road that a bed's tip reaches.
-Module.BedTip = 2
+-- Studs past the middle of the road that a bed's tip reaches. Below 0 it ends before
+-- the middle, which leaves a truck most of the road to swing through.
+Module.BedTip = -7
 -- A bed tapers toward its tip: each row is a share of its full length.
 Module.BedRows = {
 	{ Offset = 0, Share = 1 },
@@ -87,7 +88,7 @@ Module.BedRows = {
 }
 Module.BedRowDepth = 5
 -- Where the middle of the road is beside a bed.
-Module.BendAcross = 14.5
+Module.BendAcross = 9
 Module.CurvesFrom = FIRST_BED_DISTANCE - HillLayout.CubbySpacing / 2
 Module.CurvesTo = Module.CurvesFrom + HillLayout.CubbySpacing * BED_COUNT
 

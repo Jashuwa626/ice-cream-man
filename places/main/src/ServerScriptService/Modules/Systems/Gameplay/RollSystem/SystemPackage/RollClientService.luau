@@ -6,10 +6,11 @@ const RunService = game:GetService("RunService")
 
 const RollMotion = require("./RollMotion")
 
-const COOLDOWN_SECONDS = 12
--- About twice a walk: enough to clear the width of a truck, not to outrun one.
+const COOLDOWN_SECONDS = 10
+-- About twice a walk: enough to clear a truck and land beside it, not to outrun one.
 const ROLL_SPEED = 28
-const DASH_SECONDS = 0.5
+const DASH_SECONDS = 0.7
+const ROLL_SECONDS = 0.85
 const BLEND_SECONDS = 0.07
 -- The hip height of the figure the motion was made on.
 const MOTION_HIP_HEIGHT = 2
@@ -51,11 +52,11 @@ local function findJoint(instance: Instance): Joint?
 end
 
 local function pose(roll: Roll, seconds: number)
-	local frame = seconds / RollMotion.Seconds * (#RollMotion.HipOffsets - 1)
+	local frame = seconds / ROLL_SECONDS * (#RollMotion.HipOffsets - 1)
 	local index = math.floor(frame) + 1
 	local share = frame - math.floor(frame)
 	-- Eases in and out of whatever the legs were doing.
-	local weight = math.clamp(math.min(seconds, RollMotion.Seconds - seconds) / BLEND_SECONDS, 0, 1)
+	local weight = math.clamp(math.min(seconds, ROLL_SECONDS - seconds) / BLEND_SECONDS, 0, 1)
 	for name, joint in roll.Joints do
 		local frames = RollMotion.Turns[name]
 		local target = getTurn(frames, index):Lerp(getTurn(frames, index + 1), share)
@@ -74,7 +75,7 @@ local function poseAll()
 	local now = os.clock()
 	for character, roll in rolls do
 		local seconds = now - roll.StartedAt
-		if seconds < RollMotion.Seconds and character:IsDescendantOf(workspace) then
+		if seconds < ROLL_SECONDS and character:IsDescendantOf(workspace) then
 			pose(roll, seconds)
 			continue
 		end

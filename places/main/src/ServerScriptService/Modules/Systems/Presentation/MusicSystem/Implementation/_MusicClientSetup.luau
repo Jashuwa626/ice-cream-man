@@ -17,6 +17,15 @@ const SpectateClientService = require(
 
 type Track = MusicClientService.Track
 
+local function bossSong(id: string, tempo: number): Track
+	return {
+		Id = "rbxassetid://" .. id,
+		Volume = 0.3,
+		FadeSeconds = 0.6,
+		BeatsPerMinute = tempo,
+	}
+end
+
 -- Nearly every song is a full one from the APM library that Roblox licenses to
 -- all creators: bouncy house, still quiet enough to talk over.
 -- Town shuffles the songs of every map in with its own. The volumes here make
@@ -61,8 +70,14 @@ const MAP_TRACKS: { [string]: { Track }? } = {
 	},
 }
 -- From the moment a runner over the finish line wakes the boss until the boss falls.
-const BOSS: { Track } = {
-	{ Id = "rbxassetid://86504306067434", Volume = 0.45, FadeSeconds = 1 }, -- Carnage, made for this game
+-- Jersey club, from tools/music/boss_songs.py.
+const BOSS_TRACKS: { [string]: { Track }? } = {
+	["Sundae Summit"] = { bossSong("125124329881117", 132) },
+	["Sunny Pier"] = { bossSong("96171014673828", 134) },
+	["San Francisco"] = { bossSong("112415359412575", 130) },
+	["Storybook Forest"] = { bossSong("97690987626897", 130) },
+	["Mount Kaboom"] = { bossSong("91947564435461", 136) },
+	["Starfall Steps"] = { bossSong("119611733552990", 138) },
 }
 -- From the moment the boss falls until the end of the parade.
 const VICTORY: { Track } = {
@@ -79,6 +94,11 @@ local hasBoss = false -- whether this match got as far as its boss
 
 local function getMapTracks(mapName: unknown): { Track }
 	return if typeof(mapName) == "string" then MAP_TRACKS[mapName] or HUB else HUB
+end
+
+local function getBossTracks(mapName: unknown): { Track }
+	local tracks = if typeof(mapName) == "string" then BOSS_TRACKS[mapName] else nil
+	return tracks or getMapTracks(mapName)
 end
 
 -- The boss fight has its own music, whether or not the player wants any in a match.
@@ -99,12 +119,13 @@ local function getFightTracks(phase: unknown): { Track }?
 			return VICTORY
 		elseif ending then
 			-- This boss is still standing.
-			return if hasBoss then BOSS else getMapTracks(state:GetAttribute("MapName"))
+			local mapName = state:GetAttribute("MapName")
+			return if hasBoss then getBossTracks(mapName) else getMapTracks(mapName)
 		end
 	elseif stage == "Falling" or stage == "Scoop" then
 		return VICTORY
 	end
-	return if stage ~= nil then BOSS else nil
+	return if stage ~= nil then getBossTracks(state:GetAttribute("MapName")) else nil
 end
 
 local function update()
@@ -147,7 +168,9 @@ function Module:Start()
 	for _, tracks in MAP_TRACKS do
 		MusicClientService:Preload(tracks :: { Track })
 	end
-	MusicClientService:Preload(BOSS)
+	for _, tracks in BOSS_TRACKS do
+		MusicClientService:Preload(tracks :: { Track })
+	end
 	MusicClientService:Preload(VICTORY)
 	RunService.Heartbeat:Connect(update)
 end

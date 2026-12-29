@@ -201,6 +201,11 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 		BurstClientService:Pop(position - Vector3.yAxis * 2, { YELLOW, WHITE }, 10, 8)
 		BurstClientService:Word(position + Vector3.yAxis * 3, "ZIP!", YELLOW, 0.9)
 	end,
+	Dodge = function(position)
+		playSound("Unsheath", position)
+		BurstClientService:Pop(position - Vector3.yAxis * 2, { MINT, WHITE }, 8, 9)
+		BurstClientService:Word(position + Vector3.yAxis * 4, "DODGED!", MINT, 1.3)
+	end,
 	Pickup = function(position)
 		playSound("Pickup", position)
 		BurstClientService:Pop(position, { MINT, WHITE }, 8, 7)

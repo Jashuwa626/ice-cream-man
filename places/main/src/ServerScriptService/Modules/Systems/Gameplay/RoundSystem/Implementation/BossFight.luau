@@ -175,7 +175,7 @@ function Module.start(mapId: string)
 		Moves = boss.Moves,
 		GetVictims = getVictims,
 		CanStand = canStand,
-	}, boss.Name, #RunnerServerService:GetAlive())
+	}, boss.Name, RunnerServerService:CountPlayers())
 	local state = ReplicatedStorage.RoundState
 	local opensIn = BossRules.EntranceSeconds + GATE_SECONDS
 	state:SetAttribute("CastleOpensAt", workspace:GetServerTimeNow() + opensIn)

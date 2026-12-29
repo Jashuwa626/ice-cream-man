@@ -75,14 +75,14 @@ const DRIVER_RETURN_SECONDS = 10
 const ARMING_SECONDS = 8
 -- A returning truck stands still this long, so nobody is hit by one out of nowhere.
 const DRIVER_WARNING_SECONDS = 1.5
--- Where it may come back: down the road, and at the castle's front corners. Studs
--- across, and studs from the crest, downhill first.
+-- Where it may come back, best first: at the castle's front corners once it is open,
+-- and down the road. Studs across, and studs from the crest, uphill below 0.
 const RETURN_SPOTS = {
+	Vector2.new(-60, -24),
+	Vector2.new(60, -24),
 	Vector2.new(0, 60),
 	Vector2.new(-16, 100),
 	Vector2.new(16, 100),
-	Vector2.new(-60, -24),
-	Vector2.new(60, -24),
 }
 const RETURN_DISTANCE = 55 -- from any runner
 const TRUCK_CLEARANCE = 5
@@ -264,6 +264,9 @@ local function pickReturnSpot(): CFrame
 	local bestGap = -1
 	for _, spot in RETURN_SPOTS do
 		local isInside = spot.Y < 0
+		if isInside and not HillLayout.isArenaOpen() then
+			continue
+		end
 		local position = if isInside
 			then HillLayout.CrestPosition + Vector3.new(spot.X, 5, spot.Y)
 			else HillLayout.toWorld(spot.X, 5, HillLayout.RampLength - spot.Y)
@@ -314,7 +317,8 @@ local function sendDriverBackAsync()
 	local function canReturn(): boolean
 		return returnRound == roundNumber
 			and RoundServerService:GetOutcome() == nil
-			and BossFight.isFighting()
+			and BossFight.isAwake()
+			and not BossFight.isWon()
 	end
 	isDriverReturning = true
 	local state = ReplicatedStorage.RoundState

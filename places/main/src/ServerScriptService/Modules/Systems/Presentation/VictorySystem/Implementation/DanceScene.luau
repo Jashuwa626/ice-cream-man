@@ -21,7 +21,7 @@ const TruckPuppet = require("./TruckPuppet")
 
 type Goal = BossManners.Goal
 
-const BEATS_A_SECOND = 137 / 60 -- of Carnage
+const BEATS_A_SECOND = 2.2 -- with no song to follow
 const BOSS_SIZE = 0.5
 const APART = 17 -- studs from the middle to each dancer
 -- Who has the floor: the truck, the boss, and then both of them.
@@ -205,7 +205,7 @@ function Module.build(stage: EndingTypes.Stage): EndingTypes.Scene
 		Voice = "Victory!",
 		VoiceAt = BOTH_AT + 0.4,
 		Update = function(time, deltaTime)
-			local beat = (MusicClientService:GetTime() or time) * BEATS_A_SECOND
+			local beat = MusicClientService:GetBeat() or time * BEATS_A_SECOND
 			lightFloor(tiles, beat)
 			truck.Model:PivotTo(
 				CFrame.new(floorTop + Vector3.new(-APART, truck.Lift, 0))

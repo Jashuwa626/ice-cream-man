@@ -4,65 +4,51 @@ const CollectionService = game:GetService("CollectionService")
 
 local Module = {}
 
--- Parts with this tag are what a rocket can lock on to.
+-- Parts with this tag are what a thumb gets help aiming at.
 Module.TargetTag = "RocketTarget"
 
-const LONGEST_LOCK = 340
--- The one locked on to already keeps the lock while another is barely closer.
-const KEEP_ANGLE = math.rad(6)
--- A player who aims this close to a target locks on to it. Their screen does the same.
-const LOCK_ANGLE = math.rad(5)
--- Radians a second. A truck that swerves behind something still gets away.
-const TURN_RATE = 1
-
-local function getAngle(from: Vector3, look: Vector3, to: Vector3): number
-	local offset = to - from
-	return if offset.Magnitude > 0.1 then look:Angle(offset) else 0
-end
+const LONGEST_HELP = 340
 
 --[[
-	Returns the target nearest to the middle of a view, or nil with none inside the
-	widest angle.
+	Returns the target nearest to the middle of a cone, or nil with none inside it. The
+	angle is from its middle to its edge.
 ]]
-function Module.choose(
-	eye: Vector3,
-	look: Vector3,
-	targets: { BasePart },
-	widest: number,
-	current: BasePart?
-): BasePart?
+function Module.choose(eye: Vector3, look: Vector3, targets: { BasePart }, angle: number): BasePart?
 	local best: BasePart? = nil
-	local bestAngle = widest
+	local bestAngle = angle
 	for _, target in targets do
-		local angle = getAngle(eye, look, target.Position)
-		if target == current then
-			angle -= KEEP_ANGLE
-		end
-		if angle <= bestAngle and (target.Position - eye).Magnitude <= LONGEST_LOCK then
+		local offset = target.Position - eye
+		local gap = if offset.Magnitude > 0.1 then look:Angle(offset) else 0
+		if gap <= bestAngle and offset.Magnitude <= LONGEST_HELP then
 			best = target
-			bestAngle = angle
+			bestAngle = gap
 		end
 	end
 	return best
 end
 
 --[[
-	Returns a rocket's velocity after it turned toward its target for a while. One that
-	flew past its target goes on straight.
+	Returns which way to fire at something that moves, so that a straight shot and it
+	get to the same place.
 ]]
-function Module.steer(
-	velocity: Vector3,
-	position: Vector3,
-	goal: Vector3,
-	deltaTime: number
-): Vector3
-	local offset = goal - position
-	if offset.Magnitude < 1 or velocity:Dot(offset) <= 0 then
-		return velocity
+function Module.lead(from: Vector3, goal: Vector3, velocity: Vector3, speed: number): Vector3
+	local seconds = (goal - from).Magnitude / speed
+	return (goal + velocity * seconds - from).Unit
+end
+
+--[[
+	Returns the target a line goes through, or nil.
+]]
+function Module.findInLine(origin: Vector3, direction: Vector3): BasePart?
+	for _, target in Module.getTargets() do
+		local offset = target.Position - origin
+		local along = offset:Dot(direction)
+		local miss = (offset - direction * along).Magnitude
+		if along > 0 and miss < target.Size.Magnitude / 2 and Module.canSee(origin, target) then
+			return target
+		end
 	end
-	local angle = velocity:Angle(offset)
-	local share = if angle > 0.0001 then math.min(TURN_RATE * deltaTime / angle, 1) else 1
-	return velocity.Unit:Lerp(offset.Unit, share).Unit * velocity.Magnitude
+	return nil
 end
 
 --[[
@@ -96,14 +82,6 @@ function Module.canSee(from: Vector3, target: BasePart): boolean
 	return hit == nil
 		or hit.Instance.Name == target.Name
 		or (hit.Position - from).Magnitude > offset.Magnitude - target.Size.Magnitude / 2
-end
-
---[[
-	Returns the target a player who aims this way is locked on to, or nil.
-]]
-function Module.findTarget(origin: Vector3, direction: Vector3): BasePart?
-	local target = Module.choose(origin, direction, Module.getTargets(), LOCK_ANGLE)
-	return if target and Module.canSee(origin, target) then target else nil
 end
 
 return Module

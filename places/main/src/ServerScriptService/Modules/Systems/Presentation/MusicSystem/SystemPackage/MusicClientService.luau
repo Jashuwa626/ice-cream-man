@@ -7,6 +7,7 @@ export type Track = {
 	Id: string,
 	Volume: number,
 	FadeSeconds: number?, -- how long it takes to come in
+	BeatsPerMinute: number?, -- of one that somebody dances to
 }
 
 -- The first song creeps in, so nobody joins to a wall of sound.
@@ -24,7 +25,7 @@ local loudness = 1
 local chosenVolume = 1
 local playlist: { Track }? = nil
 local version = 0
-local current: { Sound: Sound, Volume: number }? = nil
+local current: { Sound: Sound, Track: Track }? = nil
 local hasPlayed = false
 -- The last two, so town opens with neither the song it played before the round
 -- nor the one from the round.
@@ -79,7 +80,7 @@ local function playAsync(tracks: { Track }, playVersion: number)
 		-- The only song of a list has no other to wait for.
 		sound.Looped = #tracks == 1
 		sound.Parent = SoundService
-		current = { Sound = sound, Volume = track.Volume }
+		current = { Sound = sound, Track = track }
 		sound:Play()
 		local fadeSeconds = track.FadeSeconds
 			or (if hasPlayed then FADE_SECONDS else FIRST_FADE_SECONDS)
@@ -149,15 +150,20 @@ end
 
 local function refresh(seconds: number)
 	if current then
-		fade(current.Sound, getVolume(current.Volume), seconds)
+		fade(current.Sound, getVolume(current.Track.Volume), seconds)
 	end
 end
 
 --[[
-	Returns how far into the song that plays now it is, or nil without one.
+	Returns how many beats into its song the music is, or nil while none plays that
+	says how fast it goes.
 ]]
-function Module:GetTime(): number?
-	return if current and current.Sound.IsPlaying then current.Sound.TimePosition else nil
+function Module:GetBeat(): number?
+	local tempo = current and current.Track.BeatsPerMinute
+	if not current or not tempo or not current.Sound.IsPlaying then
+		return nil
+	end
+	return current.Sound.TimePosition * tempo / 60
 end
 
 --[[

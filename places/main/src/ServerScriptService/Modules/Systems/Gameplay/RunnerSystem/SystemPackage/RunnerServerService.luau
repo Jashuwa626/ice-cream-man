@@ -25,6 +25,7 @@ export type Runner = {
 	RayReadyAt: number, -- workspace server time
 	Toy: Model?,
 	SpeedShare: number, -- from a pet
+	GroundShare: number, -- of their speed, from what they wade through
 	StunShare: number,
 	Training: Training,
 	GrappleShots: number,
@@ -36,6 +37,7 @@ export type Runner = {
 	HeldItem: RunnerItems.ItemName?, -- what a player swapped to, nil for a bot
 	ProtectedUntil: number, -- from every bump except the front of the truck
 	DodgingUntil: number, -- from every bump
+	RollingUntil: number,
 	HasLeft: boolean, -- their body vanished without a knockout
 }
 
@@ -81,7 +83,7 @@ local rescue: ((runner: Runner, direction: Vector3) -> boolean)? = nil
 local addedHandlers: { (runner: Runner) -> () } = {}
 
 local function refreshSpeed(runner: Runner)
-	local speed = WALK_SPEED * runner.SpeedShare * runner.Training.Speed
+	local speed = WALK_SPEED * runner.SpeedShare * runner.GroundShare * runner.Training.Speed
 	if runner.BoostedUntil > workspace:GetServerTimeNow() then
 		speed *= BOOST_SPEED_SHARE
 	end
@@ -204,6 +206,7 @@ function Module:Add(character: Model, player: Player?): Runner?
 		RayReadyAt = 0,
 		Toy = nil,
 		SpeedShare = 1,
+		GroundShare = 1,
 		StunShare = 1,
 		Training = { Speed = 1, Harm = 1, Stun = 1 },
 		GrappleShots = 0,
@@ -215,6 +218,7 @@ function Module:Add(character: Model, player: Player?): Runner?
 		HeldItem = nil,
 		ProtectedUntil = 0,
 		DodgingUntil = 0,
+		RollingUntil = 0,
 		HasLeft = false,
 	}
 	humanoid.MaxHealth = MAX_HEALTH
@@ -266,6 +270,19 @@ function Module:GetAlive(): { Runner }
 		end
 	end
 	return alive
+end
+
+--[[
+	Returns how many of the runners still in it are real players.
+]]
+function Module:CountPlayers(): number
+	local count = 0
+	for _, runner in runners do
+		if runner.IsAlive and runner.Player then
+			count += 1
+		end
+	end
+	return count
 end
 
 --[[
@@ -433,6 +450,17 @@ function Module:SetPerks(runner: Runner, speedShare: number, stunShare: number)
 end
 
 --[[
+	Slows a runner down to a share of their speed while the ground holds them back.
+]]
+function Module:SetGroundShare(runner: Runner, share: number)
+	if runner.GroundShare ~= share then
+		runner.GroundShare = share
+		runner.Character:SetAttribute("IsInBrush", if share < 1 then true else nil)
+		refreshSpeed(runner)
+	end
+end
+
+--[[
 	Applies what a player's skills change, on top of any pet.
 ]]
 function Module:SetTraining(runner: Runner, training: Training)
@@ -457,6 +485,16 @@ end
 ]]
 function Module:Shield(runner: Runner, seconds: number)
 	runner.DodgingUntil = math.max(runner.DodgingUntil, workspace:GetServerTimeNow() + seconds)
+end
+
+--[[
+	Keeps a runner who rolls safe from everything until they are back on their feet,
+	and lets everybody see it.
+]]
+function Module:Dodge(runner: Runner, seconds: number)
+	Module:Shield(runner, seconds)
+	runner.RollingUntil = workspace:GetServerTimeNow() + seconds
+	runner.Character:SetAttribute("BubbleUntil", runner.DodgingUntil)
 end
 
 function Module:GetBelongings(runner: Runner): Belongings

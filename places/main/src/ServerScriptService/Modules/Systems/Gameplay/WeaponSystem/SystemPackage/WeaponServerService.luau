@@ -79,9 +79,8 @@ local function launch(
 	local right = aim:Cross(Vector3.yAxis)
 	local side = if right.Magnitude > 0.01 then right.Unit * (shot.Side or 0) else Vector3.zero
 	local origin = runner.Root.Position + Vector3.yAxis * MUZZLE_HEIGHT + side
-	-- Bots miss as much as they are meant to.
-	local target = if runner.Player then RocketAim.findTarget(origin, aim) else nil
 	if shot.IsRain then
+		local target = RocketAim.findInLine(origin, aim)
 		local wall = RocketServerService:Raycast(origin, aim * RAIN_RANGE)
 		local spot = if target
 			then target.Position
@@ -95,7 +94,6 @@ local function launch(
 		-- Slanted toward where it was aimed, so it does not land on a boss's hat.
 		origin = spot + Vector3.yAxis * RAIN_HEIGHT - aim * Vector3.new(1, 0, 1) * RAIN_HEIGHT / 2
 		direction = (spot - origin).Unit
-		target = nil
 	else
 		origin += direction * MUZZLE_REACH
 	end
@@ -104,7 +102,6 @@ local function launch(
 		Velocity = direction * shot.Speed,
 		IsGolden = RunnerServerService:IsPowered(runner),
 		ByPlayer = runner.Player,
-		Target = if shot.Yaw and math.abs(shot.Yaw) > 2 then nil else target,
 		Look = shot.Look,
 		Roll = shot.Roll,
 		FuseSeconds = shot.FuseSeconds,
