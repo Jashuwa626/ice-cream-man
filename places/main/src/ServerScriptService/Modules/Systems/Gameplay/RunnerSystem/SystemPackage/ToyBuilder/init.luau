@@ -1,5 +1,6 @@
 --!strict
 
+const Sculpts = require("@game/ServerScriptService/Modules/Utilities/Sculpts")
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 
 const RED = Color3.fromRGB(226, 72, 62)
@@ -88,6 +89,22 @@ local function createToy(name: string, size: Vector3, cframe: CFrame, color: Col
 	return model, root
 end
 
+-- Builds a toy from its modeled pieces, or returns nil when it has none.
+local function buildSculpted(name: string, cframe: CFrame): Model?
+	local sculpt = Sculpts.get("ToyModels", name)
+	if not sculpt then
+		return nil
+	end
+	local model, root = createToy(name, Vector3.one * 0.4, cframe, DARK)
+	root.Transparency = 1
+	for _, piece in sculpt:GetChildren() do
+		if piece:IsA("MeshPart") then
+			Sculpts.addPiece(piece, cframe, root, model)
+		end
+	end
+	return model
+end
+
 -- Toys point where the forearm does, so the grip turns them forward.
 local function getGripCFrame(hand: BasePart): CFrame
 	return hand.CFrame * CFrame.new(0, -0.15, -0.1) * CFrame.Angles(math.rad(-90), 0, 0)
@@ -129,6 +146,10 @@ end
 
 -- A fat space blaster with a flared mouth, big fins, and a fizzing cell.
 local function buildRayGun(cframe: CFrame): Model
+	local sculpted = buildSculpted("RayGun", cframe)
+	if sculpted then
+		return sculpted
+	end
 	local model, root = createToy("RayGun", Vector3.new(0.62, 1.4, 0.85), cframe, PURPLE)
 	local add = createAdder(model, root)
 	add.Block(Vector3.new(1.5, 1.5, 2.6), CFrame.new(0, 1.2, -0.6), TEAL)
@@ -154,6 +175,10 @@ end
 
 -- A mallet far too big for anybody, with a silly face on the side.
 local function buildHammer(cframe: CFrame): Model
+	local sculpted = buildSculpted("Hammer", cframe)
+	if sculpted then
+		return sculpted
+	end
 	local model, root = createToy("Hammer", Vector3.new(0.62, 1.4, 0.72), cframe, PURPLE)
 	local add = createAdder(model, root)
 	add.Block(Vector3.new(0.54, 4, 0.62), CFrame.new(0, 2.2, 0), WOOD, Enum.Material.Wood)
@@ -175,6 +200,10 @@ end
 
 -- A shoulder cannon that fires an enormous plunger off a tank of air.
 local function buildPlungerBlaster(cframe: CFrame): Model
+	local sculpted = buildSculpted("PlungerBlaster", cframe)
+	if sculpted then
+		return sculpted
+	end
 	local model, root = createToy("PlungerBlaster", Vector3.new(1.7, 1.5, 0.5), cframe, DARK)
 	local add = createAdder(model, root)
 	add.Block(Vector3.new(2, 2.7, 1.7), CFrame.new(0, 0.1, 1.15), RED)
@@ -205,6 +234,10 @@ end
 
 -- A stubby, oversized bazooka with a rocket peeking out of it.
 local function buildLauncher(cframe: CFrame): Model
+	local sculpted = buildSculpted("Launcher", cframe)
+	if sculpted then
+		return sculpted
+	end
 	local model, root = createToy("Launcher", Vector3.new(0.6, 1.5, 0.8), cframe, PURPLE)
 	local add = createAdder(model, root)
 	local barrel = CFrame.new(0, 1.8, 0)
@@ -222,6 +255,10 @@ local function buildLauncher(cframe: CFrame): Model
 end
 
 local function buildBanana(cframe: CFrame): Model
+	local sculpted = buildSculpted("Bananas", cframe)
+	if sculpted then
+		return sculpted
+	end
 	local model, root = createToy("Bananas", Vector3.new(0.3, 0.5, 0.3), cframe, BANANA_TIP)
 	root.Transparency = 1
 	local add = createAdder(model, root)

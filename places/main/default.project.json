@@ -19,6 +19,12 @@
       "PetModels": {
         "$path": { "optional": "assets/PetModels.rbxm" }
       },
+      "ToyModels": {
+        "$path": { "optional": "assets/ToyModels.rbxm" }
+      },
+      "VehicleModels": {
+        "$path": { "optional": "assets/VehicleModels.rbxm" }
+      },
       "Remotes": {
         "$className": "Folder",
         "RunnerAction": { "$className": "RemoteEvent" },
