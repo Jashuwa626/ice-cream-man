@@ -33,7 +33,8 @@ const SLASH_AT = 4
 const SLASH_SECONDS = 0.4
 const FALL_SECONDS = 0.85
 const TITLE_AT = 6.4
-const SCENE_SECONDS = 12
+const GLOAT_AT = 8.6
+const SCENE_SECONDS = 12.6
 const RUNNERS_BACK = 50 -- studs into the castle
 const GAP = 6
 const MOST_IN_ROW = 6
@@ -175,10 +176,23 @@ local function getShots(line: Vector3, bossSpot: Vector3, bossHeight: number): {
 		},
 		-- Straight down at them.
 		{
-			Seconds = SCENE_SECONDS - TITLE_AT,
+			Seconds = GLOAT_AT - TITLE_AT,
 			FieldOfView = 56,
 			From = { Eye = line + Vector3.new(0, 19, 1), Target = line + Vector3.new(0, 0, 7) },
 			To = { Eye = line + Vector3.new(0, 34, 0), Target = line + Vector3.new(0, 0, 7) },
+		},
+		-- And the winner of the day.
+		{
+			Seconds = SCENE_SECONDS - GLOAT_AT,
+			FieldOfView = 54,
+			From = {
+				Eye = bossSpot + Vector3.new(16, bossHeight * 0.42, bossHeight * 1.3),
+				Target = bossSpot + Vector3.yAxis * bossHeight * 0.62,
+			},
+			To = {
+				Eye = bossSpot + Vector3.new(7, bossHeight * 0.5, bossHeight * 1.12),
+				Target = bossSpot + Vector3.yAxis * bossHeight * 0.66,
+			},
 		},
 	}
 end
@@ -217,6 +231,8 @@ function Module.build(stage: EndingTypes.Stage): EndingTypes.Scene
 				stage.Shake(1.2)
 			elseif isNow(SLASH_AT + SLASH_SECONDS * 0.7) then
 				stage.Flash(0.14)
+			elseif isNow(GLOAT_AT) then
+				BossVoiceClientService:SayMoment("Win", bossSpot)
 			end
 			last = time
 
@@ -253,6 +269,8 @@ function Module.build(stage: EndingTypes.Stage): EndingTypes.Scene
 				wanted.Left = rig.Shoulder + Vector3.new(6, -8, -24)
 				wanted.Roar = 0.7 + math.sin(time * 18) * 0.3
 				wanted.Nod = 0.12
+			elseif time >= GLOAT_AT - 0.4 then
+				BossManners.get(rig.Stance).Win(wanted, rig, time - GLOAT_AT + 0.4)
 			else
 				-- Right across its body.
 				wanted.Haste = 26

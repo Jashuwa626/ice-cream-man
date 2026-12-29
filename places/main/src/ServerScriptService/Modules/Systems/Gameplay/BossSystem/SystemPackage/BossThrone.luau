@@ -19,7 +19,7 @@ type Kit = {
 type Cut = {
 	Back: number, -- how high the back is over the seat
 	BackWidth: number,
-	Arm: number, -- how high the armrests are over the seat
+	HasArms: boolean,
 	Depth: number,
 }
 
@@ -32,12 +32,12 @@ const DAIS_DEPTH = 14 -- studs it goes down, past the ice cream of the moat
 const TURNED = CFrame.Angles(math.rad(90), 0, 0) -- a column with its flat side forward
 
 const CUTS: { [BossTypes.Stance]: Cut } = {
-	Grump = { Back = 50, BackWidth = 58, Arm = 12, Depth = 36 },
-	Showman = { Back = 62, BackWidth = 48, Arm = 13, Depth = 34 },
-	Schemer = { Back = 92, BackWidth = 40, Arm = 15, Depth = 34 },
-	Flexer = { Back = 60, BackWidth = 30, Arm = 0, Depth = 40 },
-	Moper = { Back = 44, BackWidth = 56, Arm = 10, Depth = 38 },
-	Tyrant = { Back = 100, BackWidth = 56, Arm = 16, Depth = 36 },
+	Grump = { Back = 50, BackWidth = 58, HasArms = true, Depth = 36 },
+	Showman = { Back = 62, BackWidth = 48, HasArms = true, Depth = 34 },
+	Regal = { Back = 92, BackWidth = 46, HasArms = true, Depth = 34 },
+	Flexer = { Back = 60, BackWidth = 30, HasArms = false, Depth = 40 },
+	Enchantress = { Back = 78, BackWidth = 44, HasArms = true, Depth = 36 },
+	Stargazer = { Back = 88, BackWidth = 46, HasArms = true, Depth = 36 },
 }
 
 local Module = {}
@@ -99,8 +99,8 @@ local DECOR: { [BossTypes.Stance]: (kit: Kit, look: Look, cut: Cut, back: number
 			kit.Puff(Vector3.new(7, 9, 7), turn * at(0, 41, -1), GOLD)
 		end
 	end,
-	-- A tall library chair in three flavors.
-	Schemer = function(kit: Kit, look: Look, cut: Cut, back: number)
+	-- Three flavors side by side, under gold.
+	Regal = function(kit: Kit, look: Look, cut: Cut, back: number)
 		local width = (cut.BackWidth - 6) / 3
 		for stripe = 1, 3 do
 			kit.Block(
@@ -135,44 +135,54 @@ local DECOR: { [BossTypes.Stance]: (kit: Kit, look: Look, cut: Cut, back: number
 			Color3.fromRGB(190, 192, 204)
 		)
 	end,
-	-- A beanbag of whipped cream, with a moon to be sad under.
-	Moper = function(kit: Kit, look: Look, cut: Cut, back: number)
-		for lump = -2, 2 do
-			kit.Puff(
-				Vector3.new(24, 26, 20),
-				at(lump * 13, cut.Back - math.abs(lump) * 7, back),
-				look.Scoops[2]:Lerp(look.Scoops[3], (lump % 2) * 0.6)
-			)
+	-- A flower as wide as the seat, that opened just to be leaned on.
+	Enchantress = function(kit: Kit, look: Look, cut: Cut, back: number)
+		local heart = at(0, cut.Back - 4, back + 1)
+		for ring = 1, 2 do
+			local count = 5 + ring * 3
+			for petal = 1, count do
+				local turn = heart * CFrame.Angles(0, 0, (petal + ring / 2) * math.pi * 2 / count)
+				kit.Puff(
+					Vector3.new(17, 34, 6),
+					turn * at(0, 8 + ring * 12, 3 - ring * 2),
+					look.Scoops[2]:Lerp(look.Scoops[3], ring - 1)
+				)
+			end
 		end
+		kit.Column(20, 5, heart * at(0, 0, -5) * TURNED, look.Eye)
 		for _, side in { -1, 1 } do
-			kit.Puff(Vector3.new(22, 24, cut.Depth + 10), at(side * 30, 4, -4), look.Scoops[2])
+			for bloom = 1, 3 do
+				local spot = at(
+					side * (cut.BackWidth / 2 + bloom * 4),
+					BossRules.ArmrestHeight + 4 - bloom * 7,
+					-cut.Depth / 2 + bloom * 5
+				)
+				kit.Puff(Vector3.new(11, 9, 11), spot, look.Scoops[bloom])
+				kit.Puff(Vector3.one * 4, spot * at(0, 4, -3), look.Eye)
+			end
 		end
-		kit.Column(34, 3, at(26, cut.Back + 38, back + 8) * TURNED, look.Eye)
-		kit.Column(5, 60, at(26, cut.Back, back + 8), IRON)
 	end,
-	-- Gold to the top, and a cherry on it.
-	Tyrant = function(kit: Kit, look: Look, cut: Cut, back: number)
-		panel(
-			kit,
-			Vector3.new(cut.BackWidth - 14, cut.Back - 18, 2),
-			at(0, cut.Back / 2, back - 3),
-			look.Scoops[3],
-			GOLD
-		)
-		for spike = -2, 2 do
-			local height = 30 - math.abs(spike) * 7
-			kit.Cone(12, height, at(spike * 13, cut.Back + height / 2 + 2, back), GOLD)
-			kit.Puff(
-				Vector3.one * 7,
-				at(spike * 13, cut.Back + height + 4, back),
-				if spike == 0 then look.Scoops[3] else look.Eye
-			)
+	-- The night behind its head, and a halo of stars around that.
+	Stargazer = function(kit: Kit, look: Look, cut: Cut, back: number)
+		local sky = at(0, cut.Back + 2, back + 2)
+		kit.Column(66, 3, sky * at(0, 0, 1.4) * TURNED, GOLD)
+		kit.Column(60, 4, sky * TURNED, look.Sauce)
+		for star = 0, 9 do
+			local place = sky * CFrame.Angles(0, 0, star * math.pi / 5) * at(0, 33, -1)
+			local size = if star % 2 == 0 then 9 else 5.5
+			for turn = 0, 1 do
+				kit.Block(
+					Vector3.new(size, size, 3.4),
+					place * CFrame.Angles(0, 0, turn * math.pi / 4),
+					if star % 2 == 0 then GOLD else look.Eye
+				)
+			end
 		end
 		for _, side in { -1, 1 } do
 			kit.Puff(
 				Vector3.new(13, 12, 13),
-				at(side * (cut.BackWidth / 2 + 6), cut.Arm + 7, -cut.Depth / 2),
-				GOLD
+				at(side * (cut.BackWidth / 2 + 4), BossRules.ArmrestHeight + 7, -cut.Depth / 2),
+				look.Scoops[3]
 			)
 		end
 	end,
@@ -241,15 +251,19 @@ function Module.build(look: Look, throne: CFrame): Model
 		look.Sauce,
 		look.Waffle
 	)
-	if cut.Arm > 0 then
+	if cut.HasArms then
 		for _, side in { -1, 1 } do
 			local x = side * (width / 2 + 3)
 			kit.Block(
-				Vector3.new(7, top + cut.Arm, cut.Depth - 2),
-				at(x, (cut.Arm - top) / 2, -2),
+				Vector3.new(7, top + BossRules.ArmrestHeight, cut.Depth - 2),
+				at(x, (BossRules.ArmrestHeight - top) / 2, -2),
 				look.Sauce
 			)
-			kit.Block(Vector3.new(9, 3, cut.Depth + 2), at(x, cut.Arm + 1, -2), look.Waffle)
+			kit.Block(
+				Vector3.new(9, 3, cut.Depth + 2),
+				at(x, BossRules.ArmrestHeight + 1, -2),
+				look.Waffle
+			)
 		end
 	end
 	DECOR[rig.Stance](kit, look, cut, back)

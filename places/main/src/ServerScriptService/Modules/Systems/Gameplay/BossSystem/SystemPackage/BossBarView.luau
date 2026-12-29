@@ -153,7 +153,15 @@ function Module.setBoss(bar: BossBar, look: BossTypes.Look)
 		old:Destroy()
 	end
 	local model = BossSculpture.build(look, true).Model
+	-- A braid down to its knees would make its face tiny.
+	local hair = model:FindFirstChild("Hair")
+	if hair then
+		hair.Parent = nil
+	end
 	local picture = ModelPicture.add(model, Vector3.new(-0.3, 0.02, -1), 0.8, bar.Portrait)
+	if hair then
+		hair.Parent = model
+	end
 	picture.Size = UDim2.fromScale(1, 1)
 end
 

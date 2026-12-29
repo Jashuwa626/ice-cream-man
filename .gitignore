@@ -19,3 +19,7 @@ globalTypes*.d.luau
 *.blend
 *.blend1
 __pycache__/
+
+# Raw voice recordings stay with the people who made them
+recordings/
+__pycache__/

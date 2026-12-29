@@ -549,6 +549,7 @@ local function playRoundAsync(players: { Player })
 	playLiveAsync()
 
 	ReplicatedStorage.RoundState:SetAttribute("CanJoinLate", false)
+	BossFight.stopAttacks()
 	local resultsSeconds = EndingRules.getSeconds(RoundServerService:GetOutcome())
 	RoundServerService:SetPhase("Results", resultsSeconds)
 	task.wait(resultsSeconds)

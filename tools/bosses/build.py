@@ -24,8 +24,8 @@ folder, only = args[0], args[1:]
 os.makedirs(folder, exist_ok=True)
 MOST_TRIANGLES = 19500
 # What a phone can draw, with all the rest of the map around it.
-BUDGET = {"Chest": 15000, "Head": 14000, "Jaw": 3500, "Hand": 3200}
-LIMB_BUDGET = 3800
+BUDGET = {"Chest": 14000, "Head": 14000, "Jaw": 2500, "Hand": 2200, "Hair": 8500, "Cape": 5000, "SkirtTop": 5500, "SkirtLow": 6500}
+LIMB_BUDGET = 2400
 SHADE_REACH = 9
 RAYS = 20
 
@@ -73,10 +73,12 @@ for map_id, make in BOSSES.items():
     if only and map_id not in only:
         continue
     boss = make()
-    places = {name: Matrix.Identity(4) for name in ("Chest", "Head", "Glow", "Jaw")}
+    places = {name: Matrix.Identity(4) for name in ("Chest", "Head", "Glow", "Jaw", "Hair", "Cape", "SkirtTop", "SkirtLow")}
     for side, name in SIDES:
         for part, move in bend_arm(boss, side).items():
             places[name + part] = move
+        for part, low in (("Thigh", 0), ("Shin", boss.thigh), ("Foot", boss.leg)):
+            places[name + part] = Matrix.Translation((boss.hip * side, 0, -low))
     done = {
         name: piece.lighten(BUDGET.get(name, BUDGET["Hand"] if name.endswith("Hand") else LIMB_BUDGET)).finish()
         for name, piece in boss.pieces.items()
@@ -103,7 +105,7 @@ for map_id, make in BOSSES.items():
                 hit = tree.ray_cast(spot + up * 0.08, way, SHADE_REACH)
                 if hit[0] is not None:
                     dark += 1 - hit[3] / SHADE_REACH
-            dark = min(1, dark / RAYS * 1.5)
+            dark = min(1, dark / RAYS * (0.7 if name in ("Head", "Jaw") else 1.4))
             low = tuple(a * f for a, f in zip(color, (0.4, 0.33, 0.45)))
             shaded.append(mix(color, low, dark))
         total += len(t)
@@ -148,6 +150,13 @@ for map_id, make in BOSSES.items():
                 "Fore": boss.fore,
                 "Neck": (0, boss.pivots["Head"].z, boss.pivots["Head"].y),
                 "Jaw": (0, boss.pivots["Jaw"].z, boss.pivots["Jaw"].y),
+                "Hip": boss.hip,
+                "Leg": boss.leg,
+                **{
+                    name: (0, boss.pivots[name].z, boss.pivots[name].y)
+                    for name in ("Hair", "Cape")
+                    if name in boss.pivots
+                },
             },
             file,
         )
@@ -182,9 +191,9 @@ for map_id, boss, things in made:
             thing.hide_render = others is not things
     neck = boss.pivots["Head"]
     for shot, target, back, lens, size in (
-        ("full", Vector((0, 0, 42)), Vector((-42, -150, 12)), 46, (900, 900)),
-        ("face", neck + Vector((0, 0, 10)), Vector((-20, -62, 2)), 50, (700, 700)),
-        ("back", Vector((0, 0, 42)), Vector((70, 140, 30)), 46, (450, 450)),
+        ("full", Vector((0, 0, 12)), Vector((-60, -230, 20)), 50, (800, 1000)),
+        ("face", neck + Vector((0, 0, 13)), Vector((-22, -76, 2)), 50, (700, 700)),
+        ("back", Vector((0, 0, 12)), Vector((90, 220, 40)), 50, (480, 600)),
     ):
         camera.data.lens = lens
         camera.location = target + back

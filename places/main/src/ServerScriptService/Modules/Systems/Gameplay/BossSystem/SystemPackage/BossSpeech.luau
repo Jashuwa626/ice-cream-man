@@ -8,6 +8,7 @@ export type Fight = {
 	Now: number,
 	HealthShare: number,
 	Attack: BossTypes.Attack?, -- the last one it started
+	DownAt: number?, -- shared time a runner last went down
 }
 
 export type Line = {
@@ -20,6 +21,7 @@ const TAUNT_EVERY = 7.5
 const HURT_SHARES = { 0.75, 0.5, 0.25 }
 const HURT_SECONDS = 4
 const ATTACK_SECONDS = 2.6
+const DOWN_SECONDS = 2.6
 
 local Module = {}
 
@@ -59,6 +61,10 @@ function Module.new(voice: BossTypes.Voice): (Fight) -> Line?
 		end
 		if age < OPENING_SECONDS then
 			return { Text = voice.Opening, StartsAt = fight.StageAt }
+		end
+		local downAt = fight.DownAt
+		if downAt and fight.Now - downAt < DOWN_SECONDS then
+			return { Text = pick(voice.Downs, downAt), StartsAt = downAt }
 		end
 		local attack = fight.Attack
 		if attack and attack ~= seenAttack then

@@ -191,7 +191,8 @@ function Module:ShowAsync(text: string, seconds: number, isPlain: boolean)
 	gui.DisplayOrder = 20
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local screen = workspace.CurrentCamera.ViewportSize
-	local size = math.min(LARGEST_TEXT, screen.X * 0.9 / (#text * LETTER_SHARE), screen.Y * 0.24)
+	local count = utf8.len(text) or #text
+	local size = math.min(LARGEST_TEXT, screen.X * 0.9 / (count * LETTER_SHARE), screen.Y * 0.24)
 	local plate = buildPlate(gui, size * 2.6)
 	local row = Instance.new("Frame")
 	row.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -205,8 +206,8 @@ function Module:ShowAsync(text: string, seconds: number, isPlain: boolean)
 	row.Parent = gui
 
 	local letters: { Letter } = {}
-	for index = 1, #text do
-		table.insert(letters, buildLetter(string.sub(text, index, index), size, index, row))
+	for _, code in utf8.codes(text) do
+		table.insert(letters, buildLetter(utf8.char(code), size, #letters + 1, row))
 	end
 	local sparks: { Spark } = if isPlain then {} :: { Spark } else buildSparks(letters)
 	local startedAt = os.clock()

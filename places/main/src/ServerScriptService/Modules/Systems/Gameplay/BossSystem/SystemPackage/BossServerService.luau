@@ -500,6 +500,14 @@ function Module:GetEscape(position: Vector3): Vector3?
 	return nil
 end
 
+--[[
+	Ends its attacks for good, when the round is over and it still sits there.
+]]
+function Module:StopAttacking()
+	table.clear(attacks)
+	nextAttackAt = math.huge
+end
+
 function Module:Clear()
 	version += 1
 	arena = nil

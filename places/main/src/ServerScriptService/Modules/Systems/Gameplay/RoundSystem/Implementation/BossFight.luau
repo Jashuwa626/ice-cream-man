@@ -240,6 +240,10 @@ function Module.findScoopHolder(): Runner?
 	return best
 end
 
+function Module.stopAttacks()
+	BossServerService:StopAttacking()
+end
+
 function Module.clear()
 	version += 1
 	ReplicatedStorage.RoundState:SetAttribute("CastleOpensAt", nil)
