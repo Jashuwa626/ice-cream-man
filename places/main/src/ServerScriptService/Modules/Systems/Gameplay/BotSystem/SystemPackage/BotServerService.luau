@@ -35,7 +35,8 @@ export type BotWorld = {
 	IsWaiting: () -> boolean,
 	GetRunners: () -> { BotRunner },
 	GetChassis: () -> BasePart?,
-	FindPickup: (kind: string) -> Vector3?,
+	-- The nearest one from a position.
+	FindPickup: (kind: string, from: Vector3) -> Vector3?,
 	IsPowered: (runner: BotRunner) -> boolean,
 	Act: (runner: BotRunner, action: string, direction: Vector3) -> (),
 	-- The ground under every trip wire, which runs along its X axis.
@@ -83,6 +84,7 @@ type Bot = {
 	Pace: number, -- seconds it means to take for the whole hill
 	WeavesUntil: number,
 	WeaveSide: number,
+	FiresAt: number, -- its next rocket at the boss
 	-- Its habits, so no two bots play alike.
 	Warmup: BotWarmup.BotWarmup?, -- until the match starts
 	StartsAt: number, -- when it reacts to the start
@@ -286,6 +288,11 @@ local function getTrailPath(index: number): ({ Vector3 }, number)
 	return path, trail[#trail].Z
 end
 
+-- From here on nobody dawdles in a haven.
+local function isBossAwake(): boolean
+	return botWorld ~= nil and botWorld.GetBossStage() ~= nil
+end
+
 --[[
 	Estimates whether the truck stays away long enough to reach the end of a
 	path. Waiting bots grow bolder, so a parked truck can't stall them forever.
@@ -322,7 +329,7 @@ local function isSafe(bot: Bot, destination: Vector3, chassis: BasePart?): boole
 end
 
 local function drawPatience(role: BotProfiles.Role, skill: BotProfiles.Skill): number
-	if role == "Hunter" then
+	if role == "Hunter" or isBossAwake() then
 		return random:NextNumber(HUNTER_PATIENCE.Min, HUNTER_PATIENCE.Max)
 	end
 	return random:NextNumber(skill.Patience.Min, skill.Patience.Max) * STRAGGLER_PATIENCE_SHARE
@@ -330,6 +337,9 @@ end
 
 -- Whether a bot is early for how far up it is, so some climb fast and some slowly.
 local function isAheadOfPace(bot: Bot): boolean
+	if isBossAwake() then
+		return false
+	end
 	local share = bot.CubbyIndex / #HillLayout.getCubbies()
 	return os.clock() - bot.StartsAt < share * bot.Pace
 end
@@ -527,9 +537,6 @@ end
 
 local function shootAt(bot: Bot, target: Vector3, velocity: Vector3)
 	assert(botWorld, "SetWorld must run first")
-	if random:NextNumber() > bot.Skill.RocketChance * HUNT_FIRE_SHARE then
-		return
-	end
 	local eyes = bot.Runner.Root.Position + Vector3.yAxis * 2
 	local offset = target - eyes
 	local sloppiness = bot.Skill.RocketSloppiness
@@ -541,6 +548,44 @@ local function shootAt(bot: Bot, target: Vector3, velocity: Vector3)
 	)
 	local aim = CFrame.lookAlong(Vector3.zero, offset + lead) * wobble
 	botWorld.Act(bot.Runner, "FireRocket", aim.LookVector)
+end
+
+-- Whether a bot thinks of shooting the truck right now.
+local function wantsTruckShot(bot: Bot): boolean
+	return random:NextNumber() < bot.Skill.RocketChance * HUNT_FIRE_SHARE
+end
+
+-- Keeps a bot's launcher on the boss and fires it, whatever its feet are doing.
+local function shootBoss(bot: Bot)
+	assert(botWorld, "SetWorld must run first")
+	local runner = bot.Runner
+	local root = runner.Root
+	local isAiming = runner.HasLauncher
+		and botWorld.GetBossStage() == "Fighting"
+		and HillLayout.hasCrossed(root.Position)
+	runner.Humanoid.AutoRotate = not isAiming
+	if not isAiming then
+		return
+	end
+	-- One that was knocked over gets up first.
+	if root.CFrame.UpVector.Y > 0.9 then
+		local boss = HillLayout.BossPosition
+		local level = Vector3.new(boss.X, root.Position.Y, boss.Z)
+		root.CFrame = CFrame.lookAt(root.Position, level)
+	end
+	local now = os.clock()
+	if now < bot.FiresAt then
+		return
+	end
+	local wait = bot.Skill.BossFireSeconds
+	bot.FiresAt = now + random:NextNumber(wait.Min, wait.Max)
+	local chassis = botWorld.GetChassis()
+	local isTruckNear = chassis and (chassis.Position - root.Position).Magnitude < CLOSE_RANGE
+	if chassis and isTruckNear and random:NextNumber() < BOSS_TRUCK_SHARE then
+		shootAt(bot, chassis.Position, chassis.AssemblyLinearVelocity)
+	else
+		shootAt(bot, HillLayout.BossPosition + Vector3.yAxis * BOSS_AIM_HEIGHT, Vector3.zero)
+	end
 end
 
 -- Out of the way of a truck that is coming: into a haven when one is close, or
@@ -586,8 +631,7 @@ local function closeIn(bot: Bot, target: BasePart, isVisible: boolean)
 	walkRoad(bot, HillLayout.toWorld(math.clamp(quarry.X, -across, across), 3, distance))
 end
 
--- Keeps moving about the castle floor, out of the way of whatever comes down, and
--- shoots at the boss.
+-- Keeps moving about the castle floor, out of the way of whatever comes down.
 local function fightBoss(bot: Bot, stage: string)
 	assert(botWorld, "SetWorld must run first")
 	local runner = bot.Runner
@@ -619,17 +663,6 @@ local function fightBoss(bot: Bot, stage: string)
 		bot.Path = { escape }
 		bot.WeavesUntil = now + 0.9
 	end
-	local chassis = botWorld.GetChassis()
-	if chassis and runner.HasLauncher then
-		local offset = chassis.Position - position
-		if offset.Magnitude < CLOSE_RANGE and random:NextNumber() < BOSS_TRUCK_SHARE then
-			shootAt(bot, chassis.Position, chassis.AssemblyLinearVelocity)
-			return
-		end
-	end
-	if runner.HasLauncher then
-		shootAt(bot, HillLayout.BossPosition + Vector3.yAxis * BOSS_AIM_HEIGHT, Vector3.zero)
-	end
 	local goal = bot.Path[1]
 	if goal then
 		walkTo(bot, goal)
@@ -645,17 +678,17 @@ local function hunt(bot: Bot)
 	local hasCrossed = HillLayout.hasCrossed(position)
 	local chassis = botWorld.GetChassis()
 	local isFighting = botWorld.GetBossStage() == "Fighting"
-	if isFighting and hasCrossed and botWorld.GetEscape(position) then
+	if isFighting and hasCrossed and runner.HasLauncher and botWorld.GetEscape(position) then
 		fightBoss(bot, "Fighting")
 		return
 	end
-	local launcher = if runner.HasLauncher then nil else botWorld.FindPickup("Launcher")
+	local launcher = if runner.HasLauncher then nil else botWorld.FindPickup("Launcher", position)
 	if launcher then
 		table.clear(bot.Path)
 		walkRoad(bot, launcher)
 		return
 	end
-	local orb = botWorld.FindPickup("GoldenOrb")
+	local orb = botWorld.FindPickup("GoldenOrb", position)
 	if orb and hasCrossed and runner.HasLauncher and not botWorld.IsPowered(runner) then
 		walkTo(bot, orb)
 		return
@@ -674,7 +707,9 @@ local function hunt(bot: Bot)
 	local isVisible = offset.Magnitude < ROCKET_RANGE
 		and canSee(position + Vector3.yAxis * 2, target)
 	if isVisible and runner.HasLauncher then
-		shootAt(bot, target.Position, target.AssemblyLinearVelocity)
+		if wantsTruckShot(bot) then
+			shootAt(bot, target.Position, target.AssemblyLinearVelocity)
+		end
 	elseif not runner.HasLauncher then
 		useBanana(bot, target)
 	end
@@ -803,6 +838,7 @@ local function think(bot: Bot)
 	local runner = bot.Runner
 	local position = runner.Root.Position
 	local chassis = botWorld.GetChassis()
+	shootBoss(bot)
 	if chassis and not HillLayout.isSheltered(position) then
 		if os.clock() > bot.DodgesUntil then
 			avoidWires(bot)
@@ -1067,6 +1103,7 @@ function Module:AddRunnerAsync(index: number): boolean
 		Pace = random:NextNumber(pace.Min, pace.Max),
 		WeavesUntil = 0,
 		WeaveSide = if #bots % 2 == 0 then 1 else -1,
+		FiresAt = 0,
 		Warmup = BotWarmup.new(
 			{ Humanoid = runner.Humanoid, Root = runner.Root, Animator = animator },
 			HillLayout.BasePosition,
