@@ -68,6 +68,7 @@ const STEP_ANGLE = 0.6
 const ARM_ANGLE = 0.16
 const WING_ANGLE = 0.5
 const NAP_WING_ANGLE = 0.35
+const LEAST_SQUASH = 0.03 -- studs
 -- Pets farther from the camera than this hold still, to save the work.
 const FARTHEST_POSE = 160
 -- On a character that has a pet and no player.
@@ -181,6 +182,18 @@ local function pose(
 			local transparency = if blinkShare > 0.5 then 0 else 1
 			if piece.Part.Transparency ~= transparency then
 				piece.Part.Transparency = transparency
+			end
+		elseif piece.IsOpenEye then
+			local transparency = if blinkShare > 0.5 then 1 else 0
+			if piece.Part.Transparency ~= transparency then
+				piece.Part.Transparency = transparency
+			end
+		end
+		if piece.SoftSize then
+			local size = piece.SoftSize * scale
+			-- Resizing costs more than moving, so a change nobody sees is skipped.
+			if (piece.Part.Size - size).Magnitude > LEAST_SQUASH then
+				piece.Part.Size = size
 			end
 		end
 		table.insert(parts, piece.Part)

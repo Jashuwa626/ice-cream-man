@@ -15,6 +15,8 @@ export type PetPiece = {
 	Rides: Vector3?,
 	Blink: Vector3?, -- how far an eyelid comes forward to close
 	IsClosedLid: boolean?, -- only shows while the eyes are closed
+	IsOpenEye: boolean?, -- only shows while they are open
+	SoftSize: Vector3?, -- the size of a mesh that squashes along with the pet
 	Limb: Limb?,
 }
 

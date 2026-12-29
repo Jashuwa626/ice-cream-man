@@ -805,7 +805,7 @@ const LIMBS: { [string]: ("Arm" | "Leg" | "Wing")? } = {
 }
 
 -- A pet modeled in Blender: a Model of MeshParts, each with where it goes
--- ("Offset") and where it turns ("Pivot") as attributes. art/pets makes them.
+-- ("Offset") and where it turns ("Pivot") as attributes. tools/pets makes them.
 local function buildFromTemplate(petId: string): Pet?
 	local templates = ReplicatedStorage:FindFirstChild("PetModels")
 	local template = templates and templates:FindFirstChild(petId)
@@ -813,12 +813,13 @@ local function buildFromTemplate(petId: string): Pet?
 		return nil
 	end
 	local model = template:Clone()
+	local isRigid = template:GetAttribute("IsRigid") == true
 	local pet: Pet = {
 		Model = model,
 		Pieces = {},
 		Hover = (template:GetAttribute("Hover") :: any) or 0,
 		Bounce = (template:GetAttribute("Bounce") :: any) or 0,
-		IsRigid = true,
+		IsRigid = isRigid,
 	}
 	for _, part in model:GetChildren() do
 		if not part:IsA("BasePart") then
@@ -833,6 +834,8 @@ local function buildFromTemplate(petId: string): Pet?
 			Offset = (part:GetAttribute("Offset") :: any) or CFrame.identity,
 			Flap = 0,
 			IsClosedLid = isLid,
+			IsOpenEye = part.Name == "Eyes",
+			SoftSize = if isRigid then nil else part.Size,
 			Limb = if kind
 				then { Kind = kind, Side = math.sign(pivot.X), Pivot = pivot } :: any
 				else nil,
