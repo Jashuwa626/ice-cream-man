@@ -6,12 +6,14 @@ const TreadPath = require("./TreadPath")
 
 const WHEEL_RADIUS = 2.2
 const STEER_ANGLE = math.rad(28)
+const STEER_RESPONSE = 9
 
 -- A real suspension: the body leans into a turn, then settles after one bounce.
 const BODY_STIFFNESS = 140
 const BODY_DAMPING = 11
-const TOPPER_STIFFNESS = 220
-const TOPPER_DAMPING = 14
+-- Softer than the body, so it trails behind and swings once more.
+const TOPPER_STIFFNESS = 110
+const TOPPER_DAMPING = 6
 const MOST_LEAN = 0.16
 
 const FULL_SPEED = 90
@@ -21,6 +23,7 @@ type Spring = { Value: Vector3, Speed: Vector3 }
 local Module = {}
 
 local wheelSpin = 0
+local steer = 0
 local treadTravel = 0
 local lastVelocity = Vector3.zero
 local body: Spring = { Value = Vector3.zero, Speed = Vector3.zero }
@@ -53,9 +56,10 @@ end
 local function poseWheels(model: Model, chassis: BasePart, speed: number, deltaTime: number)
 	wheelSpin = (wheelSpin - speed / WHEEL_RADIUS * deltaTime) % (math.pi * 2)
 	local yawRate = chassis.AssemblyAngularVelocity:Dot(chassis.CFrame.UpVector)
-	local steer = if model:GetAttribute("HasTreads")
+	local wanted = if model:GetAttribute("HasTreads")
 		then 0
 		else math.clamp(yawRate / 2, -1, 1) * STEER_ANGLE * (if speed < -1 then -1 else 1)
+	steer += (wanted - steer) * (1 - math.exp(-STEER_RESPONSE * deltaTime))
 	for _, wheel in model:GetChildren() do
 		local axle = wheel:FindFirstChild("Axle")
 		if axle and axle:IsA("Motor6D") then
