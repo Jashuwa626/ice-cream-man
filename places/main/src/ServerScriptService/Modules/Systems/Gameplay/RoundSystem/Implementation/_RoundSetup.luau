@@ -76,7 +76,7 @@ const ROUND_SECONDS = 210
 const BOSS_SECONDS = BossRules.EntranceSeconds + BossRules.FightSeconds
 const DRIVER_RETURN_SECONDS = 10
 -- From the finish line, for the first runner to pick up a launcher.
-const ARMING_SECONDS = 25
+const ARMING_SECONDS = 8
 -- A returning truck stands still this long, so nobody is hit by one out of nowhere.
 const DRIVER_WARNING_SECONDS = 1.5
 -- Where it may come back: down the road, and at the castle's front corners. Studs

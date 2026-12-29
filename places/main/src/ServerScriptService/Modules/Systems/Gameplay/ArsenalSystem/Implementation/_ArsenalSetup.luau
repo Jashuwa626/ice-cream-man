@@ -27,8 +27,8 @@ const GOLDEN_ROCKET_SPEED = 220
 const BLAST_RADIUS = 9
 const GOLDEN_BLAST_RADIUS = 14
 -- Golden rockets fly faster and blast wider, but hit no harder, so a truck always
--- takes the same number of rockets.
-const DAMAGE = 1
+-- takes three rockets, or a fourth when it had time to mend.
+const DAMAGE = 34
 
 -- A player who aims this close to a target locks on to it. Their screen does the same.
 const LOCK_ANGLE = math.rad(5)
@@ -91,7 +91,7 @@ local function onBlast(blast: RocketServerService.Blast)
 	end
 	local position = chassis.Position
 	local isInside = not VehicleServerService:IsDriverOut()
-	if VehicleServerService:DamageArmor(DAMAGE) and isInside then
+	if VehicleServerService:Damage(DAMAGE) and isInside then
 		defeatDriver(blast, position)
 	end
 end

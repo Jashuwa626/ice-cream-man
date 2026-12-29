@@ -31,8 +31,8 @@ type Runner = RunnerServerService.Runner
 -- One attack at most hurts somebody this often.
 const HURT_COOLDOWN = 1.1
 const SAFE_AFTER_ENTRANCE = 1.5
--- Whoever is not armed yet gets this long before the truck can follow them in.
-const GATE_SECONDS = 8
+-- A head start inside, before the truck can follow.
+const GATE_SECONDS = 2
 -- A health pack turns up this often, while fewer than two are waiting.
 const PACK_SECONDS = 18
 const MOST_PACKS = 2
@@ -122,8 +122,9 @@ local function shieldEverybody(seconds: number)
 end
 
 --[[
-	Has a map's boss show off while everybody is held still, then starts the fight. The
-	castle opens to the truck a while later.
+	Has a map's boss show off to whoever is inside, then starts the fight. The truck and
+	everybody still on the hill carry on meanwhile, and the castle opens to the truck
+	right after.
 ]]
 function Module.start(mapId: string)
 	local hill = workspace:FindFirstChild("Hill")
@@ -138,9 +139,15 @@ function Module.start(mapId: string)
 	end
 	local startVersion = version
 	table.clear(hurtAt)
-	shieldEverybody(BossRules.EntranceSeconds + SAFE_AFTER_ENTRANCE)
-	RunnerServerService:SetPlayersFrozen(true)
-	VehicleServerService:Hold()
+	local audience: { Runner } = {}
+	for _, runner in RunnerServerService:GetAlive() do
+		if HillLayout.hasCrossed(runner.Root.Position) then
+			table.insert(audience, runner)
+			RunnerServerService:Shield(runner, BossRules.EntranceSeconds + SAFE_AFTER_ENTRANCE)
+			RunnerServerService:SetFrozen(runner, true)
+			runner.Character:SetAttribute("IsInAudience", true)
+		end
+	end
 	BossServerService:Wake({
 		Map = hill,
 		Boss = HillLayout.ThronePosition
@@ -163,11 +170,13 @@ function Module.start(mapId: string)
 		end
 	end)
 	task.delay(BossRules.EntranceSeconds, function()
+		for _, runner in audience do
+			RunnerServerService:SetFrozen(runner, false)
+			runner.Character:SetAttribute("IsInAudience", nil)
+		end
 		if startVersion ~= version then
 			return
 		end
-		RunnerServerService:SetPlayersFrozen(false)
-		VehicleServerService:Release()
 		BossServerService:Fight()
 		dropPacksAsync(startVersion)
 	end)

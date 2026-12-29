@@ -264,6 +264,15 @@ function Module:GetAlive(): { Runner }
 end
 
 --[[
+	Holds a player in place, or lets them go. A bot looks after itself.
+]]
+function Module:SetFrozen(runner: Runner, isFrozen: boolean)
+	if runner.Player and runner.IsAlive then
+		runner.Root.Anchored = isFrozen
+	end
+end
+
+--[[
 	Holds every player in place, or lets them all go. The rest look after
 	themselves.
 ]]

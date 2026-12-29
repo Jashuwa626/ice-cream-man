@@ -244,7 +244,19 @@ local function getShots(rig: BossTypes.Rig): { Shot }
 	}
 end
 
+-- The truck and the runners still on the hill have a chase to finish.
+local function canSeeEntrance(): boolean
+	if player:GetAttribute("Activity") ~= "Round" then
+		return true
+	end
+	const character = player.Character
+	return character ~= nil and character:GetAttribute("IsInAudience") == true
+end
+
 local function playEntranceAsync(look: BossTypes.Look)
+	if not canSeeEntrance() then
+		return
+	end
 	SceneClientService:SetGuisShown(false)
 	task.delay(TITLE_AT, function()
 		if getStage() == "Entrance" then

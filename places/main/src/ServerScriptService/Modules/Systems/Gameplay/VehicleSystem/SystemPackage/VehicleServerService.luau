@@ -36,8 +36,11 @@ const LAUNCH_LOOSE_SECONDS = 1.1
 const LOST_SECONDS = 0.7
 const HONK_COOLDOWN = 1
 
--- How many rockets it takes to blow the truck up.
-const ARMOR = 3
+const MAX_HEALTH = 100
+-- A truck nobody hits for a while mends itself, slowly enough that a team that keeps
+-- at it still wins.
+const MEND_AFTER_SECONDS = 5
+const MEND_SPEED = 4 -- health a second
 const SLIP_COOLDOWN = 5
 
 const DISABLED_SECONDS = 2.5
@@ -61,7 +64,8 @@ type ActiveVehicle = {
 	LostSince: number?,
 	DisabledUntil: number, -- workspace server time
 	IsLive: boolean,
-	Armor: number,
+	Health: number,
+	LastHurtAt: number,
 	LastSlipAt: number,
 }
 
@@ -156,6 +160,17 @@ local function recoverLostTruck(vehicle: ActiveVehicle, track: Track)
 	end
 end
 
+local function setHealth(vehicle: ActiveVehicle, health: number)
+	vehicle.Health = math.clamp(health, 0, MAX_HEALTH)
+	vehicle.Model:SetAttribute("Health", vehicle.Health)
+end
+
+local function mend(vehicle: ActiveVehicle, deltaTime: number)
+	if vehicle.Health < MAX_HEALTH and os.clock() - vehicle.LastHurtAt > MEND_AFTER_SECONDS then
+		setHealth(vehicle, vehicle.Health + MEND_SPEED * deltaTime)
+	end
+end
+
 local function onPreSimulation(deltaTime: number)
 	local vehicle = active
 	local track = activeTrack
@@ -163,6 +178,7 @@ local function onPreSimulation(deltaTime: number)
 		return
 	end
 	recoverLostTruck(vehicle, track)
+	mend(vehicle, deltaTime)
 	local position = vehicle.Chassis.Position
 	if (position - vehicle.LastMovedTo).Magnitude > STUCK_DISTANCE then
 		vehicle.LastMovedTo = position
@@ -230,7 +246,8 @@ function Module:Spawn(definition: VehicleCatalog.Vehicle, driver: Driver, spot: 
 		LostSince = nil,
 		DisabledUntil = 0,
 		IsLive = false,
-		Armor = ARMOR,
+		Health = MAX_HEALTH,
+		LastHurtAt = 0,
 		LastSlipAt = 0,
 	}
 	model:SetAttribute("DriverUserId", if driver.Player then driver.Player.UserId else 0)
@@ -243,7 +260,8 @@ function Module:Spawn(definition: VehicleCatalog.Vehicle, driver: Driver, spot: 
 	if definition.HoseSeconds then
 		model:SetAttribute("Water", 1)
 	end
-	model:SetAttribute("Armor", ARMOR)
+	model:SetAttribute("MaxHealth", MAX_HEALTH)
+	model:SetAttribute("Health", MAX_HEALTH)
 	active = vehicle
 	driverPlayer = driver.Player
 	followSong(vehicle)
@@ -270,23 +288,6 @@ function Module:Release()
 	vehicle.Chassis.Anchored = false
 	vehicle.Chassis:SetNetworkOwner(vehicle.Driver.Player)
 	vehicle.Model:SetAttribute("IsLive", true)
-end
-
---[[
-	Stops the truck where it is until Release, for a scene everybody watches.
-]]
-function Module:Hold()
-	wasLive = false
-	local vehicle = active
-	if not vehicle or not vehicle.IsLive then
-		return
-	end
-	vehicle.IsLive = false
-	vehicle.Model:SetAttribute("IsLive", false)
-	vehicle.Chassis:SetNetworkOwner(nil)
-	vehicle.Chassis.AssemblyLinearVelocity = Vector3.zero
-	vehicle.Chassis.AssemblyAngularVelocity = Vector3.zero
-	vehicle.Chassis.Anchored = true
 end
 
 -- Drivers pass through the ground, so one whose truck is gone would fall forever.
@@ -347,17 +348,17 @@ function Module:Retire()
 end
 
 --[[
-	Takes armor off, and blows the truck up when none is left. Returns whether
+	Takes health off, and blows the truck up when none is left. Returns whether
 	it blew up.
 ]]
-function Module:DamageArmor(amount: number): boolean
+function Module:Damage(amount: number): boolean
 	local vehicle = active
 	if not vehicle or not vehicle.IsLive then
 		return false
 	end
-	vehicle.Armor -= amount
-	vehicle.Model:SetAttribute("Armor", vehicle.Armor)
-	if vehicle.Armor > 0 then
+	vehicle.LastHurtAt = os.clock()
+	setHealth(vehicle, vehicle.Health - amount)
+	if vehicle.Health > 0 then
 		ReplicatedStorage.Remotes.Effect:FireAllClients("ArmorHit", vehicle.Chassis.Position)
 		return false
 	end
