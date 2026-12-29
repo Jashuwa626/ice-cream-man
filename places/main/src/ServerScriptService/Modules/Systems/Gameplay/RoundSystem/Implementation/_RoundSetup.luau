@@ -13,6 +13,9 @@ const DriverRotation = require("../SystemPackage/DriverRotation")
 const BananaServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/TrapSystem/SystemPackage/BananaServerService"
 )
+const EndingRules = require(
+	"@game/ServerScriptService/Modules/Systems/Presentation/VictorySystem/SystemPackage/EndingRules"
+)
 const HeldSpots = require("./HeldSpots")
 const HillServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillServerService"
@@ -83,9 +86,6 @@ const RETURN_SPOTS = {
 }
 const RETURN_DISTANCE = 55 -- from any runner
 const TRUCK_CLEARANCE = 5
-const RESULTS_SECONDS = 4
--- Keep in step with the parade in _ParadeClientSetup.
-const PARADE_SECONDS = 15
 const TICK_SECONDS = 0.1
 -- Long enough for the launch to finish before the buttons appear.
 const KNOCKOUT_VIEW_SECONDS = 3.4
@@ -230,6 +230,7 @@ local function addPlayerRunner(player: Player, spot: CFrame): RunnerServerServic
 	end
 	hasPlayed[player.UserId] = true
 	HubServerService:SetActivity(player, "Round")
+	player:SetAttribute("Side", "Runner")
 	character:PivotTo(spot)
 	return RunnerServerService:Add(character, player)
 end
@@ -337,6 +338,7 @@ local function setUpMatchAsync(players: { Player })
 	if driver and driverCharacter then
 		hasPlayed[driver.UserId] = true
 		HubServerService:SetActivity(driver, "Round")
+		driver:SetAttribute("Side", "Driver")
 		driverCharacter:PivotTo(HillLayout.VehicleSpawn + Vector3.yAxis * 6)
 		VehicleServerService:Spawn(VehicleServerService:GetChoice(driver), {
 			Player = driver,
@@ -496,9 +498,7 @@ local function playRoundAsync(players: { Player })
 	playLiveAsync()
 
 	ReplicatedStorage.RoundState:SetAttribute("CanJoinLate", false)
-	local resultsSeconds = if RoundServerService:GetOutcome() == "GoldenScoop"
-		then PARADE_SECONDS
-		else RESULTS_SECONDS
+	local resultsSeconds = EndingRules.getSeconds(RoundServerService:GetOutcome())
 	RoundServerService:SetPhase("Results", resultsSeconds)
 	task.wait(resultsSeconds)
 end
@@ -564,6 +564,7 @@ local function runRoundsAsync()
 		clearMatch()
 		for _, player in Players:GetPlayers() do
 			local activity = player:GetAttribute("Activity")
+			player:SetAttribute("Side", nil)
 			if activity == "Round" or activity == "Watching" then
 				task.spawn(function()
 					HubServerService:SendToHubAsync(player)
@@ -651,6 +652,7 @@ local function holdDriver(player: Player): boolean
 			wear(returning, worn)
 			hasPlayed[returning.UserId] = true
 			HubServerService:SetActivity(returning, "Round")
+			returning:SetAttribute("Side", "Driver")
 			VehicleServerService:ReturnDriver(returning)
 		end,
 		Expire = function()

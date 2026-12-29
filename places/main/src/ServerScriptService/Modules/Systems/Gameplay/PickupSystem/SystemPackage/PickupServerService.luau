@@ -142,6 +142,10 @@ function Module:Place(kindName: string, position: Vector3, respawnSeconds: numbe
 	orb.Parent = workspace
 	local display = kind.Display and kind.Display()
 	if display then
+		-- Scenes hide it by this.
+		display:AddTag("PickupDisplay")
+	end
+	if display then
 		display:PivotTo(orb.CFrame)
 	end
 	local pickup: Pickup = {

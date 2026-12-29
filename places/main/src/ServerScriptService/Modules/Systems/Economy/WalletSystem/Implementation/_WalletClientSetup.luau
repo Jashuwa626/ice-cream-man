@@ -5,6 +5,7 @@ const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 const SoundService = game:GetService("SoundService")
 const TweenService = game:GetService("TweenService")
+const UserInputService = game:GetService("UserInputService")
 
 const HudView = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/HudSystem/SystemPackage/HudView"
@@ -39,17 +40,19 @@ local function build(): (Frame, TextLabel, UIScale)
 	gui.DisplayOrder = 5
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	local stack = HudView.createStack("Coins", UDim2.new(), Vector2.zero, gui)
-	local layout = stack:FindFirstChildOfClass("UIListLayout")
-	if layout then
-		layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	end
 	-- Beside the mute button, with messages on the side toward the middle.
-	HudView.observeTouch(function(hasTouch)
+	local function place()
+		local hasTouch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		local activity = player:GetAttribute("Activity")
+		-- In town the settings button comes in between.
+		local left = if activity == "Hub" or activity == "Queued" then 120 else 68
 		stack.AnchorPoint = Vector2.new(0, if hasTouch then 0 else 1)
-		stack.Position = if hasTouch then UDim2.fromOffset(68, 8) else UDim2.new(0, 68, 1, -12)
+		stack.Position = if hasTouch then UDim2.fromOffset(left, 8) else UDim2.new(0, 68, 1, -12)
 		popupOrder = if hasTouch then 2 else -1
 		isAtTop = hasTouch
-	end)
+	end
+	HudView.observeTouch(place)
+	player:GetAttributeChangedSignal("Activity"):Connect(place)
 	local count = HudView.createLabel("Count", 24, stack)
 	local padding = count:FindFirstChildOfClass("UIPadding")
 	if padding then
@@ -152,8 +155,10 @@ function Module:Start()
 		RunService.RenderStepped:Connect(function(deltaTime: number)
 			spinCoins()
 			-- The boss's health bar takes this spot on a phone.
-			local bossBar = player.PlayerGui:FindFirstChild("BossBar")
-			stack.Visible = not (isAtTop and bossBar and bossBar.Enabled)
+			const stage = ReplicatedStorage.RoundState:GetAttribute("BossStage")
+			const hasBar = player:GetAttribute("Activity") ~= "Hub"
+				and (stage == "Fighting" or stage == "Falling")
+			stack.Visible = not (isAtTop and hasBar)
 			local coins = player:GetAttribute("Coins")
 			if typeof(coins) ~= "number" or WheelPanel.isSpinning() then
 				return

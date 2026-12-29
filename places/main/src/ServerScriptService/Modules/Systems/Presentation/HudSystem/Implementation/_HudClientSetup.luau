@@ -45,6 +45,18 @@ const LAST_WORDS_HEIGHT = 62
 const CHOICE_BUTTON_SIZE = UDim2.fromOffset(176, 60)
 
 const ROUND_BOTTOM = 16
+const EDGE = 12
+const TOUCH_SCALE = 0.75
+-- Roblox draws a bigger jump button on a screen taller than this.
+const SMALL_SCREEN_HEIGHT = 500
+const SMALL_JUMP_HEIGHT = 94
+const LARGE_JUMP_HEIGHT = 218
+-- Below the mute button and the coins.
+const TOUCH_LEFT_TOP = 60
+-- Below the boss's speech bubble.
+const BOSS_LEFT_TOP = 124
+-- The tiles for the truck and pet sit in this corner in town.
+const TRAY_HEIGHT = 74
 const NEWS_SECONDS = 2.5
 const CLIMB_NEWS_SECONDS = 6
 const RAY_CHARGE_SECONDS = 1.2
@@ -70,6 +82,8 @@ local player = Players.LocalPlayer
 local bestClimb = 0
 
 type Hud = {
+	Side: Frame,
+	Left: Frame,
 	Top: Frame,
 	Timer: TextLabel,
 	Goal: TextLabel,
@@ -98,6 +112,14 @@ type Hud = {
 
 type Clock = { Attribute: string, Key: string }
 
+local function addTouchScale(target: GuiObject)
+	local scale = Instance.new("UIScale")
+	scale.Parent = target
+	HudView.observeTouch(function(hasTouch)
+		scale.Scale = if hasTouch then TOUCH_SCALE else 1
+	end)
+end
+
 local function build(): Hud
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Hud"
@@ -107,7 +129,11 @@ local function build(): Hud
 	local top = HudView.createStack("Top", UDim2.new(0.5, 0, 0, 8), Vector2.new(0.5, 0), gui)
 	local bottom =
 		HudView.createStack("Bottom", UDim2.new(0.5, 0, 1, -16), Vector2.new(0.5, 1), gui)
-	local side = HudView.createStack("Side", UDim2.new(), Vector2.new(1, 0.5), gui)
+	local side = HudView.createStack("Side", UDim2.new(), Vector2.one, gui)
+	local left = HudView.createStack("Left", UDim2.new(), Vector2.zero, gui)
+	addTouchScale(top)
+	addTouchScale(side)
+	addTouchScale(left)
 
 	local timer = HudView.createLabel("Timer", 30, top)
 	timer.LayoutOrder = 1
@@ -116,18 +142,12 @@ local function build(): Hud
 	local news = HudView.createLabel("News", 26, top)
 	news.LayoutOrder = 4
 	news.Visible = false
-	local water, waterNeedle = HudView.createWaterGauge(gui)
-	-- With a touch screen the bottom corners belong to the thumbs.
-	HudView.observeTouch(function(hasTouch)
-		side.AnchorPoint = Vector2.new(1, if hasTouch then 0.5 else 1)
-		side.Position = if hasTouch then UDim2.new(1, -12, 0.42, 0) else UDim2.new(1, -12, 1, -12)
-		water.AnchorPoint = Vector2.new(0, if hasTouch then 0 else 1)
-		water.Position = if hasTouch then UDim2.fromOffset(12, 60) else UDim2.new(0, 12, 1, -68)
-	end)
-	local status = HudView.createLabel("Status", 18, bottom)
+	local water, waterNeedle = HudView.createWaterGauge(left)
+	water.LayoutOrder = 3
+	local status = HudView.createLabel("Status", 18, left)
 	status.LayoutOrder = 1
-	local health, healthFill, healthNumber = HudView.createHealthBar(bottom)
-	health.LayoutOrder = 3
+	local health, healthFill, healthNumber = HudView.createHealthBar(left)
+	health.LayoutOrder = 2
 	local items = Hotbar.build(bottom)
 	items.LayoutOrder = 2
 	HudView.fitTownBar(gui, bottom)
@@ -167,7 +187,10 @@ local function build(): Hud
 			LayoutOrder = order,
 		}, side)
 	end
+	-- The main action is lowest, nearest the thumb.
 	local hud: Hud = {
+		Side = side,
+		Left = left,
 		Top = top,
 		Timer = timer,
 		Goal = goal,
@@ -177,12 +200,12 @@ local function build(): Hud
 		HealthNumber = healthNumber,
 		Items = items,
 		Bottom = bottom,
-		Attack = createSideButton("Attack", "", MINT, 1),
+		Attack = createSideButton("Attack", "", MINT, 6),
 		Roll = createSideButton("Roll", "", GOLD, 2),
 		Drift = createSideButton("Drift", "Drift", MINT, 1),
 		Honk = createSideButton("Honk", "Honk", PINK, 3),
 		Quiet = createSideButton("Quiet", "", MINT, 5),
-		Fire = createSideButton("Fire", "", GOLD, 0),
+		Fire = createSideButton("Fire", "", GOLD, 6),
 		RunnerUltimate = createSideButton("RunnerUltimate", "", PINK, 3),
 		DriverUltimate = createSideButton("DriverUltimate", "", PINK, 1),
 		Vanish = createSideButton("Vanish", "", MINT, 4),
@@ -193,11 +216,9 @@ local function build(): Hud
 		GoToHub = goToHub,
 		NextView = nextView,
 	}
-	-- The side is full on a phone, so there it goes beside the mute button.
+	-- The right is full on a phone.
 	HudView.observeTouch(function(hasTouch)
-		hud.Quiet.Parent = if hasTouch then gui else side
-		hud.Quiet.Position = UDim2.fromOffset(66, 6)
-		hud.Quiet.Size = if hasTouch then UDim2.fromOffset(108, 46) else TOUCH_BUTTON_SIZE
+		hud.Quiet.Parent = if hasTouch then left else side
 	end)
 	gui.Parent = player:WaitForChild("PlayerGui")
 	return hud
@@ -622,6 +643,23 @@ local function isInTownNow(): boolean
 	return isInHub() and not SpectateClientService:IsWatching()
 end
 
+-- With a touch screen the bottom corner belongs to the jump button.
+local function placeSides(hud: Hud, isInTown: boolean, hasBossBar: boolean)
+	local below = EDGE
+	local leftTop = EDGE
+	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+		local screen = workspace.CurrentCamera.ViewportSize
+		below = if math.min(screen.X, screen.Y) <= SMALL_SCREEN_HEIGHT
+			then SMALL_JUMP_HEIGHT
+			else LARGE_JUMP_HEIGHT
+		leftTop = if hasBossBar then BOSS_LEFT_TOP else TOUCH_LEFT_TOP
+	elseif isInTown then
+		below += TRAY_HEIGHT
+	end
+	hud.Left.Position = UDim2.fromOffset(EDGE, leftTop)
+	hud.Side.Position = UDim2.new(1, -EDGE, 1, -below)
+end
+
 local function update(hud: Hud)
 	local state = ReplicatedStorage.RoundState
 	local phase = state:GetAttribute("Phase")
@@ -655,7 +693,8 @@ local function update(hud: Hud)
 	if hud.Items.Visible then
 		Hotbar.update(if isInTown then "Town" else "Round")
 	end
-	-- In town the bar sits on top of the menu.
+	placeSides(hud, isInTown, hasBar)
+	-- In town the bar sits on top of the Play button.
 	hud.Bottom.Position = UDim2.new(
 		0.5,
 		0,

@@ -45,6 +45,7 @@ const CREAM = Color3.fromRGB(250, 232, 206)
 const BUTTON_WIDTH = 88
 const PLAY_WIDTH = 140
 const GEAR_SIZE = 46
+const GAP = 10
 
 local Module = {}
 
@@ -104,10 +105,37 @@ local function addGear(gui: ScreenGui)
 	icon.Size = UDim2.fromScale(0.72, 0.72)
 	HudView.observeTouch(function(hasTouch)
 		gear.AnchorPoint = Vector2.new(0, if hasTouch then 0 else 1)
-		gear.Position = if hasTouch then UDim2.fromOffset(12, 60) else UDim2.new(0, 12, 1, -64)
+		gear.Position = if hasTouch then UDim2.fromOffset(64, 6) else UDim2.new(0, 12, 1, -64)
 	end)
 	gear.Visible = true
 	gear.Activated:Connect(SettingsPanel.open)
+end
+
+-- The menu runs down the left edge. On a phone it is two short columns, which end
+-- above the thumbstick.
+local function createMenu(gui: ScreenGui): Frame
+	local menu = Instance.new("Frame")
+	menu.Name = "Menu"
+	menu.BackgroundTransparency = 1
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.fromOffset(BUTTON_WIDTH, HudView.DockButtonHeight)
+	grid.CellPadding = UDim2.fromOffset(GAP, GAP)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = menu
+	HudView.observeTouch(function(hasTouch)
+		local columns = if hasTouch then 2 else 1
+		local rows = 4 / columns
+		grid.FillDirectionMaxCells = columns
+		menu.Size = UDim2.fromOffset(
+			columns * (BUTTON_WIDTH + GAP) - GAP,
+			rows * (HudView.DockButtonHeight + GAP) - GAP
+		)
+		menu.AnchorPoint = Vector2.new(0, if hasTouch then 0 else 0.5)
+		menu.Position = if hasTouch then UDim2.fromOffset(12, 62) else UDim2.new(0, 12, 0.42, 0)
+	end)
+	HudView.fitTownBar(gui, menu)
+	menu.Parent = gui
+	return menu
 end
 
 local function build()
@@ -115,10 +143,7 @@ local function build()
 	gui.Name = "HubMenu"
 	gui.ResetOnSpawn = false
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-	local row = HudView.createRow("Menu", gui)
-	row.AnchorPoint = Vector2.new(0.5, 1)
-	row.Position = UDim2.new(0.5, 0, 1, -10)
-	HudView.fitTownBar(gui, row)
+	local menu = createMenu(gui)
 
 	local order = 0
 	local function add(
@@ -128,21 +153,19 @@ local function build()
 		onPressed: () -> ()
 	): (TextButton, TextLabel)
 		order += 1
-		local width = if name == "Play" then PLAY_WIDTH else BUTTON_WIDTH
 		local button, word = HudView.createDockButton({
 			Name = name,
 			Text = text,
-			Size = UDim2.fromOffset(width, 0),
+			Size = UDim2.fromOffset(if name == "Play" then PLAY_WIDTH else BUTTON_WIDTH, 0),
 			Color = color,
 			LayoutOrder = order,
 		}, function(parent)
 			return MenuIcons.add(name, parent)
 		end)
 		button.Activated:Connect(onPressed)
-		button.Parent = row
+		button.Parent = menu
 		return button, word
 	end
-	-- Few buttons, with the big one in the middle, so there is nothing to search.
 	local shop = add("Shop", "Shop", MINT, function()
 		-- The badge is about boxes, so while it shows, the shop opens on them.
 		ShopPanel.open(if hasFreeBox() or countBoxes() > 0 then "Boxes" else "Trucks")
@@ -155,6 +178,11 @@ local function build()
 		end
 	end)
 	playWord.TextSize = 19
+	-- The one big button has the bottom of the screen to itself.
+	play.AnchorPoint = Vector2.new(0.5, 1)
+	play.Position = UDim2.new(0.5, 0, 1, -10)
+	HudView.fitTownBar(gui, play)
+	play.Parent = gui
 	local rewards = add("Rewards", "Rewards", PINK, function()
 		RewardsPanel.open("Wheel")
 	end)

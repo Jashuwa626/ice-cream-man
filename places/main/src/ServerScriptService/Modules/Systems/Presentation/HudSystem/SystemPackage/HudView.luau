@@ -18,7 +18,8 @@ const SLOT_COLOR = Color3.fromRGB(255, 226, 158)
 const DOCK_BUTTON_HEIGHT = 64
 -- A screen this big shows the bottom bars at full size.
 const FULL_SCREEN = Vector2.new(700, 560)
-const LEAST_SCALE = 0.55
+-- Below this, a button is too small for a thumb.
+const LEAST_SCALE = 0.7
 const TOWN_BAR_WIDTH = 536
 -- The coins and the mute button left of the bar, and as much on its right.
 const CORNERS_WIDTH = 440
@@ -30,6 +31,7 @@ const GAUGE_WATER_COLOR = Color3.fromRGB(126, 204, 246)
 local Module = {}
 
 Module.GaugeSweep = GAUGE_SWEEP
+Module.DockButtonHeight = DOCK_BUTTON_HEIGHT
 Module.DockHeight = DOCK_BUTTON_HEIGHT + 18 -- with the gap around it
 
 local function addCorner(parent: GuiObject, radius: number)
@@ -189,9 +191,13 @@ function Module.createStack(name: string, position: UDim2, anchor: Vector2, pare
 	frame.BackgroundTransparency = 1
 	local layout = Instance.new("UIListLayout")
 	layout.Padding = UDim.new(0, 8)
-	layout.HorizontalAlignment = if anchor.X == 1
-		then Enum.HorizontalAlignment.Right
-		else Enum.HorizontalAlignment.Center
+	if anchor.X == 0 then
+		layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+	elseif anchor.X == 1 then
+		layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	else
+		layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	end
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = frame
 	frame.Parent = parent

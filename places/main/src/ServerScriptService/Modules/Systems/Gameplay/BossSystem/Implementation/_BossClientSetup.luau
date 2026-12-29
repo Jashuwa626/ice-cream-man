@@ -59,6 +59,7 @@ type Show = {
 	Bones: Bones, -- in the world, after the last frame
 	Stage: BossTypes.Stage?,
 	HasProp: boolean,
+	IsGone: boolean,
 }
 
 const TITLE_AT = 2.5
@@ -71,8 +72,18 @@ const TRAIL_RESPONSE = 2.4
 const SHAKE_FADE = 5
 const GROWL_GAP = NumberRange.new(9, 15)
 const FOOTSTEP_GAP = 0.45
+-- Everybody up here watches a beaten boss fly away, from this spot off the crest.
+const FLIGHT_EYE = Vector3.new(0, 9, -26)
+const FLIGHT_WATCH_SECONDS = BossRules.FlingAt + BossRules.FlightSeconds + 0.6
+const FLIGHT_EASE_SECONDS = 0.35
+-- The view closes in on it as it gets smaller.
+const FLIGHT_VIEW = NumberRange.new(26, 70)
+const FLIGHT_TRAIL_SECONDS = 1.6
+const FLIGHT_TRAIL_WIDTH = 9 -- studs to either side
 const FOOTSTEP_REACH = 130
 const SMOKE_REACH = 11
+const KO_COLOR = Color3.fromRGB(255, 92, 84)
+const STAR_COLOR = Color3.fromRGB(255, 240, 170)
 const BLOCK_SIZE = Vector3.new(26, 30, 16)
 -- Around a match, whenever there is a map to stand on.
 const WAITING_PHASES: { [unknown]: boolean? } = {
@@ -95,6 +106,8 @@ local trailShare = 1
 local growlAt = 0
 local steppedAt = 0
 local shownAge = 0
+local flownSince = -math.huge
+local lookBefore: Vector3? = nil
 local shakeAmount = 0
 local random = Random.new()
 
@@ -167,6 +180,7 @@ local function buildShow(hill: Instance, bar: BossBarView.BossBar): Show
 		Facing = math.pi,
 		Bones = {},
 		HasProp = false,
+		IsGone = false,
 	}
 end
 
@@ -242,6 +256,62 @@ local function playEntranceAsync(look: BossTypes.Look)
 	SceneClientService:SetGuisShown(true)
 end
 
+-- The blast, and a star where it left the sky.
+-- A streak behind it keeps it easy to follow against a dark sky.
+local function addTrail(current: Show)
+	local part: BasePart? = nil
+	for _, piece in current.Boss.Pieces do
+		if piece.Bone == "Head" then
+			part = piece.Part
+			break
+		end
+	end
+	if not part then
+		return
+	end
+	const left = Instance.new("Attachment")
+	left.Position = Vector3.xAxis * -FLIGHT_TRAIL_WIDTH
+	left.Parent = part
+	const right = Instance.new("Attachment")
+	right.Position = Vector3.xAxis * FLIGHT_TRAIL_WIDTH
+	right.Parent = part
+	const trail = Instance.new("Trail")
+	trail.Attachment0 = left
+	trail.Attachment1 = right
+	trail.Lifetime = FLIGHT_TRAIL_SECONDS
+	trail.FaceCamera = true
+	trail.LightEmission = 1
+	trail.LightInfluence = 0
+	trail.Color = ColorSequence.new(STAR_COLOR, current.Look.Scoops[1])
+	trail.Transparency = NumberSequence.new(0.15, 1)
+	trail.WidthScale = NumberSequence.new(1, 0)
+	trail.Parent = part
+end
+
+local function flingBoss(current: Show)
+	local colors = current.Look.Scoops
+	flownSince = os.clock()
+	playSound("Boom", HillLayout.BossPosition)
+	BurstClientService:Pop(HillLayout.BossPosition + Vector3.zAxis * 14, colors, 26, 34)
+	shake(1.6)
+	task.delay(BossRules.FlingAt, function()
+		if show == current then
+			playSound("BossRoar", HillLayout.BossPosition)
+			addTrail(current)
+			BurstClientService:Smoke(HillLayout.ThronePosition, 14)
+			BurstClientService:Word(HillLayout.BossPosition, "K.O.!", KO_COLOR, 4)
+			shake(1.6)
+		end
+	end)
+	task.delay(BossRules.FlingAt + BossRules.FlightSeconds, function()
+		local head = current.Bones.Head
+		if show == current and head then
+			BurstClientService:Pop(head.Position, { STAR_COLOR }, 18, 90)
+			playSound("Pop", HillLayout.BossPosition)
+		end
+	end)
+end
+
 local function onStageChanged(newShow: Show, stage: BossTypes.Stage, age: number)
 	newShow.Block.CanCollide = stage == "Waiting"
 	if stage == "Entrance" and age < 1 then
@@ -250,7 +320,9 @@ local function onStageChanged(newShow: Show, stage: BossTypes.Stage, age: number
 		growlAt = os.clock() + random:NextNumber(GROWL_GAP.Min, GROWL_GAP.Max)
 	elseif stage == "Falling" then
 		BossAttackEffects.clear()
-		playSound("BossGrowl", HillLayout.BossPosition)
+		if age < BossRules.FlingAt then
+			flingBoss(newShow)
+		end
 	end
 end
 
@@ -270,22 +342,6 @@ end
 
 local function getResponse(rate: number, deltaTime: number): number
 	return 1 - math.exp(-rate * deltaTime)
-end
-
--- Every part of a boss chases where it wants to be, so nothing it does ever snaps.
-local function followGoal(goal: BossManners.Goal, wanted: BossManners.Goal, deltaTime: number)
-	local share = getResponse(wanted.Haste, deltaTime)
-	goal.Hips = goal.Hips:Lerp(wanted.Hips, share)
-	goal.Lean = goal.Lean:Lerp(wanted.Lean, share)
-	goal.Left = goal.Left:Lerp(wanted.Left, share)
-	goal.Right = goal.Right:Lerp(wanted.Right, share)
-	goal.LeftFoot = goal.LeftFoot:Lerp(wanted.LeftFoot, share)
-	goal.RightFoot = goal.RightFoot:Lerp(wanted.RightFoot, share)
-	goal.Nod += (wanted.Nod - goal.Nod) * share
-	goal.Turn += (wanted.Turn - goal.Turn) * share
-	goal.Tilt += (wanted.Tilt - goal.Tilt) * share
-	goal.Grasp += (wanted.Grasp - goal.Grasp) * share
-	goal.Roar += (wanted.Roar - goal.Roar) * share
 end
 
 local function smokeProp(current: Show)
@@ -371,7 +427,7 @@ local function updateBoss(current: Show, stage: BossTypes.Stage, deltaTime: numb
 			and now > restsAt
 			and now < restsAt + BossRules.RestSeconds - 0.4,
 	}, { Middle = HillLayout.BossMiddle, Throne = HillLayout.ThronePosition })
-	followGoal(current.Goal, acting.Goal, deltaTime)
+	BossManners.follow(current.Goal, acting.Goal, deltaTime)
 	-- The short way around.
 	local turn = (acting.Facing - current.Facing + math.pi) % (math.pi * 2) - math.pi
 	current.Facing += turn * getResponse(FACING_RESPONSE, deltaTime)
@@ -383,9 +439,19 @@ local function updateBoss(current: Show, stage: BossTypes.Stage, deltaTime: numb
 	if current.Prop.Move then
 		current.Prop.Move(bones, now)
 	end
-	local root = CFrame.new(acting.Place) * CFrame.Angles(0, current.Facing, 0)
+	-- It tumbles around its waist.
+	local waist = CFrame.new(0, (rig.Leg + BossRules.AnkleHeight) * BossRules.Scale, 0)
+	local root = CFrame.new(acting.Place)
+		* CFrame.Angles(0, current.Facing, 0)
+		* waist
+		* CFrame.Angles(acting.Spin, 0, 0)
+		* waist:Inverse()
 	for name, bone in bones do
 		current.Bones[name] = root * (bone.Rotation + bone.Position * BossRules.Scale)
+	end
+	if acting.IsGone ~= current.IsGone then
+		current.IsGone = acting.IsGone
+		current.Boss.Model.Parent = if acting.IsGone then nil else workspace
 	end
 	if acting.HasProp ~= current.HasProp then
 		current.HasProp = acting.HasProp
@@ -462,6 +528,42 @@ local function updateShake(deltaTime: number)
 	end
 end
 
+local function canWatchFlight(): boolean
+	const character = player.Character
+	const root = character and character:FindFirstChild("HumanoidRootPart")
+	return character ~= nil
+		and character:GetAttribute("IsRunner") == true
+		and root ~= nil
+		and root:IsA("BasePart")
+		and HillLayout.hasCrossed(root.Position)
+		and not isCalm()
+end
+
+local function watchFlight()
+	const age = os.clock() - flownSince
+	const head = show and show.Bones.Head
+	const camera = workspace.CurrentCamera
+	if age > FLIGHT_WATCH_SECONDS or not head or not canWatchFlight() then
+		-- Back to where they were looking, and not up at the sky.
+		if lookBefore then
+			camera.CFrame = CFrame.lookAlong(camera.CFrame.Position, lookBefore)
+			camera.FieldOfView = FLIGHT_VIEW.Max
+			lookBefore = nil
+			SceneClientService:SetGuisShown(true)
+		end
+		return
+	end
+	if not lookBefore then
+		lookBefore = camera.CFrame.LookVector
+		SceneClientService:SetGuisShown(false)
+	end
+	const flown = math.clamp((age - BossRules.FlingAt) / (BossRules.FlightSeconds * 0.6), 0, 1)
+	camera.FieldOfView = FLIGHT_VIEW.Max + (FLIGHT_VIEW.Min - FLIGHT_VIEW.Max) * flown
+	const goal = CFrame.lookAt(HillLayout.CrestPosition + FLIGHT_EYE, head.Position)
+	const share = math.min(age / FLIGHT_EASE_SECONDS, 1)
+	camera.CFrame = camera.CFrame:Lerp(goal, share)
+end
+
 function Module:Start()
 	local state = ReplicatedStorage.RoundState
 	task.spawn(function()
@@ -501,6 +603,7 @@ function Module:Start()
 			updateBar(bar, deltaTime)
 			updateSpeech(bubble)
 		end)
+		RunService:BindToRenderStep("BossFlight", Enum.RenderPriority.Camera.Value + 7, watchFlight)
 		RunService:BindToRenderStep("BossShake", Enum.RenderPriority.Camera.Value + 8, updateShake)
 	end)
 end

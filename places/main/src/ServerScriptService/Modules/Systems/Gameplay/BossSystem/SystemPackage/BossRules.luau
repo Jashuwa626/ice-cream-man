@@ -24,6 +24,8 @@ Module.ArrivedAt = 9.3
 Module.FightSeconds = 90
 Module.RestSeconds = 5 -- after each round of attacks
 Module.FallSeconds = 5
+Module.FlingAt = 0.55 -- seconds into the fall
+Module.FlightSeconds = 3.2
 -- After this long the prize goes to the nearest runner.
 Module.ScoopSeconds = 15
 Module.ScoopReach = 8

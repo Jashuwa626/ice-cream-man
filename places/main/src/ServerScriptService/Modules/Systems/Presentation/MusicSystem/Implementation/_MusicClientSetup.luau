@@ -4,6 +4,9 @@ const Players = game:GetService("Players")
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 
+const EndingRules = require(
+	"@game/ServerScriptService/Modules/Systems/Presentation/VictorySystem/SystemPackage/EndingRules"
+)
 const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
 )
@@ -69,6 +72,7 @@ const VICTORY: { Track } = {
 	{ Id = "rbxassetid://1836080455", Volume = 0.5, FadeSeconds = 0.4 }, -- Proud Brass And Beats
 }
 const VOICE_LOUDNESS = 0.45
+const DEFEAT_LOUDNESS = 0.45
 -- Quiet enough to hear the truck coming over it.
 const ROUND_LOUDNESS = 0.3
 
@@ -82,11 +86,12 @@ end
 local function getCastleTracks(phase: unknown): { Track }?
 	local stage = ReplicatedStorage.RoundState:GetAttribute("BossStage")
 	local outcome = ReplicatedStorage.RoundState:GetAttribute("Outcome")
-	if
-		stage == "Falling"
-		or stage == "Scoop"
-		or phase == "Results" and outcome == "GoldenScoop"
-	then
+	if phase == "Results" then
+		local ending = EndingRules.choose(outcome, Players.LocalPlayer:GetAttribute("Side"))
+		if ending then
+			return if ending == "Parade" then VICTORY else CASTLE
+		end
+	elseif stage == "Falling" or stage == "Scoop" then
 		return VICTORY
 	end
 	local camera = workspace.CurrentCamera
@@ -110,7 +115,14 @@ local function update()
 		or phase == "Results"
 	local castleTracks = if isAtGame and isPlaying then getCastleTracks(phase) else nil
 	if castleTracks then
-		MusicClientService:SetLoudness(1)
+		local ending = if phase == "Results"
+			then EndingRules.choose(
+				state:GetAttribute("Outcome"),
+				Players.LocalPlayer:GetAttribute("Side")
+			)
+			else nil
+		local hasLost = ending == "RunnersFall" or ending == "TruckFall"
+		MusicClientService:SetLoudness(if hasLost then DEFEAT_LOUDNESS else 1)
 		MusicClientService:PlayShuffled(castleTracks)
 	elseif isAtGame and isPlaying and not SettingsClientService:Get().HasMatchMusic then
 		-- The truck has a tune of its own, and two at once clash.

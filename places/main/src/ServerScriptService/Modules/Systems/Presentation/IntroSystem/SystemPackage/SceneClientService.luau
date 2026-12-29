@@ -3,7 +3,7 @@
 const CollectionService = game:GetService("CollectionService")
 const Players = game:GetService("Players")
 
-const HIDDEN_GUIS = { "Hud", "Wallet", "BossBar" }
+const HIDDEN_GUIS = { "Hud", "Wallet", "BossBar", "Elimination" }
 const PICKUP_TAG = "Pickup"
 const NORMAL_VIEW = 70
 

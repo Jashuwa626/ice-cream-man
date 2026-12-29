@@ -146,6 +146,13 @@ local function refresh(seconds: number)
 end
 
 --[[
+	Returns how far into the song that plays now it is, or nil without one.
+]]
+function Module:GetTime(): number?
+	return if current and current.Sound.IsPlaying then current.Sound.TimePosition else nil
+end
+
+--[[
 	Turns the music down to a share of its volume, to make room for other sounds.
 ]]
 function Module:SetLoudness(share: number)
