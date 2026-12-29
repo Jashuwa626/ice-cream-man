@@ -39,6 +39,7 @@ const BACK_EXITS: { [string]: { [number]: boolean? } } = {
 	SanFrancisco = { [2] = true, [7] = true },
 	MountKaboom = { [3] = true, [7] = true },
 	StarfallSteps = { [4] = true, [7] = true },
+	SundaeSummit = { [2] = true, [6] = true },
 }
 
 -- The volcano breaks the left-right rhythm of the other maps. It starts on the
@@ -68,12 +69,24 @@ const TOWN_STOPS = {
 	{ Side = 1, Distance = 402 },
 	{ Side = -1, Distance = 476 },
 }
+-- The ice cream summit pairs havens left first, around the sundae in its road.
+const SUNDAE_STOPS = {
+	{ Side = 1, Distance = 64 },
+	{ Side = -1, Distance = 112 },
+	{ Side = -1, Distance = 186 },
+	{ Side = 1, Distance = 210 },
+	{ Side = 1, Distance = 326 },
+	{ Side = -1, Distance = 326 },
+	{ Side = -1, Distance = 408 },
+	{ Side = 1, Distance = 446 },
+}
 const STREET_WIDTH = 68
 -- How wide the street was when TRAIL_ROUTES were drawn.
 const ROUTES_WIDTH = 60
 -- Room for a road that winds from wall to wall across the stairs in the middle.
 const TOWN_WIDTH = 84
 const VOLCANO_ISLAND: Island = { Distance = 294, Reach = 8 }
+const SUNDAE_ISLAND: Island = { Distance = 266, Reach = 8 }
 
 -- Corners of the trails behind each haven: studs out from the middle of the road,
 -- and studs up the slope from the haven. The first corner is where the landing
@@ -203,6 +216,12 @@ local plans: { [string]: Plan? } = {
 		Island = nil,
 		Trails = {},
 	},
+	SundaeSummit = {
+		Width = STREET_WIDTH,
+		Cubbies = getStops("SundaeSummit", SUNDAE_STOPS),
+		Island = SUNDAE_ISLAND,
+		Trails = {},
+	},
 }
 local chosenMapId: string? = nil
 
@@ -264,6 +283,7 @@ Module.TrailWidth = 5
 Module.CubbySpacing = CUBBY_SPACING
 Module.FirstCubbyDistance = FIRST_CUBBY_DISTANCE
 Module.VolcanoIsland = VOLCANO_ISLAND
+Module.SundaeIsland = SUNDAE_ISLAND
 
 -- The arena in front of the castle, inside its walls.
 Module.SummitWidth = 160

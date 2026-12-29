@@ -179,7 +179,7 @@ local function buildWindmill(kit: Kit)
 		)
 		pane.CFrame *= CFrame.Angles(0, 0.4, 0)
 	end
-	addSign(kit, "THE DIZZY MILL", 10.4, -0.1, BLUE)
+	addSign(kit, "THE DIZZY WHISK", 10.4, -0.1, BLUE)
 
 	-- The millstone, its gears, and sacks of flour.
 	column(kit, 6.4, 1.6, CFrame.new(5, 0.8, 11.5), STONE_DARK, Enum.Material.Slate)
@@ -246,7 +246,7 @@ local function buildBellHouse(kit: Kit)
 		puff(kit, Vector3.one * 0.6, CFrame.new(x, TOP + rise + 1.4, 0.8), IRON)
 	end
 	block(kit, Vector3.new(4.6, 3, 1.6), CFrame.new(0, TOP + 1.5, 0.8), WHITEWASH)
-	addSign(kit, "DING DONG DOME", 10.4, -0.1, BLUE_DEEP)
+	addSign(kit, "WOBBLY JELLY DOME", 10.4, -0.1, BLUE_DEEP)
 
 	-- Benches facing a round window of blue glass, with candles under it.
 	for row = 0, 1 do
@@ -348,7 +348,7 @@ local function buildCellar(kit: Kit)
 	roll(kit, 4.2, 0.4, CFrame.new(0, TOP + 5.4, 0.3), GLOW, Enum.Material.Neon)
 	block(kit, Vector3.new(0.3, 4.4, 0.6), CFrame.new(0, TOP + 5.4, -0.1), TIMBER_DARK)
 	block(kit, Vector3.new(4.4, 0.3, 0.6), CFrame.new(0, TOP + 5.4, -0.1), TIMBER_DARK)
-	addSign(kit, "GRAPE JUICE CELLAR", 10.4, -0.1, GRAPE)
+	addSign(kit, "GRAPE SORBET CELLAR", 10.4, -0.1, GRAPE)
 
 	-- A wall of barrels hides the way through, since nothing in it is solid.
 	for row = 0, 2 do
@@ -419,7 +419,7 @@ local function buildGrotto(kit: Kit)
 		)
 	end
 	rock(kit, Vector3.new(0, 11.4, -0.8), Vector3.new(9, 3.6, 4))
-	addSign(kit, "BLUE GLOW GROTTO", 10.6, -3.2, BLUE_DEEP)
+	addSign(kit, "BLUE SLUSH GROTTO", 10.6, -3.2, BLUE_DEEP)
 
 	-- Still water that lights the whole cave from below.
 	local side = getFarSide(kit)
@@ -566,7 +566,7 @@ local function buildTaverna(kit: Kit)
 			block(kit, Vector3.new(1.3, 1.5, 1.3), chair * CFrame.new(0, 0.75, 0), BLUE_DEEP)
 		end
 	end
-	addSign(kit, "TAVERNA YUM YUM", 13.4, 0.6, TERRACOTTA)
+	addSign(kit, "BANANA SPLIT TAVERNA", 13.4, 0.6, TERRACOTTA)
 end
 
 local function buildTemple(kit: Kit)
@@ -593,7 +593,7 @@ local function buildTemple(kit: Kit)
 		TERRACOTTA,
 		MARBLE
 	)
-	addSign(kit, "TEMPLE OF NAPS", TOP + 0.6, -2.4, BLUE_DEEP)
+	addSign(kit, "TEMPLE OF PARFAITS", TOP + 0.6, -2.4, BLUE_DEEP)
 
 	-- Whoever they built it for fell asleep long ago, on a pillow of stone.
 	local head = CFrame.new(5.4, 2.6, 11) * CFrame.Angles(0, 0.5, math.rad(74))
@@ -685,7 +685,7 @@ local function buildPottery(kit: Kit)
 			)
 		end
 	end
-	addSign(kit, "BIG POT POTTERY", 12.6, -3.4, TERRACOTTA_DARK)
+	addSign(kit, "BIG POT WAFERS", 12.6, -3.4, TERRACOTTA_DARK)
 
 	local side = getFarSide(kit)
 	for shelf = 0, 1 do
@@ -748,7 +748,7 @@ local function buildObservatory(kit: Kit)
 	roll(kit, 3, 9, tube, GOLD, Enum.Material.Metal)
 	roll(kit, 3.6, 1, tube * CFrame.new(0, 0, -4.4), IRON)
 	roll(kit, 2.9, 0.2, tube * CFrame.new(0, 0, -5), POOL, Enum.Material.Neon)
-	addSign(kit, "STARGAZER'S DOME", 10.4, -0.1, NIGHT)
+	addSign(kit, "STARGAZER'S SUNDAE", 10.4, -0.1, NIGHT)
 
 	-- Stars on the ceiling, joined into a cone with two scoops.
 	block(kit, Vector3.new(HALF * 2 - 2.2, 0.2, DEPTH - 3), CFrame.new(0, 11.8, 9.4), NIGHT)

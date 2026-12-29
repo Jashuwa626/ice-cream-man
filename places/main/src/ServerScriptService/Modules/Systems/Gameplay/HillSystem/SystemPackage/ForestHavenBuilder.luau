@@ -182,7 +182,7 @@ end
 local function buildCampsite(kit: Kit)
 	addThicket(kit, true)
 	addLogBarrier(kit)
-	addSign(kit, "CAMP GIGGLEWOOD", 9.4, 1)
+	addSign(kit, "CAMP S'MORE SCOOPS", 9.4, 1)
 	for _, side in { -1, 1 } do
 		column(kit, 0.9, 10.6, CFrame.new(side * 4.6, 5.3, 1), BARK, Enum.Material.Wood)
 	end
@@ -246,7 +246,7 @@ local function buildRangerStation(kit: Kit)
 		)
 	end
 	block(kit, Vector3.new(1.2, 0.8, DEPTH + 9.4), CFrame.new(0, 17.5, DEPTH / 2 - 2.5), BARK_DARK)
-	addSign(kit, "RANGER STATION", 12.4, -3.8)
+	addSign(kit, "RANGER RIPPLE", 12.4, -3.8)
 
 	block(kit, Vector3.new(8, 3, 2.4), CFrame.new(-4.5, 1.5, 14), BARK, Enum.Material.Wood)
 	block(kit, Vector3.new(8.6, 0.4, 3), CFrame.new(-4.5, 3.2, 14), LOG_END, Enum.Material.Wood)
@@ -433,7 +433,7 @@ local function buildFishingHole(kit: Kit)
 		BARK_DARK
 	)
 	block(kit, Vector3.new(2.4, 1.6, 1.8), CFrame.new(-8, 0.8, 4), TEAL)
-	addSign(kit, "FISHING HOLE", 8, 1)
+	addSign(kit, "FUDGE POND", 8, 1)
 	for _, side in { -1, 1 } do
 		column(kit, 0.8, 9.4, CFrame.new(side * 4.6, 4.7, 1), BARK, Enum.Material.Wood)
 	end
@@ -592,7 +592,7 @@ local function buildLookout(kit: Kit)
 	for rung = 0, 11 do
 		block(kit, Vector3.new(2.6, 0.3, 0.3), CFrame.new(0, 1 + rung * 1.15, 15.2), LOG_END)
 	end
-	addSign(kit, "TREETOP LOOKOUT", 12.6, 1.2)
+	addSign(kit, "SPRINKLE LOOKOUT", 12.6, 1.2)
 	for index, spot in
 		{ Vector3.new(-7, 1.2, 9), Vector3.new(-6.6, 1.2, 12), Vector3.new(-7, 3.5, 10.4) }
 	do

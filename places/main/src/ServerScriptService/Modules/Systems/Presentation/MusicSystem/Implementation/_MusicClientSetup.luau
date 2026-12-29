@@ -41,6 +41,10 @@ const MAP_TRACKS: { [string]: { Track }? } = {
 		-- Happy Forever Ukulele
 		{ Id = "rbxassetid://1839580471", Volume = 0.35, FadeSeconds = 0.3 },
 	},
+	["Sundae Summit"] = {
+		-- Candy Shop
+		{ Id = "rbxassetid://1848368851", Volume = 0.4, FadeSeconds = 0.3 },
+	},
 	["San Francisco"] = {
 		-- Happy House
 		{ Id = "rbxassetid://9047916031", Volume = 0.4, FadeSeconds = 0.3 },

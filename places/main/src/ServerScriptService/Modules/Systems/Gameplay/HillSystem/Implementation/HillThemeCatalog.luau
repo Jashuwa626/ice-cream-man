@@ -19,9 +19,9 @@ const STORYBOOK_FOREST = {
 	Name = "Storybook Forest",
 	Style = "Forest",
 	BaseGround = surface(134, 160, 92, Enum.Material.Grass),
-	BaseFloor = surface(190, 158, 122, Enum.Material.Ground),
+	BaseFloor = surface(236, 204, 164, Enum.Material.Sandstone),
 	Grass = surface(134, 160, 92, Enum.Material.Grass),
-	Road = surface(190, 158, 122, Enum.Material.Ground),
+	Road = surface(236, 204, 164, Enum.Material.Sandstone),
 	CenterLine = surface(214, 176, 72),
 	EdgeLine = surface(226, 220, 204),
 	Hedge = surface(80, 120, 60, Enum.Material.SmoothPlastic),
@@ -43,7 +43,7 @@ const STORYBOOK_FOREST = {
 	HutGlass = Color3.fromRGB(150, 178, 188),
 	Shops = {},
 	Sidewalk = surface(134, 160, 92, Enum.Material.Grass),
-	Curb = surface(152, 124, 96, Enum.Material.Ground),
+	Curb = surface(196, 150, 108, Enum.Material.Sandstone),
 	Sauce = Color3.fromRGB(92, 66, 52),
 	Brush = Color3.fromRGB(92, 136, 66),
 } :: HillTypes.HillTheme
@@ -55,7 +55,7 @@ const SUNNY_PIER = {
 	BaseGround = surface(240, 214, 166, Enum.Material.Sand),
 	BaseFloor = surface(234, 206, 156, Enum.Material.Sand),
 	Grass = surface(176, 164, 146, Enum.Material.Concrete),
-	Road = surface(112, 112, 120, Enum.Material.Asphalt),
+	Road = surface(214, 176, 150, Enum.Material.Pavement),
 	CenterLine = surface(214, 172, 74),
 	EdgeLine = surface(220, 214, 200),
 	Hedge = surface(206, 190, 166, Enum.Material.Plaster),
@@ -78,14 +78,14 @@ const SUNNY_PIER = {
 	},
 	HutGlass = Color3.fromRGB(160, 190, 200),
 	Shops = {
-		{ Name = "Goofy Foot Surf", Kind = "Surf" },
-		{ Name = "Pelican Pizza", Kind = "Pizza" },
-		{ Name = "Sandy's Donuts", Kind = "Bakery" },
-		{ Name = "Boardwalk Arcade", Kind = "Arcade" },
-		{ Name = "Petal Pushers", Kind = "Flowers" },
-		{ Name = "Wave Records", Kind = "Records" },
+		{ Name = "Goofy Foot Floats", Kind = "Surf" },
+		{ Name = "Pelican Pizza Pie", Kind = "Pizza" },
+		{ Name = "Sandy's Sundonuts", Kind = "Bakery" },
+		{ Name = "Brain Freeze Arcade", Kind = "Arcade" },
+		{ Name = "Petal Pops", Kind = "Flowers" },
+		{ Name = "Soft Swirl Records", Kind = "Records" },
 		{ Name = "Salty Smoothies", Kind = "Smoothies" },
-		{ Name = "Tide Pool Toys", Kind = "Toys" },
+		{ Name = "Tide Pool Toffees", Kind = "Toys" },
 	},
 	Sidewalk = surface(176, 168, 156, Enum.Material.Pavement),
 	Curb = surface(198, 192, 180, Enum.Material.Concrete),
@@ -100,7 +100,7 @@ const SAN_FRANCISCO = {
 	BaseGround = surface(158, 154, 148, Enum.Material.Concrete),
 	BaseFloor = surface(166, 160, 150, Enum.Material.Pavement),
 	Grass = surface(138, 140, 128, Enum.Material.Concrete),
-	Road = surface(118, 120, 128, Enum.Material.Asphalt),
+	Road = surface(176, 134, 136, Enum.Material.Pavement),
 	CenterLine = surface(210, 170, 76),
 	EdgeLine = surface(218, 212, 200),
 	Hedge = surface(154, 146, 136, Enum.Material.Limestone),
@@ -123,14 +123,14 @@ const SAN_FRANCISCO = {
 	},
 	HutGlass = Color3.fromRGB(164, 190, 202),
 	Shops = {
-		{ Name = "Wheelie Good Skate", Kind = "Skate" },
-		{ Name = "The Cranky Crab", Kind = "Seafood" },
-		{ Name = "Foghorn Corner Market", Kind = "Market" },
-		{ Name = "Upper Crust Sourdough", Kind = "Sourdough" },
+		{ Name = "Rolling Cone Skate", Kind = "Skate" },
+		{ Name = "Crabby Cones", Kind = "Seafood" },
+		{ Name = "Foghorn Float Market", Kind = "Market" },
+		{ Name = "Sourdough & Sundaes", Kind = "Sourdough" },
 		{ Name = "Lucky Fold Cookies", Kind = "Fortune" },
 		{ Name = "Cocoa Cable Chocolate", Kind = "Chocolate" },
-		{ Name = "Foggy Day Books", Kind = "Books" },
-		{ Name = "Ding Ding Trolley Barn", Kind = "Trolley" },
+		{ Name = "Rocky Road Reads", Kind = "Books" },
+		{ Name = "Ding Ding Desserts", Kind = "Trolley" },
 	},
 	Sidewalk = surface(172, 168, 160, Enum.Material.Concrete),
 	Curb = surface(196, 190, 178, Enum.Material.Concrete),
@@ -201,8 +201,41 @@ const STARFALL_STEPS = {
 	Brush = Color3.fromRGB(196, 66, 128), -- bougainvillea
 } :: HillTypes.HillTheme
 
+-- Bright ice cream over dark chocolate.
+const SUNDAE_SUMMIT = {
+	Id = "SundaeSummit",
+	Name = "Sundae Summit",
+	Style = "IceCream",
+	BaseGround = surface(142, 186, 146, Enum.Material.Grass),
+	BaseFloor = surface(232, 208, 178),
+	Grass = surface(142, 186, 146, Enum.Material.Grass),
+	Road = surface(232, 208, 178),
+	CenterLine = surface(240, 132, 168),
+	EdgeLine = surface(255, 246, 232),
+	Hedge = surface(84, 50, 44, Enum.Material.SmoothPlastic),
+	HutFloor = surface(116, 72, 58, Enum.Material.WoodPlanks),
+	Door = surface(255, 244, 226),
+	Summit = surface(214, 178, 196, Enum.Material.Pavement),
+	Goal = surface(255, 205, 84, Enum.Material.Neon),
+	Bump = surface(92, 54, 44),
+	HutWalls = { Color3.fromRGB(84, 50, 44) },
+	HutScoops = {
+		Color3.fromRGB(240, 132, 168),
+		Color3.fromRGB(142, 220, 196),
+		Color3.fromRGB(255, 236, 208),
+		Color3.fromRGB(182, 156, 232),
+	},
+	HutGlass = Color3.fromRGB(255, 214, 214),
+	Shops = {},
+	Sidewalk = surface(214, 154, 92, Enum.Material.WoodPlanks),
+	Curb = surface(240, 132, 168),
+	Sauce = Color3.fromRGB(92, 54, 44),
+	Brush = Color3.fromRGB(236, 150, 184), -- candy floss
+} :: HillTypes.HillTheme
+
 local Module = {}
 
-Module.Maps = { STORYBOOK_FOREST, SUNNY_PIER, STARFALL_STEPS, SAN_FRANCISCO, MOUNT_KABOOM }
+Module.Maps =
+	{ STORYBOOK_FOREST, SUNNY_PIER, STARFALL_STEPS, SAN_FRANCISCO, MOUNT_KABOOM, SUNDAE_SUMMIT }
 
 return Module

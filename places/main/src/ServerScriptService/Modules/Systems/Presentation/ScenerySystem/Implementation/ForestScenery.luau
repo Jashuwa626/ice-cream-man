@@ -9,6 +9,7 @@ const Landforms = require("./Landforms")
 const Landmarks = require("./Landmarks")
 const SceneryClientService = require("../SystemPackage/SceneryClientService")
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
+const Sweets = require("./Sweets")
 const TreeBuilder = require("../SystemPackage/TreeBuilder")
 const isOverHut = require("./isOverHut")
 
@@ -17,7 +18,7 @@ type Kind = TreeBuilder.Kind
 
 -- Mostly evergreens. The odd birch is the only warm color in the wood, so the
 -- road, the players, and the truck are what stands out.
-const NEAR_KINDS: { Kind } = { "Pine", "Pine", "Pine", "Fir", "Fir", "Fir", "Oak", "Birch" }
+const NEAR_KINDS: { Kind } = { "Pine", "Pine", "Pine", "Fir", "Blossom", "Blossom", "Oak", "Birch" }
 const FAR_KINDS: { Kind } = { "Pine", "Pine", "Fir", "Fir", "Fir" }
 const BRUSH_COLORS = { TreeBuilder.Leaves[1], TreeBuilder.Leaves[2], Color3.fromRGB(132, 150, 74) }
 const HEDGE_COLORS = { TreeBuilder.Leaves[1], TreeBuilder.Leaves[2], TreeBuilder.Leaves[1] }
@@ -53,8 +54,8 @@ const HIDDEN_TRUNKS_FROM = 56
 type RowPlan = { Across: number, Spacing: number }
 
 const ROW_PLANS: { RowPlan } = {
-	{ Across = 40, Spacing = 11 },
-	{ Across = 52, Spacing = 12 },
+	{ Across = 45, Spacing = 11 },
+	{ Across = 56, Spacing = 12 },
 }
 
 const CASTLE: Landforms.Clearing = { Spot = Vector3.new(-330, 0, -430), Reach = 100 }
@@ -80,7 +81,11 @@ local function planRoadRow(plan: RowPlan): SceneryClientService.TreeRow
 		for distance = 8, HillLayout.RampLength, plan.Spacing do
 			local across = side * (plan.Across + jitter(2.5))
 			local along = distance + jitter(3)
-			if not isOverHut(across, along, 7) and not HillLayout.isNearTrail(across, along, 4) then
+			if
+				not isOverHut(across, along, 7)
+				and not HillLayout.isNearTrail(across, along, 4)
+				and not Sweets.isNearScoop(across, along)
+			then
 				table.insert(spots, HillLayout.toWorld(across, -0.6, along))
 			end
 		end
@@ -111,6 +116,18 @@ local function planFlatRow(
 		)
 	end
 	return { Spots = spots, IsDetailed = depth == 0, Kinds = NEAR_KINDS }
+end
+
+-- Dead trees watch over the castle's banks.
+local function planCastleRow(): SceneryClientService.TreeRow
+	local crest = HillLayout.CrestPosition
+	local spots: { Vector3 } = {}
+	for _, side in { -1, 1 } do
+		for back = 4, 150, 24 do
+			table.insert(spots, crest + Vector3.new(side * (99 + jitter(1.5)), -0.6, -back))
+		end
+	end
+	return { Spots = spots, IsDetailed = true, Kinds = { "Bare" }, Scale = 1.3 }
 end
 
 -- Everything behind the first rows, out to the edge of the ground.
@@ -199,6 +216,7 @@ function Module.buildAsync(group: Group)
 			)
 		)
 	end
+	table.insert(rows, planCastleRow())
 	table.insert(rows, planFill(32, HIDDEN_TRUNKS_FROM, 14, 1.1))
 	table.insert(rows, planFill(HIDDEN_TRUNKS_FROM, 80, 14, 1.15))
 	table.insert(rows, planFill(80, math.huge, 17, 1.45))

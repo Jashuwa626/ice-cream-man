@@ -2,7 +2,7 @@
 
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 
-export type Kind = "Pine" | "Fir" | "Oak" | "Birch" | "Cypress" | "Palm"
+export type Kind = "Pine" | "Fir" | "Oak" | "Birch" | "Cypress" | "Palm" | "Blossom" | "Bare"
 
 export type TreePlan = {
 	Kind: Kind,
@@ -49,6 +49,12 @@ const BIRCH_LEAVES = {
 	Color3.fromRGB(176, 172, 78),
 	Color3.fromRGB(192, 182, 86),
 }
+const PETALS = {
+	Color3.fromRGB(202, 112, 148),
+	Color3.fromRGB(222, 138, 170),
+	Color3.fromRGB(236, 166, 190),
+}
+const DEAD_BARK = Color3.fromRGB(74, 62, 72)
 const FRONDS = { Color3.fromRGB(86, 138, 70), Color3.fromRGB(108, 158, 80) }
 const DRY_FROND = Color3.fromRGB(148, 126, 86)
 
@@ -199,7 +205,15 @@ local function addLeafSlabs(
 	end
 end
 
-local function growOak(tree: Tree, plan: TreePlan, random: Random, parent: Instance)
+local function growCrown(
+	tree: Tree,
+	plan: TreePlan,
+	random: Random,
+	parent: Instance,
+	leaves: { Color3 },
+	width: number,
+	slabs: number
+)
 	local scale = plan.Scale
 	local height = random:NextNumber(9, 13) * scale
 	local bark = pick(BARK, random)
@@ -230,10 +244,49 @@ local function growOak(tree: Tree, plan: TreePlan, random: Random, parent: Insta
 	addLeafSlabs(tree, random, parent, {
 		From = height * 0.92,
 		To = height + 11 * scale,
-		Width = 14 * scale,
-		Count = if plan.IsDetailed then 8 else 4,
-		Colors = LEAVES,
+		Width = width * scale,
+		Count = if plan.IsDetailed then slabs else slabs // 2,
+		Colors = leaves,
 	})
+end
+
+local function growOak(tree: Tree, plan: TreePlan, random: Random, parent: Instance)
+	growCrown(tree, plan, random, parent, LEAVES, 14, 8)
+end
+
+local function growBlossom(tree: Tree, plan: TreePlan, random: Random, parent: Instance)
+	growCrown(tree, plan, random, parent, PETALS, 9.5, 14)
+end
+
+-- A dead tree, all crooked limbs that fork toward the sky.
+local function growBare(tree: Tree, plan: TreePlan, random: Random, parent: Instance)
+	local function addLimb(foot: CFrame, length: number, width: number, forks: number)
+		addPiece(
+			tree,
+			Shapes.block(
+				"Limb",
+				Vector3.new(width, length, width),
+				CFrame.identity,
+				DEAD_BARK,
+				{ Material = Enum.Material.Wood }
+			),
+			foot * CFrame.new(0, length / 2, 0),
+			0.15 * (3 - forks),
+			parent
+		)
+		if forks == 0 then
+			return
+		end
+		local tip = foot * CFrame.new(0, length * 0.94, 0)
+		local turn = random:NextNumber(0, 6)
+		for fork = 1, 3 do
+			local bent = tip
+				* CFrame.Angles(0, turn + fork * 2.1, 0)
+				* CFrame.Angles(0, 0, random:NextNumber(0.4, 0.95))
+			addLimb(bent, length * random:NextNumber(0.5, 0.78), width * 0.58, forks - 1)
+		end
+	end
+	addLimb(CFrame.new(0, -1, 0), 10 * plan.Scale, 2.2 * plan.Scale, 2)
 end
 
 local function growBirch(tree: Tree, plan: TreePlan, random: Random, parent: Instance)
@@ -366,6 +419,8 @@ const GROWERS: { [Kind]: Grower } = {
 	Birch = growBirch,
 	Cypress = growCypress,
 	Palm = growPalm,
+	Blossom = growBlossom,
+	Bare = growBare,
 }
 
 --[[

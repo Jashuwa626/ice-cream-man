@@ -128,6 +128,14 @@ const LAVA_TRACK: Course = {
 	Terraces = {},
 }
 
+const SUNDAE_TRACK: Course = {
+	Obstacles = {
+		{ Kind = "Island", Across = 0, Distance = HillLayout.SundaeIsland.Distance },
+	},
+	Beds = {},
+	Terraces = {},
+}
+
 -- Rows sit midway between havens. The ones that are not open wind the road, and the
 -- open ones between give it room for a wide curve. The last one has houses on one side
 -- only, because a hidden trail comes out across from them.
@@ -148,6 +156,7 @@ const COURSES: { [string]: Course? } = {
 	SanFrancisco = CROOKED_STREET,
 	MountKaboom = LAVA_TRACK,
 	StarfallSteps = WINDING_TOWN,
+	SundaeSummit = SUNDAE_TRACK,
 }
 
 --[[
