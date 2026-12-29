@@ -8,6 +8,9 @@ const BurstClientService = require(
 const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
 )
+const ImpactClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Presentation/EffectsSystem/SystemPackage/ImpactClientService"
+)
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 const loopSound = require("@game/ServerScriptService/Modules/Utilities/loopSound")
 const playSound = require("@game/ServerScriptService/Modules/Utilities/playSound")
@@ -37,12 +40,17 @@ const CLOUD_HEIGHT = 46
 const CONE_HEIGHT = 10.5
 -- A cone this near the camera turns see-through, so it never blocks the view.
 const NEAR_CAMERA = 17
-const CRACKS = 7
 const CRUMBLE_AFTER = 0.7
 const WAVE_PIECES = 9 -- a crack, three to a row
 const SKY = 320
 const SCORCH_GAP = 0.09
 const SHAKE_REACH = 90
+const CONE_CRATER = 1.25 -- as a share of how far a cone hits
+const SLAM_CRATER = 17
+const CRATER_SECONDS = 12
+const DROP_CRATER_SECONDS = 2.6
+const FISSURE_STEP = 11 -- studs between the bends of a slam's crack
+const CHIP_EVERY = 3 -- scorch marks
 
 local Module = {}
 
@@ -70,34 +78,6 @@ end
 local function setDisc(disc: BasePart, spot: Vector3, height: number, radius: number)
 	disc.Size = Vector3.new(0.16, radius * 2, radius * 2)
 	disc.CFrame = CFrame.new(spot + Vector3.yAxis * height) * CFrame.Angles(0, 0, math.rad(90))
-end
-
--- The floor splits open in a star around a spot.
-local function addCracks(parts: { Instance }, spot: Vector3)
-	for crack = 1, CRACKS do
-		local length = random:NextNumber(5, 11)
-		local turn = CFrame.new(spot + Vector3.yAxis * 0.14)
-			* CFrame.Angles(0, crack * math.pi * 2 / CRACKS + random:NextNumber(-0.3, 0.3), 0)
-		add(
-			parts,
-			Shapes.block(
-				"Crack",
-				Vector3.new(random:NextNumber(0.7, 1.5), 0.12, length),
-				turn * CFrame.new(0, 0, -length / 2 - 1),
-				CRACK
-			)
-		)
-		add(
-			parts,
-			Shapes.wedge(
-				"Slab",
-				Vector3.new(3.4, 1.7, 3),
-				turn * CFrame.Angles(0, 0.4, 0) * CFrame.new(0, 0.4, -4.6),
-				Color3.fromRGB(92, 82, 92),
-				{ Material = Enum.Material.Slate }
-			)
-		)
-	end
 end
 
 local function findStanding(spot: Vector3): Instance?
@@ -221,6 +201,7 @@ local function dropCone(attack: Attack, spot: Vector3, look: Look, index: number
 		CFrame.Angles(random:NextNumber(-0.16, 0.16), index, random:NextNumber(-0.16, 0.16))
 	local hasLanded = false
 	local standing: Instance? = nil
+	local closeCrater = function() end
 	return {
 		Parts = parts,
 		Update = function(now)
@@ -249,7 +230,10 @@ local function dropCone(attack: Attack, spot: Vector3, look: Look, index: number
 				hasLanded = true
 				ring:Destroy()
 				fill:Destroy()
-				addCracks(parts, spot)
+				closeCrater = ImpactClientService:Blast(spot, {
+					Radius = BossRules.ConeRadius * CONE_CRATER,
+					Seconds = CRATER_SECONDS,
+				})
 				playSound("ConeCrash", spot)
 				BurstClientService:Pop(spot + Vector3.yAxis, { flavor, look.Waffle }, 9, 9)
 				shakeFrom(spot, 0.9)
@@ -261,6 +245,7 @@ local function dropCone(attack: Attack, spot: Vector3, look: Look, index: number
 				local middle = spot + Vector3.yAxis * CONE_HEIGHT / 2
 				BurstClientService:Pop(middle, { look.Waffle, flavor, look.Sauce }, 12, 9)
 				playSound("Squish", spot)
+				closeCrater()
 				return false
 			end
 			local eye = workspace.CurrentCamera.CFrame.Position
@@ -323,6 +308,11 @@ local function spray(attack: Attack, look: Look): Effect
 						drop.Mark.Color = splash
 						drop.Mark.Material = Enum.Material.SmoothPlastic
 						playSound("Pop", drop.Spot)
+						ImpactClientService:Blast(drop.Spot, {
+							Radius = BossRules.SprayRadius,
+							Seconds = DROP_CRATER_SECONDS,
+							IsSmall = true,
+						})
 					end
 					setDisc(drop.Mark, drop.Spot, 0.16, BossRules.SprayRadius * (0.5 + share * 0.4))
 					drop.Mark.Transparency = share
@@ -422,6 +412,7 @@ local function sweepBeam(attack: Attack, look: Look): Effect
 	local glow = add(parts, Shapes.column("Beam", 1, SKY, CFrame.new(from), look.Eye, NEON), 1)
 	local sound: Sound? = nil
 	local scorchedAt = 0
+	local scorches = 0
 	local isRain = attack.Missile == "Cloud"
 	-- A look is far thinner than a beam from the sky. The mark still shows its reach.
 	local girth = radius * (if attack.Missile == "Eyes" then 0.3 else 1)
@@ -494,17 +485,49 @@ local function sweepBeam(attack: Attack, look: Look): Effect
 					add(parts, Shapes.column("Scorch", 1, 0.1, CFrame.new(spot), CRACK), 0.2)
 				setDisc(scorch, spot, 0.1, radius * random:NextNumber(0.7, 0.95))
 				BurstClientService:Pop(spot + Vector3.yAxis, { HOT, look.Eye }, 2, 8)
+				scorches += 1
+				if scorches % CHIP_EVERY == 0 then
+					ImpactClientService:Chip(spot, radius)
+				end
 			end
 			return true
 		end,
 	}
 end
 
+-- A jagged split in the floor, hidden until something opens it.
+local function buildFissure(parts: { Instance }, base: CFrame, length: number): { BasePart }
+	local fissure: { BasePart } = {}
+	local from = base * CFrame.new(0, 0.16, -SLAM_CRATER)
+	local last = from.Position
+	for bend = 1, (length - SLAM_CRATER) // FISSURE_STEP do
+		local aside = (if bend % 2 == 0 then 1 else -1) * random:NextNumber(0.8, 2.4)
+		local to = (from * CFrame.new(aside, 0, -bend * FISSURE_STEP)).Position
+		local width = random:NextNumber(1.1, 2)
+		local split = Shapes.block(
+			"Fissure",
+			Vector3.new(width, 0.2, (to - last).Magnitude + width * 0.7),
+			CFrame.lookAt((last + to) / 2, to),
+			CRACK
+		)
+		table.insert(fissure, add(parts, split, 1))
+		last = to
+	end
+	return fissure
+end
+
 -- A wave of ice cream that spreads from where the fists come down.
 local function spreadSlam(attack: Attack, look: Look): Effect
 	local parts: { Instance } = {}
 	local spot = attack.Spots[1]
-	local lanes: { { Base: CFrame, Mark: BasePart, Wave: { BasePart } } } = {}
+	type Lane = {
+		Base: CFrame,
+		Mark: BasePart,
+		Wave: { BasePart },
+		Fissure: { BasePart },
+		Opened: number, -- how many pieces of the fissure the wave has passed
+	}
+	local lanes: { Lane } = {}
 	local crest = HillLayout.CrestPosition
 	local halfWidth = HillLayout.SummitWidth / 2
 	local function isOnFloor(position: Vector3): boolean
@@ -533,7 +556,13 @@ local function spreadSlam(attack: Attack, look: Look): Effect
 				else look.Scoops[piece % #look.Scoops + 1]
 			table.insert(wave, add(parts, Shapes.cone("Wave", 3.4, 6, CFrame.new(spot), color), 1))
 		end
-		table.insert(lanes, { Base = base, Mark = add(parts, mark, 0.75), Wave = wave })
+		table.insert(lanes, {
+			Base = base,
+			Mark = add(parts, mark, 0.75),
+			Wave = wave,
+			Fissure = buildFissure(parts, base, length),
+			Opened = 0,
+		})
 	end
 	local hasLanded = false
 	return {
@@ -548,7 +577,10 @@ local function spreadSlam(attack: Attack, look: Look): Effect
 			end
 			if not hasLanded then
 				hasLanded = true
-				addCracks(parts, spot)
+				ImpactClientService:Blast(spot, {
+					Radius = SLAM_CRATER,
+					Seconds = CRATER_SECONDS / 2,
+				})
 				playSound("BossSlam", spot)
 				BurstClientService:Pop(spot + Vector3.yAxis * 2, look.Scoops, 16, 20)
 				shake(1.4)
@@ -559,6 +591,18 @@ local function spreadSlam(attack: Attack, look: Look): Effect
 			end
 			for _, lane in lanes do
 				lane.Mark.Transparency = 0.7
+				-- The floor splits right behind the wave.
+				while
+					lane.Opened < #lane.Fissure
+					and reach > SLAM_CRATER + lane.Opened * FISSURE_STEP
+				do
+					lane.Opened += 1
+					local split = lane.Fissure[lane.Opened]
+					split.Transparency = 0
+					if lane.Opened % 2 == 0 then
+						ImpactClientService:Heave(split.Position, 5)
+					end
+				end
 				for piece, part in lane.Wave do
 					-- A few rows of cones that shoot up as the wave gets to them.
 					local row = (piece - 1) // 3
@@ -612,6 +656,7 @@ function Module.clear()
 		end
 	end
 	table.clear(effects)
+	ImpactClientService:Clear()
 end
 
 --[[
