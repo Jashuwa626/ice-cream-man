@@ -73,7 +73,8 @@ const POLICE_SIREN: { number | false } = {
 	false,
 } -- stylua: ignore
 const SIREN_VOLUME = 0.22
-const ROLL_OFF = NumberRange.new(25, 260)
+-- The road is 540 studs long, and runners should hear the truck from most of it.
+const ROLL_OFF = NumberRange.new(70, 700)
 const PITCH_RESPONSE = 0.15 -- of the way there each frame
 const PREVIEW_SECONDS = 8
 
@@ -131,6 +132,7 @@ local function createSong(model: Model, chassis: BasePart): Sound
 	sound.SoundId = entry.SoundId
 	sound.Volume = entry.Volume
 	sound.Looped = true
+	sound.RollOffMode = Enum.RollOffMode.InverseTapered
 	sound.RollOffMinDistance = ROLL_OFF.Min
 	sound.RollOffMaxDistance = ROLL_OFF.Max
 	sound.Parent = chassis
@@ -176,6 +178,7 @@ local function playSirenAsync()
 		sound.SoundId = "rbxasset://sounds/electronicpingshort.wav"
 		sound.PlaybackSpeed = 2 ^ (semitone / 12) * getPitch(chassis)
 		sound.Volume = SIREN_VOLUME
+		sound.RollOffMode = Enum.RollOffMode.InverseTapered
 		sound.RollOffMinDistance = ROLL_OFF.Min
 		sound.RollOffMaxDistance = ROLL_OFF.Max
 		sound.PlayOnRemove = true
