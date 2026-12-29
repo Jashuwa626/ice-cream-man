@@ -16,7 +16,12 @@ type Sheet = {
 	Last: { Model: Model, Low: Vector3, High: Vector3 }?,
 }
 
-const INK = Color3.fromRGB(41, 23, 43)
+const INK = Color3.fromRGB(74, 56, 74)
+-- How see-through a line is: up close, on things that move, and around things too
+-- big to have a distance. Lines on scenery fade out completely at REACH.
+const NEAR_FADE = 0.5
+const ACTOR_FADE = 0.4
+const WHOLE_FADE = 0.7
 const CHECK_SECONDS = 0.3
 const PARTS_PER_CHECK = 900
 const REACH = 260
@@ -34,6 +39,7 @@ local Module = {}
 local sheets: { Sheet } = {}
 local pens: { [Instance]: Highlight } = {}
 local limit = 0
+local extraFade = 0
 local getActors: () -> { Instance } = function()
 	return {}
 end
@@ -117,7 +123,7 @@ local function sortSome(sheet: Sheet, budget: number): number
 	return budget
 end
 
-local function draw(wanted: { [Instance]: boolean? })
+local function draw(wanted: { [Instance]: number? })
 	local free: { Highlight } = {}
 	for model, pen in pens do
 		if not wanted[model] then
@@ -125,14 +131,17 @@ local function draw(wanted: { [Instance]: boolean? })
 			table.insert(free, pen)
 		end
 	end
-	for model in wanted do
-		if pens[model] then
+	for model, fade in wanted do
+		local held = pens[model]
+		if held then
+			held.OutlineTransparency = fade
 			continue
 		end
 		local pen: Highlight = table.remove(free) or Instance.new("Highlight")
 		pen.Name = "Ink"
 		pen.FillTransparency = 1
 		pen.OutlineColor = INK
+		pen.OutlineTransparency = fade
 		pen.DepthMode = Enum.HighlightDepthMode.Occluded
 		pen.Adornee = model
 		pen.Parent = workspace.CurrentCamera
@@ -143,14 +152,15 @@ local function draw(wanted: { [Instance]: boolean? })
 	end
 end
 
-local function getWanted(): { [Instance]: boolean? }
+-- Returns everything that gets a line, with how see-through the line is.
+local function getWanted(): { [Instance]: number? }
 	local view = workspace.CurrentCamera.CFrame
-	local wanted: { [Instance]: boolean? } = {}
+	local wanted: { [Instance]: number? } = {}
 	local count = 0
 	for _, actor in getActors() do
 		local place = if actor:IsA("Model") then actor:GetPivot().Position else view.Position
 		if (place - view.Position).Magnitude < ACTOR_REACH then
-			wanted[actor] = true
+			wanted[actor] = ACTOR_FADE + extraFade
 			count += 1
 		end
 	end
@@ -158,7 +168,7 @@ local function getWanted(): { [Instance]: boolean? }
 	for _, sheet in sheets do
 		for prefix, whole in sheet.Wholes do
 			if whole and whole.Parent and #prefix > 0 then
-				wanted[whole] = true
+				wanted[whole] = WHOLE_FADE + extraFade
 				count += 1
 			end
 		end
@@ -175,7 +185,9 @@ local function getWanted(): { [Instance]: boolean? }
 		return first.Gap < second.Gap
 	end)
 	for index = 1, math.min(#near, limit - count) do
-		wanted[near[index].Model] = true
+		local drawing = near[index]
+		local fade = NEAR_FADE + extraFade
+		wanted[drawing.Model] = fade + (1 - fade) * drawing.Gap / REACH
 	end
 	return wanted
 end
@@ -209,10 +221,12 @@ function Module:SetActors(finder: () -> { Instance })
 end
 
 --[[
-	Starts drawing, with at most this many lines at a time.
+	Starts drawing, with at most this many lines at a time, each see-through by this
+	much more than usual.
 ]]
-function Module:Run(most: number)
+function Module:Run(most: number, fade: number)
 	limit = most
+	extraFade = fade
 	local sinceCheck = 0
 	local frames = 0
 	RunService.Heartbeat:Connect(function(deltaTime: number)

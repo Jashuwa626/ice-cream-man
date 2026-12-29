@@ -7,6 +7,8 @@ const InkClientService = require("../SystemPackage/InkClientService")
 -- Phones and tablets draw fewer.
 const MOST_LINES = 120
 const MOST_TOUCH_LINES = 40
+-- A line is as many pixels wide on a small screen, so it looks thicker there.
+const TOUCH_FADE = 0.15
 const FLAT_HEIGHT = 1.3
 const GROUND_WIDTH = 64
 const FOLDERS = { Hill = true, MapScenery = true, HubScenery = true }
@@ -76,7 +78,11 @@ function Module:Start()
 		onChildAdded(child)
 	end
 	InkClientService:SetActors(getActors)
-	InkClientService:Run(if UserInputService.TouchEnabled then MOST_TOUCH_LINES else MOST_LINES)
+	const isTouch = UserInputService.TouchEnabled
+	InkClientService:Run(
+		if isTouch then MOST_TOUCH_LINES else MOST_LINES,
+		if isTouch then TOUCH_FADE else 0
+	)
 end
 
 return Module
