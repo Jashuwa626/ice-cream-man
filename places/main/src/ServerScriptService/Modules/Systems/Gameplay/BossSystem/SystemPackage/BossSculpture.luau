@@ -5,7 +5,6 @@ const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const BossManners = require("./BossManners")
 const BossRules = require("./BossRules")
 const BossTypes = require("./BossTypes")
-const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 
 type Goal = BossManners.Goal
 type Rig = BossTypes.Rig
@@ -15,8 +14,12 @@ export type Piece = { Part: BasePart, Bone: string, Offset: CFrame }
 export type Boss = { Model: Model, Pieces: { Piece } }
 
 const SIDES: { [string]: number } = { Left = -1, Right = 1 }
--- How wide each half of a leg is, next to the whole.
-const LEG_SHARES: { [string]: number } = { Upper = 1, Fore = 0.86 }
+-- How much of a head's turn long hair follows. The rest hangs down the back.
+const HAIR_FOLLOWS = 0.45
+-- A lifted foot points the way its shin does, this much at most.
+const FOOT_TILT = 0.55
+const FOOT_LIFT = 10 -- off the ground, for all of that
+const CROSSED_LIFT = 24 -- between two feet, for legs that are crossed
 -- The right hand around the edge of a page: it points forward, with the thumb
 -- up on the reader's side and the fingers behind the page.
 const GRASP = CFrame.Angles(-BossRules.PaperLean, 0, 0)
@@ -26,7 +29,7 @@ const GRASP = CFrame.Angles(-BossRules.PaperLean, 0, 0)
 		Vector3.new(0.08, 0, 1),
 		Vector3.new(-1, 0, 0.08)
 	)
-const HEAD_PIECES = { Head = true, Glow = true, Jaw = true }
+const HEAD_PIECES = { Head = true, Glow = true, Jaw = true, Hair = true }
 
 local Module = {}
 
@@ -65,71 +68,19 @@ local function bendLimb(
 	return getBone(from, joint), getBone(joint, tip), tip
 end
 
+-- Knees always bend ahead, so a leg faces that way however far it is lifted.
+local function faceAhead(bone: CFrame): CFrame
+	local up = bone.UpVector
+	local right = (Vector3.xAxis - up * up.X).Unit
+	return CFrame.fromMatrix(bone.Position, right, up)
+end
+
 local function getHeadBones(rig: Rig, head: CFrame, roar: number): { [string]: CFrame }
 	return {
 		Head = head,
 		Glow = head,
 		Jaw = head * CFrame.new(rig.Jaw - rig.Neck) * CFrame.Angles(-roar * 0.42, 0, 0),
 	}
-end
-
--- The sculptures end at the waist. Their sleeves, cut to another size, are the legs,
--- over a pair of square boots.
-local function addLegs(look: BossTypes.Look, meshes: Instance, add: (Piece) -> ())
-	local rig = look.Rig
-	local stretch = rig.Leg / (rig.Upper + rig.Fore)
-	for side in SIDES do
-		for name, share in LEG_SHARES do
-			local mesh = meshes:FindFirstChild(side .. name) :: BasePart
-			local offset = mesh:GetAttribute("Offset") :: CFrame
-			local part = mesh:Clone()
-			local width = rig.LegWidth * share / math.max(mesh.Size.X, mesh.Size.Z)
-			part.Size *= Vector3.new(width, stretch, width)
-			add({
-				Part = part,
-				Bone = side .. (if name == "Upper" then "Thigh" else "Shin"),
-				Offset = CFrame.new(offset.Position * Vector3.new(width, stretch, width)),
-			})
-		end
-		local width = rig.LegWidth
-		local function addBoot(part: BasePart, offset: CFrame)
-			part.CastShadow = true
-			add({ Part = part, Bone = side .. "Foot", Offset = offset })
-		end
-		local ground = -BossRules.AnkleHeight
-		-- One slope from the ankle down to a blunt toe.
-		local wide = width * 0.92
-		addBoot(
-			Shapes.block("Boot", Vector3.new(wide, 8, width), CFrame.identity, look.Boot),
-			CFrame.new(0, ground + 5.5, 0)
-		)
-		addBoot(
-			Shapes.wedge("Boot", Vector3.new(wide, 5, width), CFrame.identity, look.Boot),
-			CFrame.new(0, ground + 7, -width)
-		)
-		addBoot(
-			Shapes.block("Boot", Vector3.new(wide, 3.2, width), CFrame.identity, look.Boot),
-			CFrame.new(0, ground + 3, -width)
-		)
-		addBoot(
-			Shapes.block(
-				"Sole",
-				Vector3.new(width * 1.02, 2, width * 2.08),
-				CFrame.identity,
-				look.Waffle
-			),
-			CFrame.new(0, ground + 1, -width * 0.5)
-		)
-		addBoot(
-			Shapes.block(
-				"Cuff",
-				Vector3.new(width * 1.06, 3.4, width * 1.06),
-				CFrame.identity,
-				look.Sauce
-			),
-			CFrame.new(0, ground + 10.4, 0)
-		)
-	end
 end
 
 --[[
@@ -158,12 +109,12 @@ function Module.build(look: BossTypes.Look, isPortrait: boolean?): Boss
 		end
 		local offset = mesh:GetAttribute("Offset") :: CFrame
 		local part = mesh:Clone()
-		part.CFrame = (getHeadBones(rig, CFrame.new(rig.Neck), 0)[mesh.Name] or CFrame.identity)
-			* offset
+		local place = getHeadBones(rig, CFrame.new(rig.Neck), 0)[mesh.Name] or CFrame.identity
+		if mesh.Name == "Hair" and rig.Hair then
+			place = CFrame.new(rig.Hair)
+		end
+		part.CFrame = place * offset
 		add({ Part = part, Bone = mesh.Name, Offset = offset })
-	end
-	if not isPortrait then
-		addLegs(look, meshes, add)
 	end
 	return { Model = model, Pieces = pieces }
 end
@@ -188,6 +139,19 @@ function Module.getBones(rig: Rig, goal: Goal): { [string]: CFrame }
 	)
 	bones.Chest = chest
 	bones.Air = CFrame.new(chest * (rig.Neck + Vector3.yAxis * 40))
+	-- Loose things swing from where they are tied on.
+	local flow = CFrame.Angles(goal.Flow.X, 0, goal.Flow.Z)
+	if rig.Hair then
+		local root = bones.Head * (rig.Hair - rig.Neck)
+		bones.Hair = CFrame.new(root)
+			* chest.Rotation:Lerp(bones.Head.Rotation, HAIR_FOLLOWS)
+			* flow
+	end
+	if rig.Cape then
+		bones.Cape = chest * CFrame.new(rig.Cape) * flow
+	end
+	bones.Pelvis = pelvis
+	local thighs, shins, feet = {}, {}, {}
 	for name, side in SIDES do
 		local mirror = Vector3.new(side, 1, 1)
 		local hand = (if side == 1 then goal.Right else goal.Left) * mirror
@@ -216,10 +180,25 @@ function Module.getBones(rig: Rig, goal: Goal): { [string]: CFrame }
 			Vector3.new(side * 0.12, 0.5, -1),
 			Vector3.new(0, 0.6, 1)
 		)
+		thigh, shin = faceAhead(thigh), faceAhead(shin)
 		bones[`{name}Thigh`] = thigh
 		bones[`{name}Shin`] = shin
-		bones[`{name}Foot`] = CFrame.new(ankle) * CFrame.Angles(0, -side * 0.18, 0)
+		local level = CFrame.Angles(0, -side * 0.18, 0)
+		local lift = math.clamp((ankle.Y - BossRules.AnkleHeight) / FOOT_LIFT, 0, 1)
+		bones[`{name}Foot`] = CFrame.new(ankle) * level:Lerp(shin.Rotation, lift * FOOT_TILT)
+		table.insert(thighs, thigh)
+		table.insert(shins, shin)
+		table.insert(feet, ankle.Y)
 	end
+	-- A skirt lies over both thighs, then hangs from both knees. With its legs
+	-- crossed, only the one on the floor counts.
+	local share = 0.5 + math.clamp((feet[1] - feet[2]) / CROSSED_LIFT, -0.5, 0.5)
+	local lap = thighs[1].Rotation:Lerp(thighs[2].Rotation, share)
+	bones.SkirtTop = CFrame.new(pelvis.Position) * pelvis.Rotation:Lerp(lap, rig.Lap or 1)
+	local hem = shins[1].Rotation:Lerp(shins[2].Rotation, share)
+	bones.SkirtLow = CFrame.new(shins[1].Position:Lerp(shins[2].Position, share))
+		* hem
+		* CFrame.Angles(goal.Flow.X * 0.3, 0, goal.Flow.Z * 0.3)
 	return bones
 end
 

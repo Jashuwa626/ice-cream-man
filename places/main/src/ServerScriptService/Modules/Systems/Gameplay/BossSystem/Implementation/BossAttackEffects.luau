@@ -51,6 +51,7 @@ const CRATER_SECONDS = 12
 const DROP_CRATER_SECONDS = 2.6
 const FISSURE_STEP = 11 -- studs between the bends of a slam's crack
 const CHIP_EVERY = 3 -- scorch marks
+const HONEY = Color3.fromRGB(255, 188, 66)
 
 local Module = {}
 
@@ -121,10 +122,10 @@ local function buildMissile(look: Look, missile: BossTypes.Missile?, index: numb
 			CFrame.new(-2, 7.6, -3.2)
 		)
 	elseif missile == "Spoon" then
-		local steel = Color3.fromRGB(206, 210, 222)
-		put(Shapes.puff("Spoon", Vector3.new(6, 8, 2.4), START, steel), CFrame.new(0, 3, 0))
-		put(Shapes.block("Spoon", Vector3.new(1.6, 9, 1.2), START, steel), CFrame.new(0, 9.4, 0))
-		put(Shapes.puff("Spoon", Vector3.new(3.4, 3.6, 1.6), START, steel), CFrame.new(0, 14, 0))
+		local gold = Color3.fromRGB(246, 190, 76)
+		put(Shapes.puff("Spoon", Vector3.new(6, 8, 2.4), START, gold), CFrame.new(0, 3, 0))
+		put(Shapes.block("Spoon", Vector3.new(1.6, 9, 1.2), START, gold), CFrame.new(0, 9.4, 0))
+		put(Shapes.puff("Spoon", Vector3.new(3.4, 3.6, 1.6), START, gold), CFrame.new(0, 14, 0))
 		put(Shapes.puff("Scoop", Vector3.new(5, 4, 4), START, flavor), CFrame.new(0, 3.4, -1.2))
 	elseif missile == "Weight" then
 		put(
@@ -138,17 +139,26 @@ local function buildMissile(look: Look, missile: BossTypes.Missile?, index: numb
 		for _, lump in lumps do
 			lump.Offset *= UPRIGHT
 		end
-	elseif missile == "Cherry" then
-		local red = Color3.fromRGB(206, 28, 56)
-		put(Shapes.puff("Cherry", Vector3.new(9.6, 8.8, 9.6), START, red), CFrame.new(0, 4, 0))
+	elseif missile == "Blueberry" then
+		local blue = Color3.fromRGB(74, 86, 178)
+		put(Shapes.puff("Blueberry", Vector3.new(9.8, 9, 9.8), START, blue), CFrame.new(0, 4, 0))
 		put(
 			Shapes.puff("Shine", Vector3.new(2.6, 1.8, 1.2), START, Color3.new(1, 1, 1)),
 			CFrame.new(-2, 6.6, -3)
 		)
-		put(
-			Shapes.block("Stem", Vector3.new(0.7, 5.4, 0.7), START, Color3.fromRGB(86, 130, 62)),
-			CFrame.new(0.8, 10.4, 0) * CFrame.Angles(0, 0, -0.3)
-		)
+		-- The little crown every blueberry has.
+		for point = 1, 5 do
+			local turn = CFrame.Angles(0, point * math.pi * 2 / 5, 0)
+			put(
+				Shapes.wedge(
+					"Crown",
+					Vector3.new(1.8, 2, 1.2),
+					START,
+					blue:Lerp(Color3.new(0, 0, 0), 0.45)
+				),
+				CFrame.new(0, 8.8, 0) * turn * CFrame.new(0, 0, -1.8)
+			)
+		end
 	elseif missile == "Icicle" then
 		put(
 			Shapes.cone("Icicle", 2.6, 6, START, look.Scoops[3], { Material = Enum.Material.Glass }),
@@ -161,9 +171,15 @@ local function buildMissile(look: Look, missile: BossTypes.Missile?, index: numb
 			Shapes.puff("Fudge", Vector3.new(3, 4, 3), START, look.Sauce, NEON),
 			CFrame.new(0, 1.8, 0)
 		)
-	elseif missile == "Tear" then
+	elseif missile == "Nectar" then
 		put(
-			Shapes.puff("Tear", Vector3.new(2.8, 4.6, 2.8), START, Color3.fromRGB(126, 178, 255)),
+			Shapes.puff(
+				"Nectar",
+				Vector3.new(3, 4.4, 3),
+				START,
+				HONEY,
+				{ Material = Enum.Material.Glass }
+			),
 			CFrame.new(0, 2, 0)
 		)
 	elseif missile == "Sprinkle" then
@@ -277,9 +293,7 @@ local function spray(attack: Attack, look: Look): Effect
 			Spot = spot,
 		})
 	end
-	local splash = if attack.Missile == "Tear"
-		then Color3.fromRGB(126, 178, 255)
-		else look.Scoops[3]
+	local splash = if attack.Missile == "Nectar" then HONEY else look.Scoops[3]
 	return {
 		Parts = parts,
 		Update = function(now)

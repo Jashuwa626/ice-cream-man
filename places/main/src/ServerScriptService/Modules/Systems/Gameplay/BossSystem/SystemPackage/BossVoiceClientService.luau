@@ -4,7 +4,7 @@ const SoundService = game:GetService("SoundService")
 
 const BossTypes = require("./BossTypes")
 
-export type Moment = "Laugh" | "Defeat"
+export type Moment = "Laugh" | "Defeat" | "Win"
 
 -- Roblox allows about six voice requests a minute for each player, and the announcer
 -- needs some of them too.
@@ -67,6 +67,8 @@ local function getTexts(newVoice: BossTypes.Voice): { string }
 	for _, attackLines in newVoice.Attacks :: { [string]: { string } } do
 		table.move(attackLines, 1, #attackLines, #texts + 1, texts)
 	end
+	table.insert(texts, newVoice.Win)
+	table.move(newVoice.Downs, 1, #newVoice.Downs, #texts + 1, texts)
 	table.move(newVoice.Taunts, 1, #newVoice.Taunts, #texts + 1, texts)
 	return texts
 end
@@ -150,7 +152,7 @@ function Module:SayMoment(moment: Moment, from: Vector3)
 	if not voice then
 		return
 	end
-	Module:Say(if moment == "Laugh" then voice.Laugh else voice.Defeat, from)
+	Module:Say(voice[moment], from)
 end
 
 --[[

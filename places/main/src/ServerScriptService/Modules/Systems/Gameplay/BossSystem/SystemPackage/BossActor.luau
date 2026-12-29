@@ -1,5 +1,6 @@
 --!strict
 
+const BossCasts = require("./BossCasts")
 const BossManners = require("./BossManners")
 const BossRules = require("./BossRules")
 const BossTypes = require("./BossTypes")
@@ -17,6 +18,9 @@ export type Moment = {
 	HurtShare: number, -- 1 right after a rocket, down to 0
 	IsTalking: boolean,
 	IsResting: boolean, -- between two rounds of attacks
+	HealthShare: number,
+	RageAge: number, -- seconds since it lost half its health
+	TauntAge: number, -- seconds since a runner went down
 }
 
 -- Where in the world it stands and sits, on the ground.
@@ -30,11 +34,13 @@ export type Acting = {
 	Place: Vector3, -- on the ground
 	Facing: number, -- radians around, with 0 toward the castle and pi toward the crest
 	HasProp: boolean,
+	IsArmed: boolean, -- with what it keeps for its attacks
 	IsWalking: boolean,
 	Spin: number, -- radians, backward around its middle
 	IsGone: boolean,
 }
 
+const ARMED_CASTS: { [BossTypes.Cast]: boolean? } = { Conduct = true, Slash = true }
 const IDLE_SECONDS = 6
 const REST_SECONDS = 7
 const SIT_SECONDS = 1.1
@@ -46,22 +52,6 @@ local Module = {}
 local function ease(share: number): number
 	local clamped = math.clamp(share, 0, 1)
 	return clamped * clamped * (3 - 2 * clamped)
-end
-
--- Up over the first part of the warning, held, then down as it lands.
-local function getStrike(age: number, landsAt: number): (number, number)
-	local lift = ease(age / (landsAt * 0.6))
-	local drop = ease((age - landsAt + 0.18) / 0.18)
-	local back = ease((age - landsAt - 0.5) / 0.7)
-	return lift * (1 - drop), drop * (1 - back)
-end
-
-local function getHold(age: number, from: number, to: number): number
-	return ease((age - from) / 0.35) * (1 - ease((age - to) / 0.4))
-end
-
-local function mix(from: Vector3, to: Vector3, share: number): Vector3
-	return from:Lerp(to, share)
 end
 
 -- A step is on the ground for half of its turn, and goes back as fast as the boss
@@ -83,6 +73,8 @@ local function walk(goal: Goal, rig: Rig, studs: number, now: number)
 	goal.RightFoot += getStep(turn, stride, gait.Lift)
 	goal.LeftFoot += getStep(turn + 0.5, stride, gait.Lift)
 	goal.Hips += Vector3.yAxis * (math.abs(swing) * gait.Bounce - gait.Bounce - 3)
+	-- Capes stream out behind.
+	goal.Flow += Vector3.new(0.22, 0, swing * 0.08)
 	goal.Lean = Vector3.new(gait.Lean, swing * gait.Sway * 0.6, swing * gait.Sway)
 	goal.Nod = gait.Nod
 	goal.Haste = 22
@@ -92,82 +84,6 @@ end
 local function sit(goal: Goal, rig: Rig, now: number)
 	goal.Hips = Vector3.new(0, BossRules.getSeat(rig), 0)
 	BossManners.get(rig.Stance).Sit(goal, rig, now)
-end
-
--- Every attack starts with something this boss would do.
-local function cast(goal: Goal, rig: Rig, attack: BossTypes.Attack, now: number)
-	local age = now - attack.StartsAt
-	local ends = BossRules.getEnd(attack) - attack.StartsAt
-	local shoulder = rig.Shoulder
-	local raised = shoulder + Vector3.new(5, 30, -12)
-	if attack.Cast == "Throw" then
-		local lift, drop = getStrike(age, BossRules.ConeWarning * 0.45)
-		goal.Right = mix(mix(goal.Right, raised, lift), shoulder + Vector3.new(4, 4, -34), drop)
-		goal.Lean += Vector3.new(lift * 0.14 - drop * 0.18, lift * -0.25 + drop * 0.25, 0)
-		goal.Roar = math.max(goal.Roar, drop)
-		goal.Haste = 22
-	elseif attack.Cast == "Shake" then
-		-- Holding on to the armrests, it shakes its head until everything flies off.
-		local hold = getHold(age, 0.2, ends - 0.3)
-		local grip = Vector3.new(shoulder.X + 7, 14, -18)
-		goal.Left = mix(goal.Left, grip, hold)
-		goal.Right = mix(goal.Right, grip, hold)
-		goal.Lean += Vector3.new(-0.14 * hold, 0, math.sin(now * 15) * 0.06 * hold)
-		goal.Turn += math.sin(now * 15) * 0.75 * hold
-		goal.Tilt += math.cos(now * 15) * 0.2 * hold
-		goal.Nod -= 0.12 * hold
-		goal.Roar = math.max(goal.Roar, 0.7 * hold)
-		goal.Haste = 26
-	elseif attack.Cast == "Stomp" then
-		local lift, drop = getStrike(age, BossRules.SlamWarning)
-		goal.RightFoot = mix(goal.RightFoot, goal.RightFoot + Vector3.new(2, 20, -4), lift)
-		goal.LeftFoot = mix(goal.LeftFoot, goal.LeftFoot + Vector3.new(2, 12, -4), lift * 0.4)
-		goal.Left = mix(goal.Left, raised, lift * 0.8)
-		goal.Right = mix(goal.Right, raised, lift * 0.8)
-		goal.Lean += Vector3.new(lift * 0.16 - drop * 0.2, 0, 0)
-		goal.Roar = math.max(goal.Roar, drop, lift * 0.5)
-		goal.Haste = 24
-	elseif attack.Cast == "Pound" then
-		local lift, drop = getStrike(age, BossRules.SlamWarning)
-		local pounded = Vector3.new(shoulder.X - 2, 6, -34)
-		goal.Left = mix(mix(goal.Left, raised, lift), pounded, drop)
-		goal.Right = mix(mix(goal.Right, raised, lift), pounded, drop)
-		goal.Lean += Vector3.new(lift * 0.14 - drop * 0.3, 0, 0)
-		goal.Roar = math.max(goal.Roar, drop)
-		goal.Haste = 24
-	elseif attack.Cast == "Snap" then
-		-- Two fingers. It does not even get up.
-		local hold = getHold(age, 0, 1.3)
-		local snap = math.max(1 - math.abs(age - 0.9) / 0.12, 0)
-		goal.Right = mix(goal.Right, shoulder + Vector3.new(8, 12 + snap * 5, -20), hold)
-		goal.Tilt += 0.1 * hold
-		goal.Haste = 18
-	elseif attack.Cast == "Glare" then
-		local hold = getHold(age, 0.1, ends)
-		goal.Right = mix(goal.Right, Vector3.new(6, rig.Neck.Y + 2, rig.Neck.Z - 14), hold)
-		goal.Lean += Vector3.new(-0.16 * hold, 0, 0)
-		goal.Nod -= 0.14 * hold
-		goal.Haste = 12
-	elseif attack.Cast == "Point" then
-		local hold = getHold(age, 0.1, ends - 0.2)
-		local sweep = math.sin(age * 1.6) * 8
-		goal.Right = mix(goal.Right, shoulder + Vector3.new(4 + sweep, 24, -20), hold)
-		goal.Lean += Vector3.new(0.08 * hold, 0, 0)
-		goal.Nod += 0.1 * hold
-		goal.Roar = math.max(goal.Roar, 0.6 * hold)
-		goal.Haste = 14
-	else
-		-- Face in its hands, with its shoulders going up and down.
-		local hold = getHold(age, 0.1, ends - 0.2)
-		local sob = math.sin(now * 13) * hold
-		local face = Vector3.new(3, rig.Neck.Y + 2 + sob, rig.Neck.Z - 15)
-		goal.Left = mix(goal.Left, face, hold)
-		goal.Right = mix(goal.Right, face, hold)
-		goal.Hips += Vector3.yAxis * sob * 0.8
-		goal.Lean += Vector3.new(-0.14 * hold, 0, 0)
-		goal.Nod -= 0.12 * hold
-		goal.Haste = 14
-	end
 end
 
 -- Across the floor and up the steps. The last studs go up.
@@ -211,11 +127,9 @@ local function flyOff(acting: Acting, rig: Rig, moment: Moment, marks: Marks)
 	local goal = acting.Goal
 	local flight = moment.Age - BossRules.FlingAt
 	local tumble = moment.Now * 13
-	goal.Left = rig.Shoulder + Vector3.new(18, 16 + math.sin(tumble) * 10, -6)
-	goal.Right = rig.Shoulder + Vector3.new(18, 16 - math.sin(tumble) * 10, -6)
-	goal.Nod = 0.3
-	goal.Roar = 1
 	goal.Haste = 20
+	BossManners.get(rig.Stance).Fly(goal, rig, moment.Now)
+	goal.Flow = Vector3.new(0.7 + math.sin(tumble) * 0.2, 0, math.cos(tumble) * 0.3)
 	if flight < 0 then
 		-- Held for a breath, bent over the blast.
 		sit(goal, rig, moment.Now)
@@ -230,6 +144,30 @@ local function flyOff(acting: Acting, rig: Rig, moment: Moment, marks: Marks)
 	acting.Place = marks.Throne + Vector3.new(30, 380, -300) * eased
 	acting.Spin = flight * 7
 	acting.IsGone = share >= 1
+end
+
+-- What happens in the fight decides, with the most dramatic first.
+local function actThrone(acting: Acting, rig: Rig, moment: Moment)
+	local goal, now = acting.Goal, moment.Now
+	local manners = BossManners.get(rig.Stance)
+	local attack = moment.Attack
+	local isCasting = attack ~= nil and now < BossRules.getEnd(attack) + 1
+	if moment.RageAge < BossRules.RageSeconds then
+		manners.Rage(goal, rig, moment.RageAge)
+		-- Its sword, or the paper it is about to tear. The queen needs only her palm.
+		acting.IsArmed = rig.Stance ~= "Regal"
+		acting.HasProp = rig.Stance == "Grump"
+	elseif attack and isCasting then
+		BossCasts.act(goal, rig, attack, now)
+		acting.IsArmed = ARMED_CASTS[attack.Cast] == true
+	elseif moment.TauntAge < BossRules.TauntSeconds then
+		manners.Taunt(goal, rig, moment.TauntAge)
+	elseif moment.HealthShare <= BossRules.WeakShare then
+		manners.Weak(goal, rig, now)
+	elseif moment.IsResting then
+		acting.HasProp = true
+		manners.Rest(goal, rig, now)
+	end
 end
 
 --[[
@@ -250,6 +188,7 @@ function Module.act(rig: Rig, moment: Moment, marks: Marks): Acting
 		Place = marks.Middle,
 		Facing = math.pi,
 		HasProp = false,
+		IsArmed = false,
 		IsWalking = false,
 		Spin = 0,
 		IsGone = false,
@@ -275,15 +214,9 @@ function Module.act(rig: Rig, moment: Moment, marks: Marks): Acting
 	else
 		acting.Place = marks.Throne
 		sit(goal, rig, now)
-		if moment.IsResting then
-			acting.HasProp = true
-			manners.Rest(goal, rig, now)
+		actThrone(acting, rig, moment)
+		if acting.HasProp then
 			watch *= 0.3
-		else
-			local attack = moment.Attack
-			if attack and now < BossRules.getEnd(attack) + 1 then
-				cast(goal, rig, attack, now)
-			end
 		end
 	end
 

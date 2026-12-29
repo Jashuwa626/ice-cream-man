@@ -59,6 +59,7 @@ type Show = {
 	Look: BossTypes.Look,
 	Boss: BossSculpture.Boss,
 	Prop: BossProps.Prop,
+	Charm: BossProps.Prop?,
 	Throne: Model,
 	Block: BasePart, -- keeps runners from walking through its boots
 	GetLine: (BossSpeech.Fight) -> BossSpeech.Line?,
@@ -70,6 +71,7 @@ type Show = {
 	IsGone: boolean,
 }
 
+const HAND_CASTS: { [BossTypes.Cast]: boolean? } = { Bloom = true, Throw = true, Volley = true }
 const TITLE_AT = 2.5
 const TITLE_SECONDS = 2.9
 const TURN_RESPONSE = 2
@@ -117,6 +119,9 @@ local isTalking = false
 local heading = 0
 local hurtAt = 0
 local trailShare = 1
+local healthShare = 1
+local ragedAt = -math.huge -- shared time
+local downAt: number? = nil
 local saidLine: BossSpeech.Line? = nil
 local steppedAt = 0
 local shownAge = 0
@@ -144,6 +149,9 @@ local function removeShow()
 	if show then
 		show.Boss.Model:Destroy()
 		show.Prop.Model:Destroy()
+		if show.Charm then
+			show.Charm.Model:Destroy()
+		end
 		show.Throne:Destroy()
 		show.Block:Destroy()
 	end
@@ -184,6 +192,10 @@ local function buildShow(hill: Instance, bar: BossBarView.BossBar): Show
 	BossVoiceClientService:Prepare(voice)
 	local boss = BossSculpture.build(look)
 	boss.Model.Parent = workspace
+	local charm = BossProps.buildCharm(look)
+	if charm then
+		charm.Model.Parent = workspace
+	end
 	local throne =
 		BossThrone.build(look, CFrame.new(HillLayout.ThronePosition) * CFrame.Angles(0, math.pi, 0))
 	throne.Parent = workspace
@@ -200,11 +212,15 @@ local function buildShow(hill: Instance, bar: BossBarView.BossBar): Show
 	prepareCraters(hill)
 	heading = 0
 	trailShare = 1
+	ragedAt = -math.huge
+	downAt = nil
+	healthShare = 1
 	return {
 		Hill = hill,
 		Look = look,
 		Boss = boss,
 		Prop = BossProps.build(look),
+		Charm = charm,
 		Throne = throne,
 		Block = block,
 		GetLine = BossSpeech.new(voice),
@@ -377,6 +393,21 @@ local function onStageChanged(newShow: Show, stage: BossTypes.Stage, age: number
 	end
 end
 
+-- Half its health gone is when it stops being polite.
+local function onHealthChanged(current: Show, health: unknown, most: unknown)
+	if typeof(health) ~= "number" or typeof(most) ~= "number" then
+		return
+	end
+	local share = health / most
+	if share <= 0.5 and healthShare > 0.5 then
+		ragedAt = workspace:GetServerTimeNow()
+		shake(1)
+		playSound("BossSlam", HillLayout.BossPosition)
+		BurstClientService:Pop(HillLayout.BossPosition, current.Look.Scoops, 22, 26)
+	end
+	healthShare = share
+end
+
 local function getHeadingGoal(): number
 	local camera = workspace.CurrentCamera
 	local character = player.Character
@@ -417,6 +448,9 @@ local function movePieces(current: Show)
 		end
 	end
 	add(current.Boss.Pieces)
+	if current.Charm then
+		add(current.Charm.Pieces)
+	end
 	if current.HasProp then
 		add(current.Prop.Pieces)
 	end
@@ -474,6 +508,9 @@ local function updateBoss(current: Show, stage: BossTypes.Stage, deltaTime: numb
 		IsResting = typeof(restsAt) == "number"
 			and now > restsAt
 			and now < restsAt + BossRules.RestSeconds - 0.4,
+		HealthShare = healthShare,
+		RageAge = now - ragedAt,
+		TauntAge = now - (downAt or -math.huge),
 	}, { Middle = HillLayout.BossMiddle, Throne = HillLayout.ThronePosition })
 	BossManners.follow(current.Goal, acting.Goal, deltaTime)
 	-- The short way around.
@@ -485,7 +522,10 @@ local function updateBoss(current: Show, stage: BossTypes.Stage, deltaTime: numb
 
 	local bones = BossSculpture.getBones(rig, current.Goal)
 	if current.Prop.Move then
-		current.Prop.Move(bones, now)
+		current.Prop.Move(bones, now, acting.IsArmed)
+	end
+	if current.Charm and current.Charm.Move then
+		current.Charm.Move(bones, now, acting.IsArmed)
 	end
 	-- It tumbles around its waist.
 	local waist = CFrame.new(0, (rig.Leg + BossRules.AnkleHeight) * BossRules.Scale, 0)
@@ -499,7 +539,11 @@ local function updateBoss(current: Show, stage: BossTypes.Stage, deltaTime: numb
 	end
 	if acting.IsGone ~= current.IsGone then
 		current.IsGone = acting.IsGone
-		current.Boss.Model.Parent = if acting.IsGone then nil else workspace
+		local parent = if acting.IsGone then nil else workspace
+		current.Boss.Model.Parent = parent
+		if current.Charm then
+			current.Charm.Model.Parent = parent
+		end
 	end
 	if acting.HasProp ~= current.HasProp then
 		current.HasProp = acting.HasProp
@@ -510,7 +554,7 @@ local function updateBoss(current: Show, stage: BossTypes.Stage, deltaTime: numb
 end
 
 local function getSource(cast: BossTypes.Cast): Vector3
-	local bone = if show then show.Bones[if cast == "Throw" then "RightHand" else "Head"] else nil
+	local bone = if show then show.Bones[if HAND_CASTS[cast] then "RightHand" else "Head"] else nil
 	if not bone then
 		return HillLayout.BossPosition
 	end
@@ -564,6 +608,7 @@ local function updateSpeech(bubble: BossSpeechView.SpeechBubble)
 		Now = now,
 		HealthShare = health / most,
 		Attack = lastAttack,
+		DownAt = downAt,
 	})
 	if line and not isSame(line, saidLine) then
 		BossVoiceClientService:Say(line.Text, HillLayout.BossPosition)
@@ -638,9 +683,23 @@ function Module:Start()
 		state:GetAttributeChangedSignal("BossHealth"):Connect(function()
 			if state:GetAttribute("BossStage") == "Fighting" and show then
 				hurtAt = os.clock()
+				onHealthChanged(
+					show,
+					state:GetAttribute("BossHealth"),
+					state:GetAttribute("BossMaxHealth")
+				)
 				local spot = HillLayout.BossPosition
 					+ Vector3.new(random:NextNumber(-10, 10), random:NextNumber(-12, 12), 12)
 				BurstClientService:Pop(spot, show.Look.Scoops, 8, 10)
+			end
+		end)
+		local alive = state:GetAttribute("RunnersAlive")
+		state:GetAttributeChangedSignal("RunnersAlive"):Connect(function()
+			local left = state:GetAttribute("RunnersAlive")
+			local isDown = typeof(left) == "number" and typeof(alive) == "number" and left < alive
+			alive = left
+			if isDown and state:GetAttribute("BossStage") == "Fighting" then
+				downAt = workspace:GetServerTimeNow()
 			end
 		end)
 		ReplicatedStorage.Remotes.BossAttack.OnClientEvent:Connect(

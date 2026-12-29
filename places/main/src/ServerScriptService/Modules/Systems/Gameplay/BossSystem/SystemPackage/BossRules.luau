@@ -15,12 +15,18 @@ Module.PaperReach = 26.5
 -- How far the top of the page leans away from its reader, in radians.
 Module.PaperLean = 0.24
 
+-- How high an armrest is over the seat, in those units.
+Module.ArmrestHeight = 13
+
 Module.EntranceSeconds = 11
 Module.EmoteFrom = 2.2 -- seconds into the entrance
 Module.EmoteTo = 5.8
 Module.TurnedAt = 6.5
 Module.ArrivedAt = 9.3
 Module.RestSeconds = 5 -- after each round of attacks
+Module.RageSeconds = 2 -- after its health falls past a half
+Module.WeakShare = 0.25 -- of its health, when it starts to wear out
+Module.TauntSeconds = 1.5 -- after a runner goes down
 Module.FallSeconds = 7.2
 Module.FlingAt = 0.55 -- seconds into the fall
 Module.FlightSeconds = 3.2

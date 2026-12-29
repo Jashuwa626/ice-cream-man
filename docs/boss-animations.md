@@ -1,6 +1,6 @@
 # Boss animations
 
-What each boss does today, and ideas to make each one cooler. **Now** is what is in the game. **Idea** is a suggestion.
+What each boss does, and when. The descriptions come from the animation package. Each boss's poses are in `BossManners/<Stance>Manners.luau`, and the poses for its attacks are in `BossCasts.luau`.
 
 ## Rules that keep the fight fair
 
@@ -22,120 +22,126 @@ Style and length are free, but these moments are tied to damage, so the hit has 
 
 - All attacks happen on the throne, facing the runners.
 - Bosses are about 60 to 80 feet tall next to a player. Slow wind-ups and fast hits make them feel heavy.
-- Parts that move today: chest, head, jaw, upper arms, forearms, hands, thighs, shins, feet. Hands are one solid piece. If an idea needs fingers, a cape, hair, or a beard that moves, model it as its own piece.
+- Parts that move: chest, head, jaw, upper arms, forearms, hands, thighs, shins, feet. Hair, capes and skirts are pieces of their own that swing. Hands are one solid piece.
+- What wins when two things happen at once: rage, then attacks, then the taunt, then almost beaten, then the prop.
 
-## Minty Grumpini (cranky grandpa)
+## Queen Neapolitia (Sundae Summit, `Regal`)
 
-| Animation | Now | Idea |
+| Animation | What happens | Seconds |
 |---|---|---|
-| Idle | Arms crossed, one foot taps | Falls asleep standing, his head drops, he snorts awake and acts like nothing happened |
-| Prop: newspaper | Reads line by line, shakes the paper | Licks a finger to turn the page, then peeks over the top at a runner and slowly hides again |
-| Show-off | Two stomps, then shakes his fist | Stands up in stages with a hand on his back. His back cracks and an icicle falls off his beard |
-| Walk | Heavy, angry stomps | Hunched shuffle, muttering, and he stops once to glare back |
-| Sit down | Drops into the seat | Lowers himself inch by inch, gives up, and falls the last bit |
-| Throne sit | Fist bangs his knee | Fingers drum on the armrest, faster as he loses health |
-| Icicle spray | Shakes his head, ice flies off | Whips his beard around like a wet dog. The beard keeps swinging after he stops |
-| Stomp slam | Lifts a foot and stomps | Bangs the floor like an upstairs neighbor who is too loud, then clutches his sore foot |
-| Chocolate chip throw | Overhand throw | Digs in his pocket, looks at the chip, sighs, and flicks it away like junk mail |
-| Hit flinch | Jerks back | His hat jumps off his head and he catches it |
-| Blown away | Tumbles into the sky | Still shaking his fist while he spins |
+| Standing idle | Watches runners with a superior smile; chin lifts and her braid gently sways. | 4 loop |
+| Royal book | Reads her book, glances up and raises a finger for silence. | 5 loop |
+| Royal entrance | Adjusts a glove, raises her chin and gives a theatrical smirk. | 3.6 |
+| Royal walk | Walks with controlled steps, layered skirt and braid swaying. | 1.5 loop |
+| Sit down | Sweeps the skirt aside, settles into the throne and crosses her legs. | 1.1 |
+| Throne idle | Taps the armrest, gives a bored glance and returns to her smirk. | 4 loop |
+| Neapolitan floor stripes | Raises her hand, snaps, then conjures strawberry, vanilla and chocolate lanes. | 3.9 |
+| Royal eye beam | Leans forward, fixes the runners with a glare and fires a rose-gold beam. | 6 |
+| Golden spoon drop | Conducts a giant floating spoon; releases it downward with a regal gesture. | 1.6 |
+| Hit flinch | Recoils briefly, then recovers her composure. | 0.35 |
+| Blown away | Flies away with her legs crossed and her crown wobbling. | 3.8 |
+| Half-health rage | Her poised smile disappears; she slams her palm on the armrest. | 2 |
+| Almost defeated idle | Slumps, breathes heavily and begins to melt; repeats seamlessly. | 4 loop |
+| Runner down taunt | A quick in-character laugh or gesture celebrates a runner being knocked out. | 1.5 |
+| Boss victory | Raises a golden scoop and blows a royal kiss. | 4 |
 
-## Captain Sherbetti (showoff pirate)
+## Captain Sherbetti (Sunny Pier, `Showman`)
 
-| Animation | Now | Idea |
+| Animation | What happens | Seconds |
 |---|---|---|
-| Idle | Hands on hips, laughing | Sways like he is on a ship, puts one boot up on something that isn't there |
-| Prop: juggling | Juggles scoops | Catches the last scoop on his nose, balances it, and winks |
-| Show-off | Deep bow, then waves to the crowd | Sweeps his hat off, spins it on a finger, flips it back on, then points at the camera |
-| Walk | Bouncy, one hand waving | Movie star red carpet walk with a kiss blown to each side |
-| Sit down | Drops into the seat | Spins once, falls back into the seat, and throws his leg over the armrest |
-| Throne sit | Leg over the armrest, foot swinging | Polishes his hook or ring and checks himself in it |
-| Gumball throw | Overhand throw | Lights a fuse, plugs his ears, then points like a cannon captain |
-| Scoop spray | Overhand throw | Scoops from behind his back and between his legs, never looking. Make it different from the gumball throw |
-| Freeze beam | Points at the sky | Draws a sword straight up. It catches the light, then he cuts down with it and the beam follows |
-| Hit flinch | Jerks back | Grabs his hat first and his wound second |
-| Blown away | Tumbles into the sky | Salutes as he goes down with the ship |
+| Standing idle | Sways like a sailor on a ship, hands on hips and laughing. | 4 loop |
+| Sherbet juggling | Juggles three colorful scoops, catches the last on his nose and winks. | 5 loop |
+| Pirate entrance | Sweeps off his hat, spins it, flips it back on and points. | 3.6 |
+| Pirate swagger | Swaggering red-carpet walk; greets the crowd on either side. | 1.5 loop |
+| Sit down | Spins into the throne, then swings one leg over the armrest. | 1.1 |
+| Throne idle | Polishes his jewelry, admires his reflection and swings his boot. | 4 loop |
+| Gumball cannon throw | Prepares a fizzing gumball, releases it like a cannonball and covers his ears. | 1.6 |
+| Sherbet scoop spray | Throws a stream of scoops in flamboyant trick-shot patterns. | 3.9 |
+| Cutlass freeze beam | Raises his cutlass, gathers ice energy and cuts down to fire the beam. | 6 |
+| Hit flinch | Recoils while grabbing his hat. | 0.35 |
+| Blown away | Salutes as he tumbles into the sky. | 3.8 |
+| Half-health rage | Throws his head back, roars and raises his sword. | 2 |
+| Almost defeated idle | Slumps, breathes heavily and begins to melt; repeats seamlessly. | 4 loop |
+| Runner down taunt | A quick in-character laugh or gesture celebrates a runner being knocked out. | 1.5 |
+| Boss victory | Salutes, laughs and tosses his hat into the air. | 4 |
 
-## Count Neapolini (cold genius)
+## Minti Grumpino (San Francisco, `Grump`)
 
-| Animation | Now | Idea |
+| Animation | What happens | Seconds |
 |---|---|---|
-| Idle | A hand behind his back, fixes his glasses | Barely moves at all. Only his head follows you, and his glasses flash white |
-| Prop: book | Turns a page every few seconds | Holds up one finger for silence without looking up from the page |
-| Show-off | Fixes his glasses, wags a finger | Pulls on one glove, slowly, finger by finger. Then a tiny smile |
-| Walk | Smooth, hands behind his back | So smooth he seems to float, while his coat trails behind him |
-| Sit down | Sits | Flicks his coat tails back, sits perfectly straight, crosses his legs last |
-| Throne sit | Legs crossed, taps his fingertips | Fingertips tap in order, one to five, like he is counting your moves |
-| Floor stripes | Snaps his fingers | Freeze everything for a moment before the snap, then only his fingers move. Three looks, one for each flavor |
-| Eye beam | Leans in, hand on his glasses | Slides his glasses down with one finger. The beam comes out over the top of them |
-| Spoon drop | Snaps his fingers | Conducts like an orchestra: hand up, spoons hang in the air, hand down, they fall |
-| Hit flinch | Jerks back | Doesn't move at first. Then he slowly brushes dust off his shoulder |
-| Blown away | Tumbles into the sky | Still sitting with legs crossed, checking his watch |
+| Standing idle | Nods off standing, head drops, then jolts awake. | 4 loop |
+| Newspaper reading | Turns the newspaper page, peers over the top, and hides again. | 5 loop |
+| Grumpy entrance | Straightens up with a hand at his back, then shakes his fist. | 3.6 |
+| Hunched shuffle | Shuffles in place, muttering with an occasional glare. | 1.5 loop |
+| Sit down | Lowers slowly, then drops the final distance onto the seat. | 1.1 |
+| Throne idle | Drums the armrest and glares over his newspaper. | 4 loop |
+| Icicle beard spray | Shakes his beard; mint icicles scatter in a sweeping arc. | 3.9 |
+| Grumpy stomp | Lifts his foot, stomps, then nurses his sore foot. | 2.5 |
+| Chocolate chip throw | Finds a chip, sighs and flicks it away. | 1.6 |
+| Hit flinch | Jerks back and his hat bounces upward. | 0.35 |
+| Blown away | Tumbles away shaking his fist. | 3.8 |
+| Half-health rage | Rips the newspaper in half and shakes his fist. | 2 |
+| Almost defeated idle | Slumps, breathes heavily and begins to melt; repeats seamlessly. | 4 loop |
+| Runner down taunt | A quick in-character laugh or gesture celebrates a runner being knocked out. | 1.5 |
+| Boss victory | Smugly folds his newspaper and settles back into his chair. | 4 |
 
-## Caramelo Gainz (gym bro)
+## Lavendra Crème (Storybook Forest, `Enchantress`)
 
-| Animation | Now | Idea |
+| Animation | What happens | Seconds |
 |---|---|---|
-| Idle | Flexes, looks around | Makes each chest muscle bounce one at a time and kisses his arm |
-| Prop: dumbbells | Curls, watches each arm | Last rep shakes and strains, his whole body helps, then he drops it and the floor jumps |
-| Show-off | Beckons you, then double flexes | Three bodybuilder poses, one per beat, with a burst of caramel on the last |
-| Walk | Wide, arms out | Chest leads, high-fives people who aren't there |
-| Sit down | Sits on his bench | Turns the sit into a slow squat, and does one extra |
-| Throne sit | Curls while he sits | Drinks a protein shake, crushes the cup, flexes |
-| Weight throw | Overhand throw | Spins once like a hammer thrower and yells as he lets go |
-| Double fist pound | Both fists down | Jumps off the bench into a flying elbow drop, or burpees into it |
-| Fudge spray | Shakes his head | Slow motion hair flip first, like a shampoo ad, then fudge goes everywhere |
-| Hit flinch | Jerks back | Checks his hair, then his abs |
-| Blown away | Tumbles into the sky | Hits a flex pose on every spin |
+| Standing idle | Sways gracefully with gently drifting lavender petals. | 4 loop |
+| Lavender flower ritual | Twirls a flower, breathes in its scent and smiles. | 5 loop |
+| Enchantress entrance | Draws a spiral of petals around her, then opens her eyes. | 3.6 |
+| Petal trail walk | Walks gracefully with a flowing braid and drifting petals. | 1.5 loop |
+| Sit down | Sweeps her gown into place before settling into the throne. | 1.1 |
+| Throne idle | Twirls a flower, watches the runners and tilts her head. | 4 loop |
+| Lavender nectar spray | Gathers nectar, then releases a wide fountain of lavender honey. | 3.9 |
+| Honey cloud beam | Commands a lavender cloud that gathers overhead and fires a magical beam. | 6 |
+| Petal shockwave | Raises her hand and strikes the armrest; petals burst across the floor. | 2.5 |
+| Hit flinch | Briefly loses her calm expression and recovers. | 0.35 |
+| Blown away | Floats away in a swirl of scattering petals. | 3.8 |
+| Half-health rage | Petals spiral rapidly; her composed expression turns stern. | 2 |
+| Almost defeated idle | Slumps, breathes heavily and begins to melt; repeats seamlessly. | 4 loop |
+| Runner down taunt | A quick in-character laugh or gesture celebrates a runner being knocked out. | 1.5 |
+| Boss victory | Conducts a graceful spiral of glowing flowers. | 4 |
 
-## Blueberrini Boohoo (saddest boss alive)
+## Volcano Fudge (Fudgemaru) (Erupting Volcano, `Flexer`)
 
-| Animation | Now | Idea |
+| Animation | What happens | Seconds |
 |---|---|---|
-| Idle | Arms hang, slow sway | Gets shorter with a long sigh, as if he is melting, then pulls himself back up |
-| Prop: tub of ice cream | Eats with a spoon | Offers you a bite, pulls it back, and eats it with a sniffle |
-| Show-off | Sighs, wipes his eyes, tiny wave | Waves, nobody waves back, so he shakes his own hand |
-| Walk | Drags his feet | Trips on nothing, stares at the floor, keeps going. His cloud follows a little late |
-| Sit down | Slumps into the seat | Pours into the seat like liquid, arms last |
-| Throne sit | Chin in his hand | His hand slips off his chin and he doesn't bother to fix it |
-| Tear spray | Face in his hands, sobbing | Lip wobbles and he holds it in, then throws his head back and tears shoot out both sides like a cartoon fountain |
-| Rain cloud beam | Same sobbing pose | Points at a runner without looking, and the cloud drifts over. Make it different from the tear spray |
-| Pound slam | Both fists down | Flops face first on the armrest and pounds it like a toddler |
-| Hit flinch | Jerks back | Just nods, like he deserved it |
-| Blown away | Tumbles into the sky | Limp, not even fighting it, with one small wave |
+| Standing idle | Flexes his shoulders and chest with a booming laugh. | 4 loop |
+| Chocolate dumbbell curls | Curls a chocolate dumbbell; the last rep strains and shakes. | 5 loop |
+| Strongman entrance | Cycles through three power poses; hot fudge sparks burst on the last. | 3.6 |
+| Power walk | Heavy wide-stance steps, shoulders leading. | 1.5 loop |
+| Squat into throne | Performs a controlled squat, briefly pulses upward and settles. | 1.1 |
+| Throne idle | Drinks a fudge shake and flexes in his throne. | 4 loop |
+| Volcanic weight throw | Winds up a heavy chocolate weight and hurls it forward. | 1.6 |
+| Double fist pound | Raises both fists, leans forward and slams the ground. | 2.5 |
+| Hot fudge spray | Builds pressure, shakes his head and sprays molten fudge. | 3.9 |
+| Hit flinch | Recoils briefly and checks his muscles. | 0.35 |
+| Blown away | Hits strongman poses while tumbling into the sky. | 3.8 |
+| Half-health rage | Flexes, roars and releases a burst of hot fudge. | 2 |
+| Almost defeated idle | Slumps, breathes heavily and begins to melt; repeats seamlessly. | 4 loop |
+| Runner down taunt | A quick in-character laugh or gesture celebrates a runner being knocked out. | 1.5 |
+| Boss victory | Raises both fists and cycles through strongman poses. | 4 |
 
-## King Sundaelini (spoiled king)
+## Starberry Zeusio (Starry Greek Steps, `Stargazer`)
 
-| Animation | Now | Idea |
+| Animation | What happens | Seconds |
 |---|---|---|
-| Idle | Open palm, looks down on you | Holds out his ring to be kissed, waits, gets annoyed |
-| Prop: mirror | Turns his head to admire himself | Practices his angry face, then his kind face, and prefers the angry one |
-| Show-off | Raises a hand, then points at the floor | Slams his staff or fist once and every light in the hall goes out, then on him alone |
-| Walk | Slow and grand | One step per drum beat. His cape catches on something and he yanks it |
-| Sit down | Sits | Sweeps his cape aside with one arm and sits without looking back |
-| Throne sit | Cheek on his fist, bored | Yawns, then points and laughs when a runner gets hit |
-| Sprinkle spray | Shakes his head | Claps twice and sprinkles rain from his crown, like a royal party |
-| Cherry throw | Overhand throw | Plucks a cherry from his crown, bites it, tosses the rest over his shoulder |
-| Glow beam | Points at the sky | Rises an inch off the throne with his arms open and a halo behind him |
-| Stomp slam | Lifts a foot and stomps | Full tantrum: both feet, both fists, crown bouncing, then fixes his crown and acts calm |
-| Hit flinch | Jerks back | His crown slides over his eyes |
-| Blown away | Tumbles into the sky | Reaches for his crown, which falls slower than he does |
-
-## Extra animations worth adding
-
-1. **Half health rage** (2 s): each boss gets one big mood change. Minty rips up his newspaper. The Count finally shouts. Caramelo tears his shirt. Boohoo's cloud turns to thunder.
-2. **Almost beaten idle** (loop): out of breath and starting to melt, so players see they are close.
-3. **Runner down taunt** (1.5 s): a quick laugh when he knocks somebody out.
-4. **Boss wins** (4 s): a victory dance for when time runs out.
-
-## Best ones to start with
-
-1. The show-off, since it is the closest anyone gets to the boss.
-2. The main attack of each boss. The pairs that look the same today need it most: the Captain's two throws, and Boohoo's sob for both tears and cloud.
-3. The half health rage.
-
-## How to send them
-
-- Any of these work: a Blender file, a Moon Animator or Roblox animation, or a video of you acting it out that I copy.
-- Name them `boss-move`, such as `minty-stomp` or `king-idle`.
-- 30 frames a second. Keep loops seamless.
+| Standing idle | Tiny stars orbit him as he gazes down at runners. | 4 loop |
+| Celestial mirror | Tilts a star-shaped mirror and practices a regal expression. | 5 loop |
+| Celestial entrance | The arena darkens; a spotlight and halo reveal him. | 3.6 |
+| Celestial walk | Slow majestic steps; stars trail from his cape. | 1.5 loop |
+| Sit down | Sweeps his cape aside and settles into his throne. | 1.1 |
+| Throne idle | Yawns, flicks a little star and smiles at the runners. | 4 loop |
+| Celestial sprinkle spray | Claps and releases a shower of luminous sprinkles. | 3.9 |
+| Enchanted blueberry throw | Conjures a blueberry and sends it toward the runners. | 1.6 |
+| Starlight glow beam | Levitates slightly as a halo gathers; fires a sustained celestial beam. | 6 |
+| Royal tantrum stomp | Raises both feet in frustration and stomps, scattering stars. | 2.5 |
+| Hit flinch | Crown slips toward his eyes as he recoils. | 0.35 |
+| Blown away | Reaches toward his crown as he spins into the sky. | 3.8 |
+| Half-health rage | His halo flashes and stars orbit faster as he glares. | 2 |
+| Almost defeated idle | Slumps, breathes heavily and begins to melt; repeats seamlessly. | 4 loop |
+| Runner down taunt | A quick in-character laugh or gesture celebrates a runner being knocked out. | 1.5 |
+| Boss victory | Raises his palm, sending stars into a celebratory constellation. | 4 |

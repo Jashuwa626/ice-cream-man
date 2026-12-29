@@ -19,6 +19,8 @@ const VOICE: BossTypes.Voice = {
 	Attacks = { Cones = { "Cones" }, Slam = { "Slam" }, Beam = { "Beam" } },
 	Hurts = { "Hurt 1", "Hurt 2", "Hurt 3" },
 	Defeat = "Defeat",
+	Downs = { "Down" },
+	Win = "Win",
 }
 
 local function say(
@@ -52,6 +54,24 @@ describe("BossSpeech", function()
 		expect(say(getLine, 1, 0.7)).toBe("Hurt 1")
 		expect(say(getLine, 6, 0.7)).toBe("Taunt 1")
 		expect(say(getLine, 7, 0.2)).toBe("Hurt 3")
+	end)
+
+	it("gloats over a runner that goes down, unless it is hurt itself", function()
+		local getLine = BossSpeech.new(VOICE)
+		local fight: BossSpeech.Fight = {
+			Stage = "Fighting",
+			StageAt = 0,
+			Now = 9,
+			HealthShare = 1,
+			DownAt = 8.5,
+		}
+
+		local gloat = getLine(fight)
+		fight.HealthShare = 0.7
+		local complaint = getLine(fight)
+
+		expect(gloat and gloat.Text).toBe("Down")
+		expect(complaint and complaint.Text).toBe("Hurt 1")
 	end)
 
 	it("says nothing during its entrance", function()

@@ -10,7 +10,22 @@ export type Stage =
 export type AttackKind = "Cones" | "Beam" | "Slam" | "Spray" | "Stripes"
 
 -- What a boss does with its body to start an attack.
-export type Cast = "Throw" | "Shake" | "Stomp" | "Pound" | "Snap" | "Glare" | "Point" | "Weep"
+export type Cast =
+	"Throw"
+	| "Shake"
+	| "Stomp"
+	| "Tantrum"
+	| "Pound"
+	| "Strike"
+	| "Snap"
+	| "Conduct"
+	| "Glare"
+	| "Slash"
+	| "Volley"
+	| "Bloom"
+	| "Command"
+	| "Clap"
+	| "Halo"
 
 -- What an attack throws, or what a beam comes out of.
 export type Missile =
@@ -21,8 +36,8 @@ export type Missile =
 	| "Spoon"
 	| "Weight"
 	| "Fudge"
-	| "Tear"
-	| "Cherry"
+	| "Nectar"
+	| "Blueberry"
 	| "Sprinkle"
 	| "Sky"
 	| "Eyes"
@@ -45,7 +60,7 @@ export type Attack = {
 	Spots: { Vector3 },
 }
 
-export type Stance = "Grump" | "Showman" | "Schemer" | "Flexer" | "Moper" | "Tyrant"
+export type Stance = "Grump" | "Showman" | "Regal" | "Flexer" | "Enchantress" | "Stargazer"
 
 -- The joints of a sculpted boss, from between its hips, as tools/bosses made them.
 -- The front is along -Z.
@@ -57,9 +72,12 @@ export type Rig = {
 	Fore: number,
 	Neck: Vector3,
 	Jaw: Vector3,
+	Hair: Vector3?, -- where loose hair hangs from
+	Cape: Vector3?,
 	Hip: number, -- from the middle to each leg
+	Lap: number?, -- how much of its thighs' tilt a skirt follows, 1 if left out
 	Leg: number, -- how long a whole leg is
-	LegWidth: number,
+	LegWidth: number, -- around a thigh, which is how high it sits
 	Body: { Vector2 }, -- balls that stop rockets: height, and width
 }
 
@@ -68,7 +86,6 @@ export type Look = {
 	Rig: Rig,
 	Scoops: { Color3 }, -- bottom, middle, and head
 	Sauce: Color3,
-	Boot: Color3,
 	Waffle: Color3,
 	Eye: Color3,
 	Sprinkles: { Color3 },
@@ -98,6 +115,8 @@ export type Voice = {
 	},
 	Hurts: { string }, -- as it falls past three quarters, half, and a quarter
 	Defeat: string, -- after it lands, once it gives up
+	Downs: { string }, -- as a runner goes down
+	Win: string,
 }
 
 return {}
