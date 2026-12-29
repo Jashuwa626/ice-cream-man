@@ -12,6 +12,8 @@ export type Track = {
 -- The first song creeps in, so nobody joins to a wall of sound.
 const FIRST_FADE_SECONDS = 7
 const FADE_SECONDS = 2.5
+-- Two songs with beats of their own share as little time as they can.
+const LEAVE_SECONDS = 1.4
 -- A breath between songs keeps short ones from wearing out their welcome.
 const REST_SECONDS = 5
 
@@ -34,15 +36,19 @@ local function getVolume(volume: number): number
 end
 
 local function fade(sound: Sound, volume: number, seconds: number)
-	TweenService:Create(sound, TweenInfo.new(seconds), { Volume = volume }):Play()
+	TweenService:Create(
+		sound,
+		TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+		{ Volume = volume }
+	):Play()
 end
 
 local function stopCurrent()
 	local last = current
 	current = nil
 	if last then
-		fade(last.Sound, 0, FADE_SECONDS)
-		task.delay(FADE_SECONDS, function()
+		fade(last.Sound, 0, LEAVE_SECONDS)
+		task.delay(LEAVE_SECONDS, function()
 			last.Sound:Destroy()
 		end)
 	end
@@ -70,6 +76,8 @@ local function playAsync(tracks: { Track }, playVersion: number)
 		sound.Name = "Music"
 		sound.SoundId = track.Id
 		sound.Volume = 0
+		-- The only song of a list has no other to wait for.
+		sound.Looped = #tracks == 1
 		sound.Parent = SoundService
 		current = { Sound = sound, Volume = track.Volume }
 		sound:Play()

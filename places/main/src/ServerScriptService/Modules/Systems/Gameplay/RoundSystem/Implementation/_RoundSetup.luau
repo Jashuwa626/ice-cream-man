@@ -93,7 +93,15 @@ const KNOCKOUT_VIEW_SECONDS = 3.4
 const RETURN_SAFE_SECONDS = 3
 const LEFT_CHECK_SECONDS = 1
 -- What a player has on, which a new connection starts without.
-const WORN_ATTRIBUTES = { "PetId", "GadgetId", "MoveId", "SuitId", "VehicleId", "IsShowingBanana" }
+const WORN_ATTRIBUTES = {
+	"PetId",
+	"GadgetId",
+	"MoveId",
+	"SuitId",
+	"WeaponId",
+	"VehicleId",
+	"IsShowingBanana",
+}
 
 -- Bots fill the team up to this size, so the game plays with one person.
 const MINIMUM_RUNNERS = 4

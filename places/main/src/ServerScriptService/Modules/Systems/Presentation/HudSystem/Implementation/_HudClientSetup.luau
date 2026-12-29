@@ -33,6 +33,9 @@ const SkillCatalog = require(
 const VehicleClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleClientService"
 )
+const WeaponCatalog = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/WeaponSystem/SystemPackage/WeaponCatalog"
+)
 
 const MINT = Color3.fromRGB(146, 219, 205)
 const PINK = Color3.fromRGB(255, 160, 185)
@@ -83,6 +86,12 @@ local bestClimb = 0
 
 type Hud = {
 	Side: Frame,
+	Fight: Frame, -- the buttons of a weapon, beside the others
+	Rage: Frame,
+	RageFill: Frame,
+	RageNumber: TextLabel,
+	WeaponHeavy: TextButton,
+	WeaponUltimate: TextButton,
 	Left: Frame,
 	Top: Frame,
 	Timer: TextLabel,
@@ -135,6 +144,8 @@ local function build(): Hud
 		HudView.createStack("Bottom", UDim2.new(0.5, 0, 1, -16), Vector2.new(0.5, 1), gui)
 	local side = HudView.createStack("Side", UDim2.new(), Vector2.one, gui)
 	local left = HudView.createStack("Left", UDim2.new(), Vector2.zero, gui)
+	local fight = HudView.createStack("Fight", UDim2.new(), Vector2.one, gui)
+	addTouchScale(fight)
 	addTouchScale(top)
 	addTouchScale(side)
 	addTouchScale(left)
@@ -156,6 +167,9 @@ local function build(): Hud
 	local truckBar, truckFill, truckNumber = HudView.createHealthBar(left)
 	truckBar.Name = "Truck"
 	truckBar.LayoutOrder = 3
+	local rage, rageFill, rageNumber = HudView.createHealthBar(left)
+	rage.Name = "Rage"
+	rage.LayoutOrder = 4
 	local items = Hotbar.build(bottom)
 	items.LayoutOrder = 2
 	HudView.fitTownBar(gui, bottom)
@@ -185,7 +199,8 @@ local function build(): Hud
 		name: string,
 		text: string,
 		color: Color3,
-		order: number
+		order: number,
+		stack: Frame?
 	): TextButton
 		return HudView.createButton({
 			Name = name,
@@ -193,11 +208,17 @@ local function build(): Hud
 			Size = TOUCH_BUTTON_SIZE,
 			Color = color,
 			LayoutOrder = order,
-		}, side)
+		}, stack or side)
 	end
 	-- The main action is lowest, nearest the thumb.
 	local hud: Hud = {
 		Side = side,
+		Fight = fight,
+		Rage = rage,
+		RageFill = rageFill,
+		RageNumber = rageNumber,
+		WeaponHeavy = createSideButton("WeaponHeavy", "", GOLD, 2, fight),
+		WeaponUltimate = createSideButton("WeaponUltimate", "", RED, 1, fight),
 		Left = left,
 		Top = top,
 		Timer = timer,
@@ -343,6 +364,12 @@ local function connect(hud: Hud)
 	hud.Vanish.Activated:Connect(function()
 		RunnerClientService:Act("Vanish")
 	end)
+	hud.WeaponHeavy.Activated:Connect(function()
+		RunnerClientService:Act("WeaponHeavy")
+	end)
+	hud.WeaponUltimate.Activated:Connect(function()
+		RunnerClientService:Act("WeaponUltimate")
+	end)
 	hud.DriverUltimate.Activated:Connect(function()
 		ReplicatedStorage.Remotes.DriverUltimate:FireServer()
 	end)
@@ -445,10 +472,11 @@ local function getGoalText(phase: unknown, isDriving: boolean, isRunner: boolean
 		return ""
 	end
 	if character and character:GetAttribute("HasLauncher") then
-		return if stage then "Shoot the boss! Keep moving!" else "Blow up the driver!"
+		return if stage then "Fight the boss! Keep moving!" else "Blow up the driver!"
 	end
+	local hasWeapon = WeaponCatalog.find(player:GetAttribute("WeaponId")) ~= nil
 	return if hunter
-		then "Grab a rocket launcher at the castle!"
+		then `Grab {if hasWeapon then "your weapon" else "a rocket launcher"} at the castle!`
 		else "Reach the castle and win the Golden Scoop!"
 end
 
@@ -508,6 +536,15 @@ local function getActionText(character: Model, action: string?): string?
 	elseif action == "FireRocket" then
 		local seconds = getSecondsLeft(character, "RocketReadyAt")
 		return if seconds > 0 then `Loading {seconds}` else "Rocket!"
+	elseif action == "WeaponBasic" then
+		return "Attack!"
+	elseif action == "DrawBow" then
+		local drawnSince = character:GetAttribute("DrawnSince")
+		if typeof(drawnSince) ~= "number" then
+			return "Hold to draw"
+		end
+		local seconds = workspace:GetServerTimeNow() - drawnSince
+		return if seconds < WeaponCatalog.DrawSeconds then "Drawing..." else "Let go!"
 	elseif action == "Attack" then
 		return `Squeak x{character:GetAttribute("HammerCharges")}`
 	elseif action == "Grapple" then
@@ -620,6 +657,32 @@ local function updateRunner(hud: Hud, character: Model?, humanoid: Humanoid?)
 	end
 end
 
+-- The rage of a weapon, and the attacks besides its main one.
+local function updateWeapon(hud: Hud, character: Model?)
+	local weapon = if character
+		then WeaponCatalog.find(character:GetAttribute("HeldWeapon"))
+		else nil
+	hud.Rage.Visible = weapon ~= nil
+	hud.WeaponHeavy.Visible = weapon ~= nil
+	hud.WeaponUltimate.Visible = false
+	if not character or not weapon then
+		return
+	end
+	local rage = character:GetAttribute("Rage")
+	local share = if typeof(rage) == "number" then rage / WeaponCatalog.FullRage else 0
+	local isFull = share >= 1
+	hud.RageFill.Size = UDim2.fromScale(share, 1)
+	hud.RageFill.BackgroundColor3 = if isFull then GOLD else weapon.RightColor
+	hud.RageNumber.Text = if isFull then "RAGE FULL!" else `Rage {math.floor(share * 100)}%`
+	const heavyClock = { Attribute = "WeaponHeavyReadyAt", Key = "Right click" }
+	showCooldown(hud.WeaponHeavy, weapon.HeavyName, character, heavyClock)
+	hud.WeaponUltimate.Visible = isFull
+	if isFull then
+		const ultimateClock = { Attribute = "WeaponUltimateReadyAt", Key = "R" }
+		showCooldown(hud.WeaponUltimate, weapon.UltimateName, character, ultimateClock)
+	end
+end
+
 -- Two buttons at most on a phone: drift, and whichever other one matters now.
 local function updateDriver(hud: Hud, isDriving: boolean, isLive: boolean)
 	local hasTouch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
@@ -692,6 +755,8 @@ local function placeSides(hud: Hud, isInTown: boolean, hasBossBar: boolean)
 	end
 	hud.Left.Position = UDim2.fromOffset(EDGE, leftTop)
 	hud.Side.Position = UDim2.new(1, -EDGE, 1, -below)
+	local across = EDGE + (TOUCH_BUTTON_SIZE.X.Offset + 8) * getScale(hud.Fight)
+	hud.Fight.Position = UDim2.new(1, -across, 1, -below)
 end
 
 local function update(hud: Hud)
@@ -737,6 +802,7 @@ local function update(hud: Hud)
 	)
 	local ultimate = if isRunner and phase == "Live" then getUltimate("Runner") else nil
 	updateUltimate(hud.RunnerUltimate, ultimate, character, "V")
+	updateWeapon(hud, if isRunner then character else nil)
 	updateVanish(hud, character, isRunner and phase == "Live")
 	updateRoll(hud, isRunner or isInTown)
 

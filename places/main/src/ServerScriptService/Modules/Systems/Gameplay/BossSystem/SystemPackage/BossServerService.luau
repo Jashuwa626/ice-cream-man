@@ -377,16 +377,17 @@ function Module:IsReached(position: Vector3, radius: number): boolean
 end
 
 --[[
-	Takes a rocket's worth of health off, and brings the boss down when none is left.
+	Takes health off, counted in rockets, and brings the boss down when none is left.
+	Returns whether it could be hurt.
 ]]
-function Module:HitWithRocket(isGolden: boolean, runnersAlive: number)
+function Module:Hit(rockets: number, runnersAlive: number): boolean
 	if getStage() ~= "Fighting" then
-		return
+		return false
 	end
-	health = math.max(health - BossRules.getRocketDamage(startedWith, runnersAlive, isGolden), 0)
+	health = math.max(health - rockets * BossRules.getDamageShare(startedWith, runnersAlive), 0)
 	ReplicatedStorage.RoundState:SetAttribute("BossHealth", health)
 	if health > 0 then
-		return
+		return true
 	end
 	table.clear(attacks)
 	setStage("Falling")
@@ -403,6 +404,7 @@ function Module:HitWithRocket(isGolden: boolean, runnersAlive: number)
 	for _, handler in defeatedHandlers do
 		handler()
 	end
+	return true
 end
 
 --[[

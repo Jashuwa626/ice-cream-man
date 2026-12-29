@@ -6,7 +6,7 @@ const playLocalSound = require("@game/ServerScriptService/Modules/Utilities/play
 
 -- The buttons of a game in progress have sounds of their own.
 const QUIET_GUIS = { Hud = true, TouchGui = true }
-const EQUIP_ATTRIBUTES = { "PetId", "GadgetId", "VehicleId" }
+const EQUIP_ATTRIBUTES = { "PetId", "GadgetId", "WeaponId", "VehicleId" }
 
 local Module = {}
 

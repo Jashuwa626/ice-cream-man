@@ -20,7 +20,7 @@ const ModalPanel = require(
 const formatNumber = require("@game/ServerScriptService/Modules/Utilities/formatNumber")
 
 type Item = EquippedItems.Item
-export type Tab = "Trucks" | "Pets" | "Gear" | "Boxes" | "Coins"
+export type Tab = "Trucks" | "Pets" | "Gear" | "Weapons" | "Boxes" | "Coins"
 
 const PANEL_SIZE = Vector2.new(712, 376)
 const PANEL_COLOR = Color3.fromRGB(52, 36, 48)
@@ -35,11 +35,12 @@ const CARD_SIZE = Vector2.new(214, 146)
 const SURE_SECONDS = 3
 const MESSAGE_SECONDS = 2.5
 
-const TABS: { Tab } = { "Trucks", "Pets", "Gear", "Boxes", "Coins" }
+const TABS: { Tab } = { "Trucks", "Pets", "Gear", "Weapons", "Boxes", "Coins" }
 const TAB_KINDS: { [string]: { string }? } = {
 	Trucks = { "Truck" },
 	Pets = { "Pet" },
 	Gear = { "Gadget", "Move", "Suit" },
+	Weapons = { "Weapon" },
 }
 
 local Module = {}
@@ -477,8 +478,8 @@ function Module.open(firstTab: Tab)
 		button.Name = tab
 		-- Its hover shade would fight with the color of the open tab.
 		button.AutoButtonColor = false
-		button.Position = UDim2.fromOffset(110 + (index - 1) * 104, 8)
-		button.Size = UDim2.fromOffset(98, 46)
+		button.Position = UDim2.fromOffset(110 + (index - 1) * 88, 8)
+		button.Size = UDim2.fromOffset(83, 46)
 		button.Activated:Connect(function()
 			show(tab :: Tab)
 		end)

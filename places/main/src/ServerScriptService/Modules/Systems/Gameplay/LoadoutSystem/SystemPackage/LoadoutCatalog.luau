@@ -8,7 +8,7 @@ export type Rarity = "Common" | "Uncommon" | "Rare" | "Legendary" | "Mythic" | "
 
 export type Item = {
 	Id: string,
-	Kind: "Pet" | "Gadget" | "Move" | "Suit" | "Truck",
+	Kind: "Pet" | "Gadget" | "Move" | "Suit" | "Weapon" | "Truck",
 	Name: string,
 	Perk: string,
 	Color: Color3,
@@ -255,6 +255,32 @@ const ITEMS: { Item } = {
 		Color = Color3.fromRGB(242, 196, 158),
 		Price = { Coins = 60000, Robux = 799 },
 		Rarity = "Mythic",
+	},
+	-- Weapons are worth saving up for, so no box holds one. Their ids are the ones in
+	-- WeaponCatalog.
+	{
+		Id = "ThunderBow",
+		Kind = "Weapon",
+		Name = "Thunder Bow",
+		Perk = "Hold to draw. Full power sticks, then booms!",
+		Color = Color3.fromRGB(255, 150, 40),
+		Price = { Coins = 110000, Robux = 1399 },
+	},
+	{
+		Id = "ReaperChains",
+		Kind = "Weapon",
+		Name = "Reaper Chains",
+		Perk = "Chained blades that fly out and spin back",
+		Color = Color3.fromRGB(120, 255, 130),
+		Price = { Coins = 130000, Robux = 1599 },
+	},
+	{
+		Id = "EmberFrost",
+		Kind = "Weapon",
+		Name = "Ember & Frost",
+		Perk = "Twin katanas that throw slashes of fire and ice",
+		Color = Color3.fromRGB(255, 62, 40),
+		Price = { Coins = 150000, Robux = 1799 },
 	},
 }
 

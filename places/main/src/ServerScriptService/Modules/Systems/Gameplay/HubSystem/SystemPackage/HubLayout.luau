@@ -40,6 +40,12 @@ Module.GadgetStands = {
 	CENTER + Vector3.new(-16, 0, -54),
 	CENTER + Vector3.new(16, 0, -54),
 }
+-- In a second row, behind the gadgets.
+Module.WeaponStands = {
+	CENTER + Vector3.new(-14, 0, -71),
+	CENTER + Vector3.new(0, 0, -75),
+	CENTER + Vector3.new(14, 0, -71),
+}
 -- By the walk to the ring, across from the guide.
 Module.MoveStands = {
 	CENTER + Vector3.new(20, 0, 40),

@@ -184,6 +184,10 @@ function Module:CanRoll(): boolean
 	return canRoll ~= nil and canRoll()
 end
 
+function Module:IsRolling(character: Model): boolean
+	return rolls[character] ~= nil
+end
+
 function Module:OnRolled(handler: (character: Model) -> ())
 	table.insert(rolledHandlers, handler)
 end

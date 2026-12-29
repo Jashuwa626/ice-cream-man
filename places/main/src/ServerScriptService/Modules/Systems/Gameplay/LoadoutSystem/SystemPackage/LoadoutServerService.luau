@@ -7,6 +7,7 @@ const ATTRIBUTES = {
 	Gadget = "GadgetId",
 	Move = "MoveId",
 	Suit = "SuitId",
+	Weapon = "WeaponId",
 	Truck = "VehicleId",
 }
 

@@ -128,7 +128,7 @@ function Module.build(stage: EndingTypes.Stage): EndingTypes.Scene
 				stage.Flash(0.12)
 				stage.Shake(1.6)
 				playSound("Boom", truckSpot)
-				BurstClientService:Pop(truckSpot + Vector3.yAxis * 5, FIRE, 30, 34)
+				BurstClientService:Explode(truckSpot + Vector3.yAxis * 5, FIRE, 20)
 				BurstClientService:Smoke(truckSpot + Vector3.yAxis * 6, 20)
 				BurstClientService:Word(truckSpot + Vector3.yAxis * 16, "KABOOM!", FIRE[1], 3)
 			end,

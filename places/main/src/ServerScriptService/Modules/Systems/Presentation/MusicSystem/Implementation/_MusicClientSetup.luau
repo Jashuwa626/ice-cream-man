@@ -7,9 +7,6 @@ const RunService = game:GetService("RunService")
 const EndingRules = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/VictorySystem/SystemPackage/EndingRules"
 )
-const HillLayout = require(
-	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
-)
 const MusicClientService = require("../SystemPackage/MusicClientService")
 const SettingsClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/SettingsSystem/SystemPackage/SettingsClientService"
@@ -38,38 +35,38 @@ const HUB: { Track } = {
 const MAP_TRACKS: { [string]: { Track }? } = {
 	["Storybook Forest"] = {
 		-- Fantastic Adventures
-		{ Id = "rbxassetid://9043542688", Volume = 0.6, FadeSeconds = 0.3 },
+		{ Id = "rbxassetid://9043542688", Volume = 0.6, FadeSeconds = 1.2 },
 	},
 	["Sunny Pier"] = {
 		-- Happy Forever Ukulele
-		{ Id = "rbxassetid://1839580471", Volume = 0.35, FadeSeconds = 0.3 },
+		{ Id = "rbxassetid://1839580471", Volume = 0.35, FadeSeconds = 1.2 },
 	},
 	["Sundae Summit"] = {
 		-- Candy Shop
-		{ Id = "rbxassetid://1848368851", Volume = 0.4, FadeSeconds = 0.3 },
+		{ Id = "rbxassetid://1848368851", Volume = 0.4, FadeSeconds = 1.2 },
 	},
 	["San Francisco"] = {
 		-- Happy House
-		{ Id = "rbxassetid://9047916031", Volume = 0.4, FadeSeconds = 0.3 },
+		{ Id = "rbxassetid://9047916031", Volume = 0.4, FadeSeconds = 1.2 },
 	},
 	["Starfall Steps"] = {
 		-- Two Greek ones from DistroKid's official catalog, which take turns: Ocean
 		-- Bouzouki, a dance track, and BOUZOUKIXDREAMS, a trap one.
-		{ Id = "rbxassetid://111228744372317", Volume = 0.36, FadeSeconds = 0.3 },
-		{ Id = "rbxassetid://88244456356186", Volume = 0.52, FadeSeconds = 0.3 },
+		{ Id = "rbxassetid://111228744372317", Volume = 0.36, FadeSeconds = 1.2 },
+		{ Id = "rbxassetid://88244456356186", Volume = 0.52, FadeSeconds = 1.2 },
 	},
 	["Mount Kaboom"] = {
 		-- Tribal House
-		{ Id = "rbxassetid://1847413166", Volume = 0.4, FadeSeconds = 0.3 },
+		{ Id = "rbxassetid://1847413166", Volume = 0.4, FadeSeconds = 1.2 },
 	},
 }
--- Inside the castle and for as long as the boss is up. Songs added here take turns.
-const CASTLE: { Track } = {
-	{ Id = "rbxassetid://86504306067434", Volume = 0.45, FadeSeconds = 0.1 }, -- Carnage, made for this game
+-- From the moment a runner over the finish line wakes the boss until the boss falls.
+const BOSS: { Track } = {
+	{ Id = "rbxassetid://86504306067434", Volume = 0.45, FadeSeconds = 1 }, -- Carnage, made for this game
 }
 -- From the moment the boss falls until the end of the parade.
 const VICTORY: { Track } = {
-	{ Id = "rbxassetid://1836080455", Volume = 0.5, FadeSeconds = 0.4 }, -- Proud Brass And Beats
+	{ Id = "rbxassetid://1836080455", Volume = 0.5, FadeSeconds = 1.2 }, -- Proud Brass And Beats
 }
 const VOICE_LOUDNESS = 0.45
 const DEFEAT_LOUDNESS = 0.45
@@ -78,28 +75,36 @@ const ROUND_LOUDNESS = 0.3
 
 local Module = {}
 
+local hasBoss = false -- whether this match got as far as its boss
+
 local function getMapTracks(mapName: unknown): { Track }
 	return if typeof(mapName) == "string" then MAP_TRACKS[mapName] or HUB else HUB
 end
 
--- The castle has its own music, whether or not the player wants any in a match.
-local function getCastleTracks(phase: unknown): { Track }?
-	local stage = ReplicatedStorage.RoundState:GetAttribute("BossStage")
-	local outcome = ReplicatedStorage.RoundState:GetAttribute("Outcome")
+-- The boss fight has its own music, whether or not the player wants any in a match.
+local function getFightTracks(phase: unknown): { Track }?
+	local state = ReplicatedStorage.RoundState
+	local stage = state:GetAttribute("BossStage")
+	if phase == "Live" then
+		hasBoss = stage ~= nil
+	elseif phase ~= "Results" then
+		hasBoss = false
+	end
 	if phase == "Results" then
-		local ending = EndingRules.choose(outcome, Players.LocalPlayer:GetAttribute("Side"))
-		if ending then
-			return if ending == "Parade" then VICTORY else CASTLE
+		local ending = EndingRules.choose(
+			state:GetAttribute("Outcome"),
+			Players.LocalPlayer:GetAttribute("Side")
+		)
+		if ending == "Parade" or ending == "TruckFall" then
+			return VICTORY
+		elseif ending then
+			-- This boss is still standing.
+			return if hasBoss then BOSS else getMapTracks(state:GetAttribute("MapName"))
 		end
 	elseif stage == "Falling" or stage == "Scoop" then
 		return VICTORY
 	end
-	local camera = workspace.CurrentCamera
-	local isInside = phase == "Live"
-		and camera ~= nil
-		and HillLayout.hasCrossed(camera.CFrame.Position)
-		and workspace:FindFirstChild("Hill") ~= nil
-	return if stage ~= nil or isInside then CASTLE else nil
+	return if stage ~= nil then BOSS else nil
 end
 
 local function update()
@@ -113,8 +118,8 @@ local function update()
 		or phase == "HeadStart"
 		or phase == "Live"
 		or phase == "Results"
-	local castleTracks = if isAtGame and isPlaying then getCastleTracks(phase) else nil
-	if castleTracks then
+	local fightTracks = if isAtGame and isPlaying then getFightTracks(phase) else nil
+	if fightTracks then
 		local ending = if phase == "Results"
 			then EndingRules.choose(
 				state:GetAttribute("Outcome"),
@@ -123,7 +128,7 @@ local function update()
 			else nil
 		local hasLost = ending == "RunnersFall" or ending == "TruckFall"
 		MusicClientService:SetLoudness(if hasLost then DEFEAT_LOUDNESS else 1)
-		MusicClientService:PlayShuffled(castleTracks)
+		MusicClientService:PlayShuffled(fightTracks)
 	elseif isAtGame and isPlaying and not SettingsClientService:Get().HasMatchMusic then
 		-- The truck has a tune of its own, and two at once clash.
 		MusicClientService:Stop()
@@ -142,7 +147,7 @@ function Module:Start()
 	for _, tracks in MAP_TRACKS do
 		MusicClientService:Preload(tracks :: { Track })
 	end
-	MusicClientService:Preload(CASTLE)
+	MusicClientService:Preload(BOSS)
 	MusicClientService:Preload(VICTORY)
 	RunService.Heartbeat:Connect(update)
 end

@@ -77,6 +77,7 @@ const SIREN_VOLUME = 0.22
 const ROLL_OFF = NumberRange.new(70, 700)
 const PITCH_RESPONSE = 0.15 -- of the way there each frame
 const PREVIEW_SECONDS = 8
+const FADE_SPEED = 0.8 -- of its full volume a second
 
 --[[
 	What everyone hears coming: the song or the siren of the truck.
@@ -130,7 +131,7 @@ local function createSong(model: Model, chassis: BasePart): Sound
 	local sound = Instance.new("Sound")
 	sound.Name = "Song"
 	sound.SoundId = entry.SoundId
-	sound.Volume = entry.Volume
+	sound.Volume = 0
 	sound.Looped = true
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
 	sound.RollOffMinDistance = ROLL_OFF.Min
@@ -139,10 +140,10 @@ local function createSong(model: Model, chassis: BasePart): Sound
 	return sound
 end
 
-local function updateSong()
+local function updateSong(deltaTime: number)
 	local model, chassis = getTruck()
-	local soundId = TruckSongCatalog.find(model and model:GetAttribute("SongId")).SoundId
-	if song and (song.Parent ~= chassis or song.SoundId ~= soundId) then
+	local entry = TruckSongCatalog.find(model and model:GetAttribute("SongId"))
+	if song and (song.Parent ~= chassis or song.SoundId ~= entry.SoundId) then
 		song:Destroy()
 		song = nil
 	end
@@ -152,8 +153,11 @@ local function updateSong()
 	local sound = song or createSong(model, chassis)
 	song = sound
 	local shouldPlay = not isOff(model, chassis)
-	if shouldPlay ~= sound.Playing then
-		sound.Playing = shouldPlay
+	local step = entry.Volume * FADE_SPEED * deltaTime * (if shouldPlay then 1 else -1)
+	sound.Volume = math.clamp(sound.Volume + step, 0, entry.Volume)
+	local isHeard = shouldPlay or sound.Volume > 0
+	if isHeard ~= sound.Playing then
+		sound.Playing = isHeard
 	end
 	sound.PlaybackSpeed += (getPitch(chassis) - sound.PlaybackSpeed) * PITCH_RESPONSE
 end

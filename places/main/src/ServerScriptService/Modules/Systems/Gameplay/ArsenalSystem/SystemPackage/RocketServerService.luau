@@ -5,10 +5,28 @@ const RunService = game:GetService("RunService")
 
 const RocketAim = require("./RocketAim")
 
+-- How wide a blast reaches, and what it takes off a boss, in rockets, and off a truck.
+export type Power = { Radius: number, BossDamage: number, TruckDamage: number }
+
 export type Blast = {
 	Position: Vector3,
 	IsGolden: boolean,
 	ByPlayer: Player?,
+	Power: Power,
+	OnHit: (() -> ())?, -- for whoever finds that it hit something to call
+}
+
+export type FireOptions = {
+	Origin: Vector3,
+	Velocity: Vector3,
+	Power: Power,
+	IsGolden: boolean,
+	ByPlayer: Player?,
+	Target: BasePart?, -- what it turns toward
+	Look: string?, -- nil looks like a rocket
+	Roll: number?, -- degrees the look leans
+	FuseSeconds: number?, -- sticks first, and goes off after this long
+	OnHit: (() -> ())?,
 }
 
 type Rocket = {
@@ -16,9 +34,8 @@ type Rocket = {
 	Position: Vector3,
 	Velocity: Vector3,
 	Travelled: number,
-	IsGolden: boolean,
-	ByPlayer: Player?,
-	Target: BasePart?, -- what it turns toward
+	Options: FireOptions,
+	Stuck: { To: BasePart?, Offset: Vector3, Until: number }?,
 }
 
 const LONGEST_TRIP = 700
@@ -38,54 +55,105 @@ local getWorld: () -> Instance? = function()
 	return nil
 end
 
--- Returns how far along this step the rocket meets a target, or nil.
-local function getTargetDistance(rocket: Rocket, step: Vector3): number?
+-- Returns how far along this step the rocket meets a target, and which one, or nil.
+local function getTargetDistance(rocket: Rocket, step: Vector3): (number?, BasePart?)
 	local length = step.Magnitude
 	local direction = step.Unit
 	local nearest: number? = nil
+	local nearestTarget: BasePart? = nil
 	for _, target in getTargets() do
 		local along = math.clamp((target.Position - rocket.Position):Dot(direction), 0, length)
 		local point = rocket.Position + direction * along
 		local gap = (target:GetClosestPointOnSurface(point) - point).Magnitude
 		if gap <= FUSE_DISTANCE and (not nearest or along < nearest) then
 			nearest = along
+			nearestTarget = target
 		end
 	end
-	return nearest
+	return nearest, nearestTarget
 end
 
 local function explode(rocket: Rocket, position: Vector3)
+	const options = rocket.Options
+	const effect = if options.Look then options.Look .. "Hit" else "RocketBlast"
 	ReplicatedStorage.Remotes.Rocket:FireAllClients(rocket.Id)
-	ReplicatedStorage.Remotes.Effect:FireAllClients("RocketBlast", position)
+	ReplicatedStorage.Remotes.Effect:FireAllClients(effect, position)
 	local blast: Blast = {
 		Position = position,
-		IsGolden = rocket.IsGolden,
-		ByPlayer = rocket.ByPlayer,
+		IsGolden = options.IsGolden,
+		ByPlayer = options.ByPlayer,
+		Power = options.Power,
+		OnHit = options.OnHit,
 	}
 	for _, handler in blastHandlers do
 		handler(blast)
 	end
 end
 
+local function stick(rocket: Rocket, position: Vector3, to: BasePart?, seconds: number)
+	rocket.Position = position
+	rocket.Stuck = {
+		To = to,
+		Offset = if to then to.CFrame:PointToObjectSpace(position) else position,
+		Until = os.clock() + seconds,
+	}
+	ReplicatedStorage.Remotes.Rocket:FireAllClients(rocket.Id, {
+		Origin = position,
+		Velocity = rocket.Velocity,
+		StuckTo = to,
+		IsStuck = true,
+		Look = rocket.Options.Look,
+	})
+end
+
+-- Returns whether it went off.
+local function wait(rocket: Rocket): boolean
+	local stuck = rocket.Stuck
+	if not stuck then
+		return false
+	end
+	local to = stuck.To
+	if to and to.Parent then
+		rocket.Position = to.CFrame * stuck.Offset
+	end
+	if os.clock() < stuck.Until then
+		return false
+	end
+	explode(rocket, rocket.Position)
+	return true
+end
+
 local function step(deltaTime: number)
 	local world = getWorld()
 	for index = #rockets, 1, -1 do
 		local rocket = rockets[index]
-		local target = rocket.Target
+		if rocket.Stuck then
+			if wait(rocket) then
+				table.remove(rockets, index)
+			end
+			continue
+		end
+		local target = rocket.Options.Target
 		if target and target.Parent then
 			rocket.Velocity =
 				RocketAim.steer(rocket.Velocity, rocket.Position, target.Position, deltaTime)
 		end
 		local offset = rocket.Velocity * deltaTime
 		local wall = Module:Raycast(rocket.Position, offset)
-		local targetDistance = getTargetDistance(rocket, offset)
+		local targetDistance, hitTarget = getTargetDistance(rocket, offset)
 		local isBlocked = wall ~= nil and (not targetDistance or wall.Distance < targetDistance)
 		rocket.Travelled += offset.Magnitude
 		local isSpent = rocket.Travelled > LONGEST_TRIP or not world
 		if wall and isBlocked or targetDistance or isSpent then
 			local reach = if wall and isBlocked then wall.Distance else targetDistance or 0
-			table.remove(rockets, index)
-			explode(rocket, rocket.Position + offset.Unit * math.max(reach - 0.2, 0))
+			local spot = rocket.Position + offset.Unit * math.max(reach - 0.2, 0)
+			local fuse = rocket.Options.FuseSeconds
+			if fuse and not isSpent then
+				stick(rocket, spot, if isBlocked then nil else hitTarget, fuse :: number)
+			else
+				table.remove(rockets, index)
+				explode(rocket, spot)
+			end
 		else
 			rocket.Position += offset
 		end
@@ -110,24 +178,23 @@ end
 --[[
 	Fires a rocket, which turns toward its target if it has one.
 ]]
-function Module:Fire(
-	origin: Vector3,
-	velocity: Vector3,
-	isGolden: boolean,
-	byPlayer: Player?,
-	target: BasePart?
-)
+function Module:Fire(options: FireOptions)
 	nextId += 1
 	table.insert(rockets, {
 		Id = nextId,
-		Position = origin,
-		Velocity = velocity,
+		Position = options.Origin,
+		Velocity = options.Velocity,
 		Travelled = 0,
-		IsGolden = isGolden,
-		ByPlayer = byPlayer,
-		Target = target,
+		Options = options,
 	})
-	ReplicatedStorage.Remotes.Rocket:FireAllClients(nextId, origin, velocity, isGolden, target)
+	ReplicatedStorage.Remotes.Rocket:FireAllClients(nextId, {
+		Origin = options.Origin,
+		Velocity = options.Velocity,
+		IsGolden = options.IsGolden,
+		Target = options.Target,
+		Look = options.Look,
+		Roll = options.Roll,
+	})
 end
 
 function Module:OnBlast(handler: (blast: Blast) -> ())

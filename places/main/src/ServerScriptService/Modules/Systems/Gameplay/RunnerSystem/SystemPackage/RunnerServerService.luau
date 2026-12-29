@@ -32,6 +32,7 @@ export type Runner = {
 	Bananas: number,
 	RayShots: number,
 	HasLauncher: boolean,
+	Weapon: string?, -- the one of their own they get in place of a launcher
 	HeldItem: RunnerItems.ItemName?, -- what a player swapped to, nil for a bot
 	ProtectedUntil: number, -- from every bump except the front of the truck
 	DodgingUntil: number, -- from every bump
@@ -117,8 +118,11 @@ local function holdToy(runner: Runner)
 	-- first one left.
 	local counts = RunnerItems.getCounts(runner.Character)
 	local item = RunnerItems.choose(counts, counts, runner.HeldItem)
+	local weapon = if item == "Launcher" then runner.Weapon else nil
+	runner.Character:SetAttribute("HeldWeapon", weapon)
 	if item == "Launcher" then
-		runner.Toy = ToyBuilder.giveLauncher(hand)
+		-- Clients draw a weapon of a runner's own, so it moves as smoothly as they do.
+		runner.Toy = if runner.Weapon then nil else ToyBuilder.giveLauncher(hand)
 	elseif item == "Hammer" then
 		runner.Toy = ToyBuilder.giveHammer(hand)
 	elseif item == "RayGun" then
@@ -207,6 +211,7 @@ function Module:Add(character: Model, player: Player?): Runner?
 		Bananas = 0,
 		RayShots = 0,
 		HasLauncher = false,
+		Weapon = nil,
 		HeldItem = nil,
 		ProtectedUntil = 0,
 		DodgingUntil = 0,
@@ -399,6 +404,14 @@ end
 function Module:SetLauncher(runner: Runner, hasLauncher: boolean)
 	runner.HasLauncher = hasLauncher
 	runner.Character:SetAttribute("HasLauncher", hasLauncher)
+	holdToy(runner)
+end
+
+--[[
+	Sets the weapon a runner gets in place of a launcher, or nil for the launcher.
+]]
+function Module:SetWeapon(runner: Runner, weapon: string?)
+	runner.Weapon = weapon
 	holdToy(runner)
 end
 

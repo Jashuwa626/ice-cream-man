@@ -23,7 +23,7 @@ type Tile = {
 }
 
 -- The gadget has its own place in the hotbar.
-const KINDS = { "Suit", "Truck", "Pet", "Move" }
+const KINDS = { "Suit", "Weapon", "Truck", "Pet", "Move" }
 const TILE_SIZE = 64
 const PANEL_COLOR = Color3.fromRGB(52, 36, 48)
 const GOLD = Color3.fromRGB(255, 205, 84)
@@ -165,7 +165,7 @@ local function refresh(tile: Tile, canCelebrate: boolean)
 end
 
 --[[
-	Shows the suit, truck, pet, and move the player has on, in the corner on the
+	Shows the suit, weapon, truck, pet, and move the player has on, in the corner on the
 	right. A tile glows when its item changes, so a purchase shows up at once. A tap
 	opens the loadout at that kind.
 ]]

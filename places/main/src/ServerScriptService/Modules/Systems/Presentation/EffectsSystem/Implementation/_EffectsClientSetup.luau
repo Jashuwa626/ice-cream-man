@@ -7,6 +7,7 @@ const BurstClientService = require("../SystemPackage/BurstClientService")
 const GrappleClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/GrappleClientService"
 )
+const ImpactClientService = require("../SystemPackage/ImpactClientService")
 const KnockoutClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/KnockoutClientService"
 )
@@ -32,6 +33,7 @@ const MINT = Color3.fromRGB(110, 236, 196)
 const BLUE = Color3.fromRGB(110, 180, 255)
 const WHITE = Color3.fromRGB(255, 250, 240)
 const FLAME = Color3.fromRGB(255, 138, 60)
+const EMBER = Color3.fromRGB(232, 74, 44)
 const LEAF = Color3.fromRGB(110, 206, 70)
 const CANDY = { PINK, YELLOW, MINT, WHITE }
 
@@ -61,7 +63,8 @@ local Module = {}
 local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 	Hit = function(position)
 		playSound("Bonk", position)
-		BurstClientService:Pop(position, CANDY, 9, 8)
+		BurstClientService:Impact(position, YELLOW, 5)
+		BurstClientService:Pop(position, CANDY, 7, 8)
 		BurstClientService:Word(position, HIT_WORDS[math.random(#HIT_WORDS)], YELLOW, 0.8)
 		VehicleWobbleClientService:Kick(2)
 	end,
@@ -71,6 +74,7 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 	HammerHit = function(position)
 		playSound("Squish", position)
 		playSound("Bonk", position)
+		BurstClientService:Impact(position, PINK, 9)
 		BurstClientService:Confetti(position, 70)
 		BurstClientService:Pop(position, { PINK, WHITE, YELLOW }, 10, 12)
 		BurstClientService:Word(position + Vector3.yAxis * 5, "SQUEAK!", PINK, 1.7)
@@ -96,7 +100,8 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 	end,
 	RocketBlast = function(position)
 		playSound("Boom", position)
-		BurstClientService:Pop(position, { FLAME, YELLOW, WHITE }, 26, 24)
+		BurstClientService:Explode(position, { FLAME, YELLOW, EMBER }, 11)
+		ImpactClientService:Chip(position, 10)
 		BurstClientService:Word(position + Vector3.yAxis * 4, "KABOOM!", FLAME, 1.6)
 		SceneryClientService:Jiggle(position, 4, 90)
 	end,
@@ -105,6 +110,7 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 		local truck = workspace:FindFirstChild("Truck")
 		local health = truck and truck:GetAttribute("Health")
 		local isWeak = typeof(health) == "number" and health < WEAK_TRUCK
+		BurstClientService:Impact(position, FLAME, 9)
 		local word = if isWeak then "ONE MORE!" else "CRUNCH!"
 		BurstClientService:Word(position + Vector3.yAxis * 9, word, YELLOW, 1.4)
 		VehicleWobbleClientService:Kick(6)
@@ -122,7 +128,9 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 	Explosion = function(position)
 		playSound("Pop", position)
 		playSound("Bonk", position)
-		BurstClientService:Pop(position, CANDY, 40, 40)
+		BurstClientService:Explode(position, { FLAME, PINK, YELLOW, EMBER }, 19)
+		BurstClientService:Pop(position, CANDY, 22, 40)
+		ImpactClientService:Chip(position, 16)
 		BurstClientService:Word(position + Vector3.yAxis * 6, "SPLAT!", PINK, 2.4)
 		SceneryClientService:Jiggle(position, 5, 160)
 	end,
@@ -148,7 +156,7 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 	end,
 	CannonFired = function(position)
 		playSound("Launch", position)
-		BurstClientService:Pop(position, { PINK, WHITE }, 16, 14)
+		BurstClientService:Explode(position, { PINK, WHITE }, 6)
 		BurstClientService:Word(position + Vector3.yAxis * 5, "FOOMP!", PINK, 1.6)
 		VehicleWobbleClientService:Kick(7)
 	end,
@@ -184,7 +192,7 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 	MissileFired = function(position)
 		playSound("Launch", position)
 		playSound("Rocket", position)
-		BurstClientService:Pop(position, { FLAME, YELLOW, WHITE }, 14, 12)
+		BurstClientService:Explode(position, { FLAME, YELLOW }, 5)
 		BurstClientService:Word(position + Vector3.yAxis * 5, "FWOOSH!", FLAME, 1.4)
 		VehicleWobbleClientService:Kick(5)
 	end,
@@ -211,7 +219,8 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 	end,
 	Push = function(position)
 		playSound("Bonk", position)
-		BurstClientService:Pop(position, { YELLOW, WHITE }, 10, 7)
+		BurstClientService:Impact(position, YELLOW, 4)
+		BurstClientService:Pop(position, { YELLOW, WHITE }, 7, 7)
 		BurstClientService:Word(position + Vector3.yAxis * 3, "SHOVE!", YELLOW, 0.9)
 	end,
 	Honk = function(position)
@@ -228,6 +237,7 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 local function onKnockoutMoment(moment: string, knockout: KnockoutClientService.Knockout)
 	if moment == "Impact" then
 		playSound("Bonk", knockout.Position)
+		BurstClientService:Impact(knockout.Position, YELLOW, 9)
 		BurstClientService:Pop(knockout.Position, CANDY, if knockout.IsVictim then 26 else 16, 13)
 		BurstClientService:Word(knockout.Position, "BONK!", YELLOW, 1.3)
 		VehicleWobbleClientService:Kick(3)
