@@ -6,7 +6,6 @@ const RunService = game:GetService("RunService")
 const StarterGui = game:GetService("StarterGui")
 const UserInputService = game:GetService("UserInputService")
 
-const DopplerRules = require("./DopplerRules")
 const HoseRules = require("./HoseRules")
 const TruckOrbit = require("./TruckOrbit")
 const VehicleCatalog = require("./VehicleCatalog")
@@ -32,124 +31,6 @@ const STUCK_SECONDS = 3
 const STUCK_DISTANCE = 6
 const OVERTURNED = 0.3 -- of straight up
 const OVERTURNED_SECONDS = 1.5
-
-const TUNE_NOTE_SECONDS = 0.21
--- "Pop Goes the Weasel", a public domain tune, in semitones from C. A rest is
--- false.
-const JINGLE: { number | false } = {
-	0,
-	false,
-	0,
-	2,
-	false,
-	2,
-	4,
-	7,
-	4,
-	0,
-	false,
-	false,
-	0,
-	false,
-	0,
-	2,
-	false,
-	2,
-	4,
-	false,
-	false,
-	0,
-	false,
-	false,
-	0,
-	false,
-	0,
-	2,
-	false,
-	2,
-	4,
-	7,
-	4,
-	0,
-	false,
-	false,
-	9,
-	false,
-	false,
-	2,
-	false,
-	5,
-	4,
-	false,
-	false,
-	0,
-	false,
-	false,
-} -- stylua: ignore
--- Two rounds of "nee-naw", then a rest, so it never drones on.
-const FIRE_SIREN: { number | false } = {
-	5,
-	5,
-	5,
-	0,
-	0,
-	0,
-	5,
-	5,
-	5,
-	0,
-	0,
-	0,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-} -- stylua: ignore
--- Two rising whoops, then the same rest.
-const POLICE_SIREN: { number | false } = {
-	0,
-	3,
-	6,
-	9,
-	12,
-	false,
-	0,
-	3,
-	6,
-	9,
-	12,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-} -- stylua: ignore
-const JINGLE_VOLUME = 0.35
-const SIREN_VOLUME = 0.22
 
 local Module = {}
 
@@ -429,62 +310,6 @@ local function onPreSimulation(deltaTime: number)
 	end
 end
 
--- The driver rides along with the tune, so only the others hear it bend.
-local function getTunePitch(chassis: BasePart): number
-	if drivenModel then
-		return 1
-	end
-	local camera = workspace.CurrentCamera
-	local subject = camera.CameraSubject
-	local body = if subject and subject:IsA("Humanoid") then subject.RootPart else nil
-	return DopplerRules.getPitch(
-		DopplerRules.getClosingSpeed(
-			chassis.Position,
-			chassis.AssemblyLinearVelocity,
-			if body then body.Position else camera.CFrame.Position,
-			if body then body.AssemblyLinearVelocity else Vector3.zero
-		)
-	)
-end
-
--- The boss has music of its own.
-local function isJingleOff(model: Model): boolean
-	return model:GetAttribute("IsQuiet") == true
-		or ReplicatedStorage.RoundState:GetAttribute("BossStage") ~= nil
-end
-
-local function playTuneAsync()
-	local noteIndex = 0
-	while true do
-		task.wait(TUNE_NOTE_SECONDS)
-		local model, chassis = getTruck()
-		if not model or not chassis or chassis.Anchored or isJingleOff(model) then
-			noteIndex = 0
-			continue
-		end
-		local vehicle = VehicleCatalog.find(model:GetAttribute("VehicleId"))
-		local siren = vehicle and vehicle.Siren
-		local tune = if siren == "Police"
-			then POLICE_SIREN
-			elseif siren == "Fire" then FIRE_SIREN
-			else JINGLE
-		noteIndex = noteIndex % #tune + 1
-		local semitone = tune[noteIndex]
-		if typeof(semitone) ~= "number" then
-			continue
-		end
-		local sound = Instance.new("Sound")
-		sound.SoundId = "rbxasset://sounds/electronicpingshort.wav"
-		sound.PlaybackSpeed = 2 ^ (semitone / 12) * getTunePitch(chassis)
-		sound.Volume = if siren then SIREN_VOLUME else JINGLE_VOLUME
-		sound.RollOffMaxDistance = 260
-		sound.RollOffMinDistance = 25
-		sound.PlayOnRemove = true
-		sound.Parent = chassis
-		sound:Destroy()
-	end
-end
-
 --[[
 	Whether this player is in the driver's seat.
 ]]
@@ -602,7 +427,6 @@ function Module:Init()
 		local playerModule = player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule")
 		controls = (require :: any)(playerModule):GetControls()
 	end)
-	task.spawn(playTuneAsync)
 end
 
 return Module

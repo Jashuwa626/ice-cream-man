@@ -216,6 +216,9 @@ function Module:Spawn(definition: VehicleCatalog.Vehicle, driver: Driver, spot: 
 		Armor = ARMOR,
 		LastSlipAt = 0,
 	}
+	if definition == VehicleCatalog.Default and driver.Player then
+		model:SetAttribute("SongId", driver.Player:GetAttribute("TruckSong"))
+	end
 	model:SetAttribute("DriverUserId", if driver.Player then driver.Player.UserId else 0)
 	-- Rockets lock on to this.
 	chassis:AddTag("RocketTarget")

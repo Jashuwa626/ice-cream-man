@@ -27,7 +27,9 @@ local function loadAsync(player: Player)
 		return getStore():GetAsync(tostring(player.UserId))
 	end)
 	if hasRead and saved and not changed[player] then
-		ReplicatedStorage.Remotes.Settings:FireClient(player, SettingsRules.read(saved))
+		local settings = SettingsRules.read(saved)
+		player:SetAttribute("TruckSong", settings.TruckSong)
+		ReplicatedStorage.Remotes.Settings:FireClient(player, settings)
 	end
 end
 
@@ -45,7 +47,9 @@ end
 function Module:Init()
 	ReplicatedStorage.Remotes.Settings.OnServerEvent:Connect(
 		function(player: Player, settings: unknown)
-			changed[player] = SettingsRules.read(settings)
+			local read = SettingsRules.read(settings)
+			changed[player] = read
+			player:SetAttribute("TruckSong", read.TruckSong)
 		end
 	)
 	Players.PlayerRemoving:Connect(saveAsync)
