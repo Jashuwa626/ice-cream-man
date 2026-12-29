@@ -17,6 +17,7 @@ const BossSpeech = require("../SystemPackage/BossSpeech")
 const BossSpeechView = require("../SystemPackage/BossSpeechView")
 const BossThrone = require("../SystemPackage/BossThrone")
 const BossTypes = require("../SystemPackage/BossTypes")
+const BossVoiceClientService = require("../SystemPackage/BossVoiceClientService")
 const BossVoiceCatalog = require("./BossVoiceCatalog")
 const BurnTitleClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/IntroSystem/SystemPackage/BurnTitleClientService"
@@ -32,6 +33,9 @@ const SceneClientService = require(
 )
 const SettingsClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/SettingsSystem/SystemPackage/SettingsClientService"
+)
+const SettingsRules = require(
+	"@game/ServerScriptService/Modules/Systems/Presentation/SettingsSystem/SystemPackage/SettingsRules"
 )
 const ShotClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/IntroSystem/SystemPackage/ShotClientService"
@@ -70,7 +74,6 @@ const MOST_TURN = 0.7
 const HURT_SECONDS = 0.35
 const TRAIL_RESPONSE = 2.4
 const SHAKE_FADE = 5
-const GROWL_GAP = NumberRange.new(9, 15)
 const FOOTSTEP_GAP = 0.45
 -- Everybody up here watches a beaten boss fly away, from this spot off the crest.
 const FLIGHT_EYE = Vector3.new(0, 9, -26)
@@ -103,7 +106,7 @@ local isTalking = false
 local heading = 0
 local hurtAt = 0
 local trailShare = 1
-local growlAt = 0
+local saidLine: BossSpeech.Line? = nil
 local steppedAt = 0
 local shownAge = 0
 local flownSince = -math.huge
@@ -151,6 +154,8 @@ end
 local function buildShow(hill: Instance, bar: BossBarView.BossBar): Show
 	local mapId = hill:GetAttribute("MapId")
 	local look = BossCatalog.get(mapId)
+	local voice = BossVoiceCatalog.get(mapId)
+	BossVoiceClientService:Prepare(voice)
 	local boss = BossSculpture.build(look)
 	boss.Model.Parent = workspace
 	local throne =
@@ -175,7 +180,7 @@ local function buildShow(hill: Instance, bar: BossBarView.BossBar): Show
 		Prop = BossProps.build(look),
 		Throne = throne,
 		Block = block,
-		GetLine = BossSpeech.new(BossVoiceCatalog.get(mapId)),
+		GetLine = BossSpeech.new(voice),
 		Goal = BossManners.getPlain(look.Rig, 0),
 		Facing = math.pi,
 		Bones = {},
@@ -308,7 +313,6 @@ local function flingBoss(current: Show)
 	shake(1.6)
 	task.delay(BossRules.FlingAt, function()
 		if show == current then
-			playSound("BossRoar", HillLayout.BossPosition)
 			addTrail(current)
 			BurstClientService:Smoke(HillLayout.ThronePosition, 14)
 			BurstClientService:Word(HillLayout.BossPosition, "K.O.!", KO_COLOR, 4)
@@ -328,8 +332,6 @@ local function onStageChanged(newShow: Show, stage: BossTypes.Stage, age: number
 	newShow.Block.CanCollide = stage == "Waiting"
 	if stage == "Entrance" and age < 1 then
 		task.spawn(playEntranceAsync, newShow.Look)
-	elseif stage == "Fighting" then
-		growlAt = os.clock() + random:NextNumber(GROWL_GAP.Min, GROWL_GAP.Max)
 	elseif stage == "Falling" then
 		BossAttackEffects.clear()
 		if age < BossRules.FlingAt then
@@ -404,12 +406,9 @@ local function playMoments(current: Show, stage: BossTypes.Stage, age: number)
 			BurstClientService:Smoke(HillLayout.BossMiddle + Vector3.yAxis * 2, SMOKE_REACH)
 		end
 		if shownAge < 2 and shown >= 2 then
-			playSound("BossRoar", HillLayout.BossMiddle + Vector3.yAxis * 40)
+			BossVoiceClientService:SayMoment("Laugh", HillLayout.BossMiddle)
 		end
 		shownAge = shown
-	elseif stage == "Fighting" and os.clock() > growlAt then
-		growlAt = os.clock() + random:NextNumber(GROWL_GAP.Min, GROWL_GAP.Max)
-		playSound("BossGrowl", HillLayout.BossPosition)
 	end
 end
 
@@ -501,6 +500,10 @@ local function updateBar(bar: BossBarView.BossBar, deltaTime: number)
 	BossBarView.setHealth(bar, share, trailShare)
 end
 
+local function isSame(line: BossSpeech.Line, other: BossSpeech.Line?): boolean
+	return other ~= nil and line.Text == other.Text and line.StartsAt == other.StartsAt
+end
+
 local function updateSpeech(bubble: BossSpeechView.SpeechBubble)
 	local state = ReplicatedStorage.RoundState
 	local stage = state:GetAttribute("BossStage")
@@ -525,6 +528,10 @@ local function updateSpeech(bubble: BossSpeechView.SpeechBubble)
 		HealthShare = health / most,
 		Attack = lastAttack,
 	})
+	if line and not isSame(line, saidLine) then
+		BossVoiceClientService:Say(line.Text, HillLayout.BossPosition)
+	end
+	saidLine = line
 	isTalking =
 		BossSpeechView.show(bubble, line and line.Text, if line then now - line.StartsAt else 0)
 end
@@ -578,6 +585,11 @@ end
 
 function Module:Start()
 	local state = ReplicatedStorage.RoundState
+	SettingsClientService:Observe(function(settings)
+		BossVoiceClientService:SetLoudness(
+			if settings.HasVoice then settings.Sounds / SettingsRules.Loudest else 0
+		)
+	end)
 	task.spawn(function()
 		local bar = BossBarView.build(player:WaitForChild("PlayerGui"))
 		bar.Gui.Enabled = true

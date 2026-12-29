@@ -123,8 +123,16 @@ local function planCastleRow(): SceneryClientService.TreeRow
 	local crest = HillLayout.CrestPosition
 	local spots: { Vector3 } = {}
 	for _, side in { -1, 1 } do
-		for back = 4, 150, 24 do
-			table.insert(spots, crest + Vector3.new(side * (99 + jitter(1.5)), -0.6, -back))
+		for back = 4, HillLayout.SummitDepth, 24 do
+			table.insert(
+				spots,
+				crest
+					+ Vector3.new(
+						side * (HillLayout.CastleHalfWidth + 1 + jitter(1.5)),
+						-0.6,
+						-back
+					)
+			)
 		end
 	end
 	return { Spots = spots, IsDetailed = true, Kinds = { "Bare" }, Scale = 1.3 }

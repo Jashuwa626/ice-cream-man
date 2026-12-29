@@ -403,22 +403,6 @@ const SOUNDS = {
 		RollOffMaxDistance = 35,
 	},
 	-- The boss is heard all over the castle, and as a rumble down the hill.
-	BossRoar = {
-		Id = "rbxassetid://9113987603",
-		Volume = 1.6,
-		LowestSpeed = 0.62,
-		HighestSpeed = 0.68,
-		RollOffMinDistance = 160,
-		RollOffMaxDistance = 1400,
-	},
-	BossGrowl = {
-		Id = "rbxassetid://9113980319",
-		Volume = 0.9,
-		LowestSpeed = 0.55,
-		HighestSpeed = 0.7,
-		RollOffMinDistance = 110,
-		RollOffMaxDistance = 700,
-	},
 	BossSlam = {
 		Id = "rbxassetid://9125402512",
 		Volume = 1.2,

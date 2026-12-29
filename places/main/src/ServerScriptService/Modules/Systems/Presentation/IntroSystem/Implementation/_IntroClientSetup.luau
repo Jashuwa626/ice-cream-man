@@ -73,10 +73,10 @@ local function getShots(): { Shot }
 			FieldOfView = 62,
 			From = {
 				Eye = crest + Vector3.new(0, 14, 34),
-				Target = crest + Vector3.new(0, 34, -140),
+				Target = crest + Vector3.new(0, 34, -184),
 			},
 			To = {
-				Eye = crest + Vector3.new(0, 92, -92),
+				Eye = crest + Vector3.new(0, 92, -136),
 				Target = HillLayout.ScoopPerch,
 			},
 		},

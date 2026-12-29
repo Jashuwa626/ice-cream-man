@@ -414,16 +414,16 @@ end
 local function buildKeep()
 	-- Walls between the towers.
 	for _, side in { -1, 1 } do
-		local face = at(side * 48, 0, FRONT + 4)
-		wall(Vector3.new(50, 46, 12), face * CFrame.new(0, 20, -4))
-		wall(Vector3.new(50, 9, 13.4), face * CFrame.new(0, 0, -4), true)
-		trim(Vector3.new(51, 1.8, 14), face * CFrame.new(0, 43.6, -4))
-		for merlon = 0, 6 do
-			trim(Vector3.new(4, 4.4, 3), face * CFrame.new(-21 + merlon * 7, 46.4, 1))
+		local face = at(side * 58, 0, FRONT + 4)
+		wall(Vector3.new(70, 46, 12), face * CFrame.new(0, 20, -4))
+		wall(Vector3.new(70, 9, 13.4), face * CFrame.new(0, 0, -4), true)
+		trim(Vector3.new(71, 1.8, 14), face * CFrame.new(0, 43.6, -4))
+		for merlon = 0, 9 do
+			trim(Vector3.new(4, 4.4, 3), face * CFrame.new(-31.5 + merlon * 7, 46.4, 1))
 		end
-		icing(46, face * CFrame.new(0, 42.6, 2.6), 13)
+		icing(66, face * CFrame.new(0, 42.6, 2.6), 13)
 		for buttress = -1, 2 do
-			local rib = face * CFrame.new(-7.5 + buttress * 15, 0, 3.4)
+			local rib = face * CFrame.new(-10 + buttress * 20, 0, 3.4)
 			wall(Vector3.new(3, 32, 3.4), rib * CFrame.new(0, 14, 0), true)
 			place(
 				Shapes.wedge(
@@ -435,7 +435,7 @@ local function buildKeep()
 			)
 		end
 		for window = -1, 1 do
-			glowWindow(face * CFrame.new(window * 15, 21, 2.1), 4.4, 9)
+			glowWindow(face * CFrame.new(window * 20, 21, 2.1), 4.4, 9)
 		end
 		-- A long banner beside the gate.
 		place(
@@ -480,7 +480,7 @@ end
 local function buildTowers()
 	local index = 0
 	for _, side in { -1, 1 } do
-		for _, spot in { { 78, 12, 26, 70 }, { 27, 8, 15, 58 }, { 52, 30, 19, 88 } } do
+		for _, spot in { { 100, 12, 28, 72 }, { 27, 8, 15, 58 }, { 62, 30, 21, 90 } } do
 			index += 1
 			local top = tower(side * spot[1], FRONT + spot[2], spot[3], spot[4])
 			-- Waffle spires in front, the map's own roofs outside, and slate at the back.
@@ -573,7 +573,7 @@ end
 
 local function buildGround(theme: HillTypes.HillTheme, halfWidth: number)
 	local color, material = theme.Grass.Color, theme.Grass.Material
-	local depth = 260
+	local depth = HillLayout.CastleDepth + 16
 	solid(
 		"SummitGrass",
 		Vector3.new(HALF_WIDTH * 2, 30, HillLayout.SummitDepth),
@@ -686,7 +686,7 @@ end
 -- Mist that rolls off the moat.
 local function buildMist()
 	for _, side in { -1, 1 } do
-		for bank = 0, 2 do
+		for bank = 0, 3 do
 			local source = place(
 				Shapes.block(
 					"CastleMist",

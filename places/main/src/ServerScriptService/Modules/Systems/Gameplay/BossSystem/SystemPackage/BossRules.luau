@@ -36,14 +36,14 @@ Module.ConeStandSeconds = 9
 Module.ConeDamage = 28
 
 Module.BeamWarning = 1.4
-Module.BeamSeconds = 3.6
+Module.BeamSeconds = 4.6
 Module.BeamRadius = 6.5
 Module.BeamDamage = 24
 
 -- Long enough to walk out of a crack's way from its middle twice over.
 Module.SlamWarning = 1.7
 Module.SlamSpeed = 60
-Module.SlamReach = 165
+Module.SlamReach = 215
 Module.SlamWidth = 11 -- of each crack
 Module.SlamDepth = 6 -- of the wave that runs along it
 Module.SlamDamage = 22
@@ -171,9 +171,6 @@ function Module.getPlaceOnCrack(attack: Attack, crack: number, position: Vector3
 	return offset:Dot(along), offset:Dot(along:Cross(Vector3.yAxis))
 end
 
---[[
-	Whether a position is in one of the lanes that stripes hit first.
-]]
 --[[
 	Whether an attack hurts somebody between two moments.
 ]]

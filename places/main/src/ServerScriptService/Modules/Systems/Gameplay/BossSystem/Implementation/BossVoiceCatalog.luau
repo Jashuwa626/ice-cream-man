@@ -2,10 +2,14 @@
 
 const BossTypes = require("../SystemPackage/BossTypes")
 
+-- Laughs and yells are words, because a boss has something to say and never just roars.
 -- One voice for each map's boss, by map id.
 local VOICES: { [string]: BossTypes.Voice? } = {
 	-- The grump.
 	StorybookForest = {
+		Speaker = { VoiceId = "1", Pitch = -6, Bass = 5, Room = 1.6 },
+		Laugh = "Hmph! Hmph hmph hmph.",
+		Yell = "But I was naaaapping!",
 		Opening = "WHO woke me up? Get off my lawn, sprinkles!",
 		Taunts = {
 			"In MY day, cones were uphill both ways!",
@@ -29,6 +33,9 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 	},
 	-- The showman.
 	SunnyPier = {
+		Speaker = { VoiceId = "7", Pitch = -4, Bass = 3, Room = 1.2 },
+		Laugh = "Yar, har har har!",
+		Yell = "Man overbooooard!",
 		Opening = "Ahoy, sprinkles! Prepare to be brain-frozen!",
 		Taunts = {
 			"Shiver me toppings!",
@@ -52,6 +59,9 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 	},
 	-- The cold genius.
 	SanFrancisco = {
+		Speaker = { VoiceId = "1", Pitch = -2, Bass = 1, Room = 2.2 },
+		Laugh = "Heh. Heh. Heh.",
+		Yell = "This was not in the plaaaan!",
 		Opening = "Ah, guests. I planned for you three flavors ago.",
 		Taunts = {
 			"I have read how this ends.",
@@ -75,6 +85,9 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 	},
 	-- The gym bro.
 	MountKaboom = {
+		Speaker = { VoiceId = "5", Pitch = -5, Bass = 6, Room = 0.9 },
+		Laugh = "Woo! Let's GO, bro!",
+		Yell = "Skipping leg daaaay!",
 		Opening = "You just walked into MY gym, bro!",
 		Taunts = {
 			"Forty grams of protein in this ice cream, bro!",
@@ -98,6 +111,9 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 	},
 	-- The mope.
 	StarfallSteps = {
+		Speaker = { VoiceId = "3", Pitch = 2, Bass = -2, Room = 2.8 },
+		Laugh = "Boo hoo hoo hoo...",
+		Yell = "I knew this would haaaappen!",
 		Opening = "Oh. It's you. Nobody ever brings sprinkles.",
 		Taunts = {
 			"Go ahead. Melt me. Everyone does.",
@@ -121,6 +137,9 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 	},
 	-- The tyrant.
 	SundaeSummit = {
+		Speaker = { VoiceId = "3", Pitch = -8, Bass = 7, Room = 3 },
+		Laugh = "Mwah ha ha ha ha!",
+		Yell = "Put me dowwwwn!",
 		Opening = "Kneel, toppings! You face the WHOLE sundae!",
 		Taunts = {
 			"I am the cherry on top. You are the napkin.",
