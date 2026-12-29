@@ -10,6 +10,9 @@ const BossRules =
 const BossServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/BossSystem/SystemPackage/BossServerService"
 )
+const HillCourse = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillCourse"
+)
 const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
 )
@@ -121,6 +124,18 @@ local function shieldEverybody(seconds: number)
 	end
 end
 
+local function getChallenge(mapId: string): number
+	return HillCourse.getChallenge(HillCourse.get(mapId), HillLayout.RampLength)
+end
+
+--[[
+	Returns how long everything takes from when a map's boss wakes up until the driver
+	wins.
+]]
+function Module.getSeconds(mapId: string): number
+	return BossRules.EntranceSeconds + BossRules.getFightSeconds(getChallenge(mapId))
+end
+
 --[[
 	Has a map's boss show off to whoever is inside, then starts the fight. The truck and
 	everybody still on the hill carry on meanwhile, and the castle opens to the truck
@@ -156,6 +171,7 @@ function Module.start(mapId: string)
 		HalfWidth = HillLayout.SummitWidth / 2,
 		HalfDepth = HillLayout.SummitDepth / 2,
 		Body = body,
+		Challenge = getChallenge(mapId),
 		Moves = boss.Moves,
 		GetVictims = getVictims,
 		CanStand = canStand,

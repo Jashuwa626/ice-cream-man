@@ -20,8 +20,6 @@ Module.EmoteFrom = 2.2 -- seconds into the entrance
 Module.EmoteTo = 5.8
 Module.TurnedAt = 6.5
 Module.ArrivedAt = 9.3
--- From the end of the entrance until the driver wins.
-Module.FightSeconds = 90
 Module.RestSeconds = 5 -- after each round of attacks
 Module.FallSeconds = 5
 Module.FlingAt = 0.55 -- seconds into the fall
@@ -63,12 +61,52 @@ Module.StripeDamage = 22
 -- minute, and one who fights alone while the others climb still has time.
 const BASE_HEALTH = 6
 const HEALTH_PER_RUNNER = 4
+const FIGHT_SECONDS = 90
+
+const CRACK_SPREAD = math.rad(150) -- the fan a slam makes, facing the crest
+-- How far the fan may close or open so that a crack goes through a runner.
+const NARROWEST_FAN = 0.85
+const WIDEST_FAN = 1.1
 
 --[[
-	Returns how much health a boss gets against a number of runners, in rockets.
+	Returns how much health a boss gets against a number of runners, in rockets. The
+	challenge of its map makes it tougher or weaker.
 ]]
-function Module.getHealth(runners: number): number
-	return BASE_HEALTH + HEALTH_PER_RUNNER * runners
+function Module.getHealth(runners: number, challenge: number): number
+	return (BASE_HEALTH + HEALTH_PER_RUNNER * runners) * challenge
+end
+
+--[[
+	Returns how long the runners have from the end of the entrance until the driver wins.
+]]
+function Module.getFightSeconds(challenge: number): number
+	return FIGHT_SECONDS * math.max(challenge, 1)
+end
+
+--[[
+	Returns which way each crack of a slam runs, from left to right, in radians from
+	straight ahead. Both sides mirror each other, and one crack passes as near to the
+	aim as the fan allows.
+]]
+function Module.getCrackAngles(count: number, aim: number): { number }
+	local step = CRACK_SPREAD / (count - 1)
+	local middle = (count + 1) / 2
+	local best = step
+	local bestMiss = math.huge
+	for crack = math.floor(middle) + 1, count do
+		local place = crack - middle
+		local fitted = math.clamp(math.abs(aim) / place, step * NARROWEST_FAN, step * WIDEST_FAN)
+		local miss = math.abs(fitted * place - math.abs(aim))
+		if miss < bestMiss then
+			best = fitted
+			bestMiss = miss
+		end
+	end
+	local angles: { number } = {}
+	for crack = 1, count do
+		table.insert(angles, (crack - middle) * best)
+	end
+	return angles
 end
 
 --[[
@@ -76,7 +114,8 @@ end
 	standing still has a chance.
 ]]
 function Module.getDamageShare(startedWith: number, alive: number): number
-	return Module.getHealth(startedWith) / Module.getHealth(math.clamp(alive, 1, startedWith))
+	return Module.getHealth(startedWith, 1)
+		/ Module.getHealth(math.clamp(alive, 1, startedWith), 1)
 end
 
 --[[
