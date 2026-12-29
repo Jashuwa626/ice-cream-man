@@ -495,15 +495,23 @@ local function sweepBeam(attack: Attack, look: Look): Effect
 	}
 end
 
--- A jagged split in the floor, hidden until something opens it.
-local function buildFissure(parts: { Instance }, base: CFrame, length: number): { BasePart }
+-- A jagged split in the floor, hidden until something opens it. The same seed and the
+-- other side make its mirror image.
+local function buildFissure(
+	parts: { Instance },
+	base: CFrame,
+	length: number,
+	seed: number,
+	side: number
+): { BasePart }
+	local bends = Random.new(seed)
 	local fissure: { BasePart } = {}
 	local from = base * CFrame.new(0, 0.16, -SLAM_CRATER)
 	local last = from.Position
 	for bend = 1, (length - SLAM_CRATER) // FISSURE_STEP do
-		local aside = (if bend % 2 == 0 then 1 else -1) * random:NextNumber(0.8, 2.4)
+		local aside = (if bend % 2 == 0 then side else -side) * bends:NextNumber(0.8, 2.4)
 		local to = (from * CFrame.new(aside, 0, -bend * FISSURE_STEP)).Position
-		local width = random:NextNumber(1.1, 2)
+		local width = bends:NextNumber(1.1, 2)
 		local split = Shapes.block(
 			"Fissure",
 			Vector3.new(width, 0.2, (to - last).Magnitude + width * 0.7),
@@ -535,7 +543,9 @@ local function spreadSlam(attack: Attack, look: Look): Effect
 			and position.Z < crest.Z
 			and position.Z > crest.Z - HillLayout.SummitDepth
 	end
+	local seed = random:NextInteger(1, 100000)
 	for crack = 2, #attack.Spots do
+		local twin = #attack.Spots + 2 - crack
 		local base = CFrame.lookAt(spot, attack.Spots[crack])
 		-- Only as long as the floor is, so no mark hangs over the moat.
 		local length = BossRules.SlamReach
@@ -560,7 +570,13 @@ local function spreadSlam(attack: Attack, look: Look): Effect
 			Base = base,
 			Mark = add(parts, mark, 0.75),
 			Wave = wave,
-			Fissure = buildFissure(parts, base, length),
+			Fissure = buildFissure(
+				parts,
+				base,
+				length,
+				seed + math.min(crack, twin),
+				if crack > twin then -1 else 1
+			),
 			Opened = 0,
 		})
 	end

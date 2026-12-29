@@ -55,4 +55,20 @@ describe("BossRules", function()
 		expect(BossRules.isHit(attack, marked, second, second + TICK)).toBe(false)
 		expect(BossRules.isHit(attack, beside, second, second + TICK)).toBe(true)
 	end)
+
+	it("cracks the floor the same way on both sides, wherever it aims", function()
+		local uneven = {}
+		for _, count in { 5, 6 } do
+			for aim = -1.5, 1.5, 0.25 do
+				local angles = BossRules.getCrackAngles(count, aim)
+				for crack = 1, count do
+					if math.abs(angles[crack] + angles[count + 1 - crack]) > 0.0001 then
+						table.insert(uneven, `{count} cracks aimed {aim}`)
+					end
+				end
+			end
+		end
+
+		expect(uneven).toEqual({})
+	end)
 end)
