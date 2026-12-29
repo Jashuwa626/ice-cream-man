@@ -12,7 +12,7 @@ type Banana = {
 
 const MOST_ON_ROAD = 24
 const SETTLE_SECONDS = 0.35
-const SLIP_MARGIN = 1.2
+const SLIP_MARGIN = 1
 
 local Module = {}
 

@@ -63,6 +63,8 @@ const POMMEL = Vector3.new(0, 0, 1.05)
 -- A clip that the owner already sees is not started again when the server tells everybody.
 const PREDICT_SECONDS = 0.7
 const BOW_REST = CFrame.fromMatrix(Vector3.zero, Vector3.xAxis, -Vector3.zAxis, Vector3.yAxis)
+const CHARGE_RATE = 70
+const CHARGE_LIGHT = 4
 const PUNCH = 5 -- degrees the view widens as an ultimate starts
 
 local Module = {}
@@ -103,6 +105,35 @@ local function createLoose(count: number, size: Vector3, color: Color3): { Part 
 	return parts
 end
 
+-- Sparks that gather around the head of an arrow while its bow is drawn.
+local function addCharge(root: BasePart, color: Color3)
+	local head = Instance.new("Attachment")
+	head.Name = "Charge"
+	head.Position = Vector3.new(0, 0, -3.2)
+	head.Parent = root
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Name = "Sparks"
+	sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparks.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
+	sparks.Size = NumberSequence.new(0.1, 0.55)
+	sparks.Transparency = NumberSequence.new(0.8, 0)
+	sparks.Shape = Enum.ParticleEmitterShape.Sphere
+	sparks.ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward
+	sparks.Lifetime = NumberRange.new(0.2, 0.35)
+	sparks.Speed = NumberRange.new(4, 7)
+	sparks.LightEmission = 0.8
+	sparks.LightInfluence = 0
+	sparks.LockedToPart = true
+	sparks.Rate = 0
+	sparks.Parent = head
+	local light = Instance.new("PointLight")
+	light.Name = "Light"
+	light.Color = color
+	light.Range = 12
+	light.Brightness = 0
+	light.Parent = head
+end
+
 local function add(character: Model, weapon: WeaponCatalog.Weapon): Fighter?
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local root = character:FindFirstChild("HumanoidRootPart")
@@ -123,6 +154,7 @@ local function add(character: Model, weapon: WeaponCatalog.Weapon): Fighter?
 	if isBow then
 		local nocked = WeaponModelBuilder.buildArrow(weapon.RightColor);
 		(nocked.PrimaryPart :: Part).Anchored = true
+		addCharge(nocked.PrimaryPart :: Part, weapon.RightColor)
 		arrow = nocked
 	end
 	local stance = WeaponClips.Stances[weapon.Id]
@@ -416,12 +448,22 @@ local function drawString(fighter: Fighter, bow: Held)
 		local part = fighter.String[index]
 		part.Size = Vector3.new(0.05, 0.05, (nock - from).Magnitude)
 		part.CFrame = CFrame.lookAt((from + nock) / 2, nock)
+		part.Material = if draw then Enum.Material.Neon else Enum.Material.Metal
 	end
 	local isShown = draw ~= nil and fighter.Draw > 0.5
 	arrow.Parent = if isShown then workspace else nil
 	if isShown then
-		local ahead = frame.Position - nock;
-		(arrow.PrimaryPart :: Part).CFrame = CFrame.lookAlong(nock, ahead)
+		local ahead = frame.Position - nock
+		local root = arrow.PrimaryPart :: Part
+		-- A full draw trembles, so its owner feels when to let go.
+		local power = draw or 0
+		local tremble = if power >= 1 then math.sin(os.clock() * 70) * 0.012 else 0
+		root.CFrame = CFrame.lookAlong(nock, ahead) * CFrame.Angles(tremble, tremble, 0)
+		local head = root:FindFirstChild("Charge")
+		if head then
+			(head:FindFirstChild("Sparks") :: ParticleEmitter).Rate = CHARGE_RATE * power;
+			(head:FindFirstChild("Light") :: PointLight).Brightness = CHARGE_LIGHT * power
+		end
 	end
 end
 

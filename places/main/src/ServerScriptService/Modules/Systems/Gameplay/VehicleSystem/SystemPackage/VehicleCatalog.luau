@@ -276,7 +276,7 @@ const VEHICLES: { Vehicle } = {
 			EyeHeight = -0.03,
 			Mouth = "Grin",
 		},
-		HoseSeconds = 14,
+		HoseSeconds = 5,
 		Siren = "Fire",
 		-- Heavy and slow to turn, since a soaked runner cannot get away.
 		Stats = {

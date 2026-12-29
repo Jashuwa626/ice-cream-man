@@ -3,6 +3,7 @@
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 const BoxPrizes = require("./BoxPrizes")
+const BoxRules = require("../SystemPackage/BoxRules")
 const HubServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HubSystem/SystemPackage/HubServerService"
 )
@@ -13,6 +14,7 @@ const LoadoutServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/LoadoutSystem/SystemPackage/LoadoutServerService"
 )
 const MysteryBoxServerService = require("../SystemPackage/MysteryBoxServerService")
+const ShopServerService = require("../../WalletSystem/SystemPackage/ShopServerService")
 const VehicleCatalog = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleCatalog"
 )
@@ -22,6 +24,18 @@ const VehicleServerService = require(
 const WalletServerService = require("../../WalletSystem/SystemPackage/WalletServerService")
 
 local Module = {}
+
+local function pay(player: Player): boolean
+	if player:GetAttribute("CanBuyBoxes") ~= true then
+		WalletServerService:Tell(player, "Win a game to get a box!")
+		return false
+	end
+	local result: WalletServerService.BuyResult = WalletServerService:Spend(player, BoxRules.Price)
+	if result ~= "Bought" then
+		ShopServerService:Refuse(player, result, BoxRules.Price)
+	end
+	return result == "Bought"
+end
 
 function Module:Init()
 	MysteryBoxServerService:Configure(BoxPrizes, {
@@ -38,6 +52,7 @@ function Module:Init()
 			WalletServerService:AddBox(player)
 			WalletServerService:Tell(player, "You got a mystery box!")
 		end,
+		Pay = pay,
 		TakeBox = function(player)
 			return WalletServerService:TakeBox(player)
 		end,
@@ -55,6 +70,11 @@ function Module:Init()
 			return activity == "Hub" or activity == "Queued"
 		end,
 	})
+	if BoxRules.ProductId then
+		ShopServerService:RegisterProduct(BoxRules.ProductId, function(player, receiptId)
+			return WalletServerService:AddPurchaseAsync(player, receiptId, 0, 1)
+		end)
+	end
 	HubServerService:OnLeaving(function(player)
 		MysteryBoxServerService:CutShort(player)
 	end)

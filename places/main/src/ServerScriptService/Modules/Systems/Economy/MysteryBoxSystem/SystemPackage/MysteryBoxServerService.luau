@@ -12,6 +12,8 @@ export type Hooks = {
 	Grant: (player: Player, itemId: string) -> (),
 	PayDuplicate: (player: Player, coins: number) -> (),
 	AddBox: (player: Player) -> (),
+	-- Takes the coins for a box. Returns false, and says why, when it can't.
+	Pay: (player: Player) -> boolean,
 	-- Returns false when the player has no box left.
 	TakeBox: (player: Player) -> boolean,
 	Save: (player: Player) -> (),
@@ -49,6 +51,18 @@ end
 function Module:Award(player: Player)
 	assert(hooks, "Configure must run before Award")
 	hooks.AddBox(player)
+end
+
+--[[
+	Sells a player a box for coins. Returns whether they got it.
+]]
+function Module:Buy(player: Player): boolean
+	assert(hooks, "Configure must run before Buy")
+	if not hooks.Pay(player) then
+		return false
+	end
+	hooks.AddBox(player)
+	return true
 end
 
 -- Turns the player on the spot until the box has room in front of them.

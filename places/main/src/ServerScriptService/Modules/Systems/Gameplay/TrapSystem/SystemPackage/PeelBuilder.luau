@@ -8,6 +8,7 @@ const SHADED_SKIN = Color3.fromRGB(240, 190, 30)
 const FLESH = Color3.fromRGB(255, 244, 206)
 const TIP = Color3.fromRGB(110, 82, 40)
 
+const SCALE = 0.8
 const FLAP_COUNT = 4
 const THICKNESS = 0.26
 
@@ -78,6 +79,7 @@ local function buildTemplate(): Model
 			part.CanTouch = false
 		end
 	end
+	model:ScaleTo(SCALE)
 	return model
 end
 

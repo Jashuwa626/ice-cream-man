@@ -9,6 +9,7 @@ const RISE = 4
 const HALF_WIDTH = 3
 const SPREAD = 0.05 -- extra half width per stud
 const REACH_HEIGHT = 10
+const MOST_YAW = math.rad(70)
 -- The jet lands on the ground the wheels stand on, sloped or not.
 const DROP = PIVOT.Y + VehicleDriveModel.RestHeight
 
@@ -21,23 +22,18 @@ local Module = {}
 Module.Pivot = PIVOT
 Module.Barrel = BARREL
 Module.Range = RANGE
+Module.MostYaw = MOST_YAW
 
 --[[
-	Turns an aim from a client into one within half a turn either way. Returns nil
-	for anything that is not a real angle.
+	Turns an aim into one the gun can reach, ahead of the truck. Returns nil for
+	anything that is not a real angle.
 ]]
 function Module.readYaw(value: unknown): number?
-	if typeof(value) ~= "number" or value ~= value or math.abs(value) == math.huge then
+	-- value ~= value catches NaN, which clamp lets through.
+	if typeof(value) ~= "number" or value ~= value then
 		return nil
 	end
-	return Module.wrap(value)
-end
-
---[[
-	Returns the same angle between half a turn right and half a turn left.
-]]
-function Module.wrap(angle: number): number
-	return (angle + math.pi) % (math.pi * 2) - math.pi
+	return math.clamp(value, -MOST_YAW, MOST_YAW)
 end
 
 local function getFrame(chassis: CFrame, yaw: number): CFrame

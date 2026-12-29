@@ -1,5 +1,6 @@
 --!strict
 
+const FriendsPanel = require("./FriendsPanel")
 const HudView = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/HudSystem/SystemPackage/HudView"
 )
@@ -10,26 +11,33 @@ const WheelPanel = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/WheelSystem/Implementation/WheelPanel"
 )
 
-export type Tab = "Wheel" | "Quests"
+export type Tab = "Wheel" | "Quests" | "Friends"
 
 const TABS: { { Id: Tab, Text: string } } = {
-	{ Id = "Wheel", Text = "Lucky wheel" },
+	{ Id = "Wheel", Text = "Wheel" },
 	{ Id = "Quests", Text = "Quests" },
+	{ Id = "Friends", Text = "Friends" },
 }
-const TAB_SIZE = UDim2.fromOffset(142, 44)
-const FIRST_TAB_X = 176
+const TAB_SIZE = UDim2.fromOffset(100, 44)
+const FIRST_TAB_X = 160
 const GOLD = Color3.fromRGB(255, 205, 84)
 const TAB_COLOR = Color3.fromRGB(78, 58, 78)
 const CREAM = Color3.fromRGB(255, 250, 240)
 
+const OPENERS: { [Tab]: () -> Frame } = {
+	Wheel = WheelPanel.open,
+	Quests = QuestPanel.open,
+	Friends = FriendsPanel.open,
+}
+
 local Module = {}
 
 --[[
-	Opens everything there is to collect: the wheel and the daily quests, one tab
-	each.
+	Opens everything there is to collect: the wheel, the daily quests, and what
+	friends bring, one tab each.
 ]]
 function Module.open(tab: Tab)
-	local panel = if tab == "Wheel" then WheelPanel.open() else QuestPanel.open()
+	local panel = OPENERS[tab]()
 	local title = panel:FindFirstChild("Title")
 	if title and title:IsA("TextLabel") then
 		title.Text = "Rewards"
@@ -42,7 +50,7 @@ function Module.open(tab: Tab)
 			Size = TAB_SIZE,
 			Color = if isOpen then GOLD else TAB_COLOR,
 		}, panel)
-		button.Position = UDim2.fromOffset(FIRST_TAB_X + (index - 1) * 150, 9)
+		button.Position = UDim2.fromOffset(FIRST_TAB_X + (index - 1) * 106, 9)
 		if not isOpen then
 			button.TextColor3 = CREAM
 			button.Activated:Connect(function()

@@ -16,7 +16,7 @@ export type ShopItem = {
 }
 
 -- Gives a player what they paid for. Returns whether it is saved.
-export type Grant = (player: Player) -> boolean
+export type Grant = (player: Player, receiptId: string) -> boolean
 
 const NOT_OPEN_TEXT = "Robux buying opens when the game does!"
 
@@ -102,14 +102,21 @@ function Module:BuyWithRobux(player: Player, id: string)
 	end
 end
 
-function Module:BuyPack(player: Player, id: string)
-	local pack = CoinPacks.find(id)
-	if not pack then
-		return
-	elseif pack.ProductId then
-		MarketplaceService:PromptProductPurchase(player, pack.ProductId)
+--[[
+	Asks a player to pay for a product, or says why they can't yet.
+]]
+function Module:BuyProduct(player: Player, productId: number?)
+	if productId then
+		MarketplaceService:PromptProductPurchase(player, productId)
 	else
 		WalletServerService:Tell(player, NOT_OPEN_TEXT)
+	end
+end
+
+function Module:BuyPack(player: Player, id: string)
+	local pack = CoinPacks.find(id)
+	if pack then
+		Module:BuyProduct(player, pack.ProductId)
 	end
 end
 
@@ -135,7 +142,7 @@ function Module:Init()
 		if pack then
 			isSaved = WalletServerService:AddPurchaseAsync(player, receipt.PurchaseId, pack.Coins)
 		elseif grant then
-			isSaved = grant(player)
+			isSaved = grant(player, receipt.PurchaseId)
 		end
 		return if isSaved
 			then Enum.ProductPurchaseDecision.PurchaseGranted

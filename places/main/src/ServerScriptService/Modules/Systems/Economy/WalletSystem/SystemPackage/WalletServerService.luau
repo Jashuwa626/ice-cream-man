@@ -400,10 +400,15 @@ function Module:Buy(player: Player, id: string, price: number): BuyResult
 end
 
 --[[
-	Pays out coins bought with Robux and saves them before it returns. Returns
+	Pays out coins and boxes bought with Robux and saves them before it returns. Returns
 	whether they are saved, also for a receipt that was paid out before.
 ]]
-function Module:AddPurchaseAsync(player: Player, receiptId: string, coins: number): boolean
+function Module:AddPurchaseAsync(
+	player: Player,
+	receiptId: string,
+	coins: number,
+	boxes: number?
+): boolean
 	local wallet = wallets[player]
 	while wallet and player.Parent and not wallet.IsLoaded do
 		task.wait(1)
@@ -417,7 +422,7 @@ function Module:AddPurchaseAsync(player: Player, receiptId: string, coins: numbe
 		local hasSaved = pcall(function()
 			getStore():UpdateAsync(tostring(player.UserId), function(saved: any)
 				local data = WalletData.read(saved)
-				isNew = WalletData.applyReceipt(data, receiptId, coins)
+				isNew = WalletData.applyReceipt(data, receiptId, coins, boxes)
 				return data
 			end)
 		end)
@@ -428,6 +433,7 @@ function Module:AddPurchaseAsync(player: Player, receiptId: string, coins: numbe
 	if isNew then
 		-- Already saved above, so it does not count as unsaved.
 		wallet.Coins += coins
+		wallet.Boxes += boxes or 0
 		publish(player, wallet)
 		ReplicatedStorage.Remotes.Coins:FireClient(player, coins, "Thank you!")
 	end

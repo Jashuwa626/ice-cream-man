@@ -1,8 +1,10 @@
 --!strict
 
+const CollectionService = game:GetService("CollectionService")
 const GuiService = game:GetService("GuiService")
 const Players = game:GetService("Players")
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
+const RunService = game:GetService("RunService")
 
 const BoxRules = require("../SystemPackage/BoxRules")
 const BoxScene = require("../SystemPackage/BoxScene")
@@ -22,6 +24,9 @@ const SettingsClientService = require(
 
 -- The orb gets a moment to itself before the panel says what it is.
 const PANEL_SECONDS = BoxScene.RevealSeconds + 0.7
+
+const BOB = 0.35
+const BOX_TURN = 0.6 -- radians a second
 
 local Module = {}
 
@@ -80,7 +85,28 @@ local function onBoxOpened(
 	end
 end
 
+local function floatBox(box: Instance)
+	if not box:IsA("Model") then
+		return
+	end
+	local rest = box:GetPivot()
+	RunService.PreRender:Connect(function()
+		if isInHub() then
+			local now = os.clock()
+			box:PivotTo(
+				rest
+					* CFrame.new(0, (1 + math.sin(now * 2)) * BOB, 0)
+					* CFrame.Angles(0, now * BOX_TURN, 0)
+			)
+		end
+	end)
+end
+
 function Module:Start()
+	CollectionService:GetInstanceAddedSignal("HubBox"):Connect(floatBox)
+	for _, box in CollectionService:GetTagged("HubBox") do
+		floatBox(box)
+	end
 	ReplicatedStorage.Remotes.MysteryBox.OnClientEvent:Connect(onBoxOpened)
 	task.spawn(function()
 		local gui = Instance.new("ScreenGui")

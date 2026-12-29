@@ -1,6 +1,9 @@
 --!strict
 
 const HubLayout = require("./HubLayout")
+const InviteRules = require(
+	"@game/ServerScriptService/Modules/Systems/Social/InviteSystem/SystemPackage/InviteRules"
+)
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 
 const GRASS = Color3.fromRGB(134, 160, 92)
@@ -39,6 +42,17 @@ const WHEEL_COLORS = {
 	Color3.fromRGB(240, 194, 90),
 }
 const BUTTON_RED = Color3.fromRGB(214, 48, 48)
+
+export type ShopStand = {
+	Id: string,
+	Kind: string,
+	Name: string,
+	Coins: number?, -- nil for something free
+	Robux: number?,
+	Reach: number,
+	OnMain: (player: Player) -> (),
+	OnRobux: (player: Player) -> (),
+}
 
 local Module = {}
 
@@ -203,6 +217,30 @@ function Module.addPrompt(
 	prompt.Triggered:Connect(onTriggered)
 	prompt.Parent = part
 	return prompt
+end
+
+--[[
+	Lets a stand sell something. The prompts carry their final words on the
+	client, which knows what its player owns.
+]]
+function Module.addShop(stand: BasePart, item: ShopStand)
+	stand:SetAttribute("ItemId", item.Id)
+	stand:SetAttribute("Kind", item.Kind)
+	local prompt = Module.addPrompt(stand, item.Name, "Pick", item.Reach, item.OnMain)
+	prompt.Name = "MainPrompt"
+	-- The shop panel at the bottom of the screen draws these.
+	prompt.Style = Enum.ProximityPromptStyle.Custom
+	if item.Coins then
+		stand:SetAttribute("Coins", item.Coins)
+		stand:SetAttribute("Robux", item.Robux)
+		local words = `Buy for {utf8.char(0xE002)}{item.Robux}`
+		local paid = Module.addPrompt(stand, item.Name, words, item.Reach, item.OnRobux)
+		paid.Name = "RobuxPrompt"
+		paid.KeyboardKeyCode = Enum.KeyCode.R
+		paid.GamepadKeyCode = Enum.KeyCode.ButtonY
+		paid.Style = Enum.ProximityPromptStyle.Custom
+	end
+	stand:AddTag("ShopStand")
 end
 
 function Module.addLabel(
@@ -520,7 +558,7 @@ end
 
 function Module.addInviteStand(parent: Instance)
 	local stand = Module.addStand(parent, HubLayout.InviteStand, 6, Color3.fromRGB(74, 116, 98))
-	Module.addLabel(stand, "Bring a friend!", "It's more fun together", 6)
+	Module.addLabel(stand, "Bring a friend!", InviteRules.Offer, 6)
 	Module.addPrompt(stand, "Friends", "Invite", 10, function() end):AddTag("InvitePrompt")
 end
 

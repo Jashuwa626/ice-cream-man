@@ -27,9 +27,24 @@ local function isEquipped(stand: Instance): boolean
 	return kind ~= "Move" and player:GetAttribute(`{kind}Id`) == id
 end
 
+-- How many boxes this player can open at a box stand.
+local function countBoxes(stand: Instance): number
+	return if stand:GetAttribute("Kind") == "Box" then player:GetAttribute("Boxes") or 0 else 0
+end
+
+local function getTagText(stand: Instance): string
+	local boxes = countBoxes(stand)
+	if boxes > 0 then
+		return `{boxes} to open!`
+	end
+	return if isEquipped(stand) then "Equipped!" else "Yours!"
+end
+
 local function getEquipText(stand: Instance): string
 	local kind = stand:GetAttribute("Kind")
-	if kind == "Move" then
+	if kind == "Box" then
+		return "Open your box"
+	elseif kind == "Move" then
 		return "Show me how"
 	elseif isEquipped(stand) then
 		return if kind == "Truck" then "Equipped" else "Put away"
@@ -43,11 +58,12 @@ local function refresh(stand: Instance)
 	local coins = stand:GetAttribute("Coins")
 	local robux = stand:GetAttribute("Robux")
 	local isOwned = typeof(coins) ~= "number"
+		or countBoxes(stand) > 0
 		or player:GetAttribute(`Owns_{stand:GetAttribute("ItemId")}`) == true
 	local tag = stand:FindFirstChild("Price", true)
 	if tag and tag:IsA("TextLabel") and typeof(coins) == "number" then
 		tag.Text = if isOwned
-			then (if isEquipped(stand) then "Equipped!" else "Yours!")
+			then getTagText(stand)
 			else `{ROBUX_ICON}{robux}  or  {formatNumber(coins)} coins`
 		tag.TextColor3 = if isOwned then GREEN else GOLD
 	end
@@ -61,7 +77,9 @@ local function refresh(stand: Instance)
 	end
 	local paid = stand:FindFirstChild("RobuxPrompt")
 	if paid and paid:IsA("ProximityPrompt") then
-		paid.Enabled = not isOwned
+		local canBuy = stand:GetAttribute("Kind") ~= "Box"
+			or player:GetAttribute("CanBuyBoxes") == true
+		paid.Enabled = canBuy and not isOwned
 	end
 end
 

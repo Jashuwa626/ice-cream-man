@@ -43,9 +43,10 @@ describe("WalletData", function()
 	it("pays out a purchase once, however often its receipt comes back", function()
 		local saved: WalletData.Saved = { Coins = 500 }
 
-		expect(WalletData.applyReceipt(saved, "receipt", 4000)).toBe(true)
-		expect(WalletData.applyReceipt(saved, "receipt", 4000)).toBe(false)
+		expect(WalletData.applyReceipt(saved, "receipt", 4000, 1)).toBe(true)
+		expect(WalletData.applyReceipt(saved, "receipt", 4000, 1)).toBe(false)
 
 		expect(saved.Coins).toBe(4500)
+		expect(saved.Boxes).toBe(1)
 	end)
 end)

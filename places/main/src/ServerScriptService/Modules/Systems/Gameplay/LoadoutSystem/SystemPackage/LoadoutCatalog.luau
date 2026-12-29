@@ -263,7 +263,7 @@ const ITEMS: { Item } = {
 		Kind = "Weapon",
 		Name = "Thunder Bow",
 		Perk = "Hold to draw. Full power sticks, then booms!",
-		Color = Color3.fromRGB(255, 150, 40),
+		Color = Color3.fromRGB(44, 120, 255),
 		Price = { Coins = 110000, Robux = 1399 },
 	},
 	{
