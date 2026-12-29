@@ -358,6 +358,21 @@ const SOUNDS = {
 		RollOffMinDistance = 18,
 		RollOffMaxDistance = 220,
 	},
+	EngineCruiser = {
+		Id = "rbxassetid://9112787430",
+		Volume = 0.24,
+		LowestSpeed = 0.88,
+		HighestSpeed = 0.88,
+		RollOffMinDistance = 18,
+		RollOffMaxDistance = 230,
+	},
+	HonkCruiser = {
+		Id = "rbxassetid://9119663310",
+		Volume = 0.75,
+		LowestSpeed = 1.2,
+		HighestSpeed = 1.3,
+		RollOffMaxDistance = 500,
+	},
 	HonkCabriolet = {
 		Id = "rbxassetid://9119663310",
 		Volume = 0.65,

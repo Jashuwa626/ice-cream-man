@@ -10,6 +10,10 @@ local Module = {}
 Module.Scale = 0.55
 -- How high an ankle is off the ground, in those units.
 Module.AnkleHeight = 6
+-- How far out each wrist is when a boss holds up a newspaper.
+Module.PaperReach = 26.5
+-- How far the top of the page leans away from its reader, in radians.
+Module.PaperLean = 0.24
 
 Module.EntranceSeconds = 11
 Module.EmoteFrom = 2.2 -- seconds into the entrance

@@ -284,6 +284,7 @@ local function followGoal(goal: BossManners.Goal, wanted: BossManners.Goal, delt
 	goal.Nod += (wanted.Nod - goal.Nod) * share
 	goal.Turn += (wanted.Turn - goal.Turn) * share
 	goal.Tilt += (wanted.Tilt - goal.Tilt) * share
+	goal.Grasp += (wanted.Grasp - goal.Grasp) * share
 	goal.Roar += (wanted.Roar - goal.Roar) * share
 end
 

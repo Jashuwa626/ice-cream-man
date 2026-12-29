@@ -18,6 +18,7 @@ export type Line = {
 	Text: string,
 	Place: Place?, -- in the middle unless something there has to be seen
 	HasSkip: boolean,
+	SkipText: string?, -- in place of the usual words on that button
 	NextText: string?, -- nil hides the button, for when the player taps elsewhere
 }
 
@@ -193,6 +194,7 @@ function Module.create(skipText: string, onNext: () -> (), onSkip: () -> ())
 	local function say(line: Line)
 		place = line.Place or "Middle"
 		skip.Visible = line.HasSkip
+		skip.Text = line.SkipText or skipText
 		nextButton.Visible = line.NextText ~= nil
 		nextButton.Text = line.NextText or ""
 		if line.Text ~= shownText or not gui.Enabled then

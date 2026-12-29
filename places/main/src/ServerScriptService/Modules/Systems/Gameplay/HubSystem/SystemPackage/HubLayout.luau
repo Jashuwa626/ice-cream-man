@@ -18,6 +18,7 @@ Module.TruckStands = {
 	CENTER + Vector3.new(-44, 0, 22),
 	CENTER + Vector3.new(-54, 0, -6),
 	CENTER + Vector3.new(-44, 0, -34),
+	CENTER + Vector3.new(-64, 0, -46),
 	CENTER + Vector3.new(-73, 0, 12),
 	CENTER + Vector3.new(-73, 0, -20),
 	CENTER + Vector3.new(-64, 0, 42),

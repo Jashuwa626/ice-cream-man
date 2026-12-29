@@ -30,6 +30,7 @@ const MINT_COLOR = Color3.fromRGB(128, 220, 186)
 const CHERRY_COLOR = Color3.fromRGB(222, 48, 58)
 const LIPSTICK_COLOR = Color3.fromRGB(206, 48, 96)
 const GOLD_COLOR = Color3.fromRGB(226, 182, 96)
+const POLICE_BLUE = Color3.fromRGB(56, 112, 214)
 const LEMON_COLOR = Color3.fromRGB(255, 240, 150)
 
 local Module = {}
@@ -310,17 +311,54 @@ local function addBow(model: Model, pivot: BasePart, vehicle: VehicleCatalog.Veh
 	addPart(model, pivot, CFrame.new(0, 2.5, 0), Vector3.new(0.8, 0.9, 0.9), GOLD_COLOR)
 end
 
+-- A light bar with a little cone in the middle. Clients flash the two sides.
+local function addLightBar(model: Model, pivot: BasePart)
+	addPart(model, pivot, CFrame.new(0, 0.15, 0), Vector3.new(5.2, 0.3, 1.3), DARK_METAL)
+	for _, side in { -1, 1 } do
+		const color = if side == 1 then POLICE_BLUE else CHERRY_COLOR
+		const lamp = addPart(
+			model,
+			pivot,
+			CFrame.new(side * 1.75, 0.65, 0),
+			Vector3.new(1.7, 0.7, 1.1),
+			color
+		)
+		lamp.Name = "SirenLamp"
+		lamp:SetAttribute("Side", side)
+		addPart(
+			model,
+			pivot,
+			CFrame.new(side * 0.8, 0.6, 0),
+			Vector3.new(0.2, 0.6, 1.1),
+			CHROME,
+			Enum.Material.Metal
+		)
+	end
+	addCone(
+		model,
+		pivot,
+		CFrame.new(0, 1, 0) * CFrame.Angles(math.pi, 0, 0),
+		1.4,
+		1.4,
+		WAFFLE_COLOR
+	)
+	addScoop(model, pivot, Vector3.new(0, 2, 0), 1.7, 1.1, VANILLA_COLOR)
+	addScoop(model, pivot, Vector3.new(0, 2.8, 0), 0.6, 0.5, CHERRY_COLOR)
+end
+
 -- Where the topper stands, from the middle of the body.
 local function getTopperSpot(vehicle: VehicleCatalog.Vehicle): Vector3
 	local height = if vehicle.Topper == "Turret" or vehicle.Topper == "Hose"
 		then 0.46
 		elseif vehicle.Topper == "Scoops" then 0.2
+		elseif vehicle.Topper == "LightBar" then 0.63
 		elseif vehicle.Topper == "Wing" or vehicle.Topper == "Bow" then 0.3
 		else 0.67
 	local back = if vehicle.Topper == "Turret"
 		then 0.06
 		elseif vehicle.Topper == "Hose" then 0.15
 		elseif vehicle.Topper == "Bow" then 0.36
+		elseif vehicle.Topper == "LightBar" then 0.06
 		else 0.2
 	return Vector3.new(0, vehicle.Size.Y * height, vehicle.Size.Z * back)
 end
@@ -369,6 +407,8 @@ local function addTopper(model: Model, pivot: BasePart, vehicle: VehicleCatalog.
 		addWing(model, pivot, vehicle)
 	elseif vehicle.Topper == "Bow" then
 		addBow(model, pivot, vehicle)
+	elseif vehicle.Topper == "LightBar" then
+		addLightBar(model, pivot)
 	else
 		addPart(model, pivot, CFrame.new(0, 0.3, 0.6), Vector3.new(5.4, 0.6, 5.4), WAFFLE_COLOR)
 		addScoop(model, pivot, Vector3.new(0, 1.3, 0.6), 5.4, 1.8, VANILLA_COLOR)
@@ -1104,6 +1144,80 @@ local function addCabrioletBody(model: Model, pivot: BasePart, vehicle: VehicleC
 	addPart(model, pivot, bloom, Vector3.new(0.5, 0.5, 0.36), GOLD_COLOR)
 end
 
+-- A square sedan: a dark hood and trunk, pale doors with a gold star, and a push
+-- bar in front.
+local function addCruiserBody(model: Model, pivot: BasePart, vehicle: VehicleCatalog.Vehicle)
+	local size = vehicle.Size
+	local paint = vehicle.BodyColor
+	local trim = vehicle.TrimColor
+	local function add(offset: Vector3, partSize: Vector3, color: Color3, material: Enum.Material?)
+		addPart(model, pivot, CFrame.new(offset * size), partSize * size, color, material)
+	end
+	add(Vector3.new(0, -0.16, 0), Vector3.new(0.98, 0.5, 1), paint)
+	add(Vector3.new(0, -0.44, 0), Vector3.new(1.01, 0.07, 1.01), DARK_METAL)
+	-- The hood and the trunk step down from the cabin.
+	add(Vector3.new(0, 0.12, -0.35), Vector3.new(0.86, 0.1, 0.27), paint)
+	add(Vector3.new(0, 0.13, 0.4), Vector3.new(0.88, 0.12, 0.18), paint)
+	add(Vector3.new(0, 0.18, -0.35), Vector3.new(0.12, 0.04, 0.24), trim)
+	add(Vector3.new(0, 0.13, 0.08), Vector3.new(0.96, 0.14, 0.5), trim)
+	-- The cabin: glass all around under a pale roof.
+	add(Vector3.new(0, 0.38, 0.09), Vector3.new(0.84, 0.36, 0.36), GLASS_COLOR, Enum.Material.Glass)
+	addWindshield(
+		model,
+		pivot,
+		Vector3.new(0, 0.2, -0.16) * size,
+		Vector3.new(0.88, 0.36, 0.14) * size,
+		trim
+	)
+	addWedge(
+		model,
+		pivot,
+		CFrame.new(Vector3.new(0, 0.36, 0.315) * size) * CFrame.Angles(0, math.pi, 0),
+		Vector3.new(0.86, 0.34, 0.1) * size,
+		trim
+	)
+	add(Vector3.new(0, 0.59, 0.07), Vector3.new(0.9, 0.07, 0.4), trim)
+	for _, side in { -1, 1 } do
+		add(Vector3.new(side * 0.43, 0.38, 0.08), Vector3.new(0.04, 0.38, 0.03), trim)
+		add(Vector3.new(side * 0.43, 0.38, 0.26), Vector3.new(0.04, 0.38, 0.04), trim)
+		-- The pale doors, split by a dark seam.
+		add(Vector3.new(side * 0.49, -0.1, 0.07), Vector3.new(0.03, 0.4, 0.38), trim)
+		add(Vector3.new(side * 0.5, -0.1, 0.09), Vector3.new(0.02, 0.4, 0.008), DARK_METAL)
+		for _, z in { 0.05, 0.23 } do
+			add(
+				Vector3.new(side * 0.51, 0.04, z),
+				Vector3.new(0.02, 0.035, 0.05),
+				CHROME,
+				Enum.Material.Metal
+			)
+		end
+		-- Two squares, one turned, make the star.
+		for turn = 0, 1 do
+			addPart(
+				model,
+				pivot,
+				CFrame.new(Vector3.new(side * 0.512, -0.13, -0.02) * size)
+					* CFrame.Angles(turn * math.pi / 4, 0, 0),
+				Vector3.new(0.14, 0.95, 0.95),
+				GOLD_COLOR
+			)
+		end
+		add(Vector3.new(side * 0.49, 0.26, -0.13), Vector3.new(0.1, 0.09, 0.03), paint)
+		add(
+			Vector3.new(side * 0.17, -0.2, -0.555),
+			Vector3.new(0.05, 0.4, 0.03),
+			DARK_METAL,
+			Enum.Material.Metal
+		)
+	end
+	add(
+		Vector3.new(0, -0.36, -0.56),
+		Vector3.new(0.56, 0.08, 0.03),
+		DARK_METAL,
+		Enum.Material.Metal
+	)
+end
+
 const BODIES: { [VehicleCatalog.BodyStyle]: (Model, BasePart, VehicleCatalog.Vehicle) -> () } = {
 	Van = addVanBody,
 	Buggy = addBuggyBody,
@@ -1112,6 +1226,7 @@ const BODIES: { [VehicleCatalog.BodyStyle]: (Model, BasePart, VehicleCatalog.Veh
 	FireEngine = addFireEngineBody,
 	Roadster = addRoadsterBody,
 	Cabriolet = addCabrioletBody,
+	Cruiser = addCruiserBody,
 }
 
 local function addBody(model: Model, pivot: BasePart, vehicle: VehicleCatalog.Vehicle)
