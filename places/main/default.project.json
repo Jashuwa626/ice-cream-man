@@ -13,6 +13,9 @@
       "Packages": {
         "$path": "../../roblox_packages"
       },
+      "BossModels": {
+        "$path": { "optional": "assets/BossModels.rbxm" }
+      },
       "PetModels": {
         "$path": { "optional": "assets/PetModels.rbxm" }
       },

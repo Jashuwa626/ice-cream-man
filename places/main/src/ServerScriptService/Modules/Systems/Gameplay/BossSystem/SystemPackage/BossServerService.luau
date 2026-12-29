@@ -22,6 +22,8 @@ export type Arena = {
 	Center: Vector3, -- of the floor
 	HalfWidth: number,
 	HalfDepth: number,
+	-- Balls that stop rockets, when the boss is not three scoops: height, and width.
+	Body: { Vector2 }?,
 	-- Everybody the boss can see on the floor.
 	GetVictims: () -> { Victim },
 	-- A fallen cone breaks instead of standing where this says it can't.
@@ -268,7 +270,8 @@ function Module:Wake(newArena: Arena, name: string, runners: number)
 	state:SetAttribute("BossName", name)
 	state:SetAttribute("BossMaxHealth", startingHealth)
 	state:SetAttribute("BossHealth", startingHealth)
-	for _, size in BODY do
+	local body: { Vector2 } = newArena.Body or BODY
+	for _, size in body do
 		local ball = Shapes.block(
 			"BossBody",
 			Vector3.one * size.Y,

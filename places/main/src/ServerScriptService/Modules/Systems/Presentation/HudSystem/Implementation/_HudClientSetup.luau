@@ -41,6 +41,7 @@ const GREEN = Color3.fromRGB(90, 230, 120)
 const RED = Color3.fromRGB(235, 80, 90)
 
 const TOUCH_BUTTON_SIZE = UDim2.fromOffset(104, 60)
+const LAST_WORDS_HEIGHT = 62
 const CHOICE_BUTTON_SIZE = UDim2.fromOffset(176, 60)
 
 const ROUND_BOTTOM = 16
@@ -631,7 +632,12 @@ local function update(hud: Hud)
 	-- The boss's health bar goes above everything else.
 	local stage = state:GetAttribute("BossStage")
 	local hasBar = not isInTownNow() and (stage == "Fighting" or stage == "Falling")
-	hud.Top.Position = UDim2.new(0.5, 0, 0, if hasBar then BossBarView.Height + 8 else 8)
+	local below = if hasBar then BossBarView.Height + 8 else 8
+	-- Without the timer, the goal would sit on the boss's last words.
+	if stage == "Falling" then
+		below += LAST_WORDS_HEIGHT
+	end
+	hud.Top.Position = UDim2.new(0.5, 0, 0, below)
 	hud.Goal.Text = getGoalText(phase, isDriving, isRunner)
 	-- In the hub the ring's own sign does the talking.
 	-- The guide says the same thing in more words.
