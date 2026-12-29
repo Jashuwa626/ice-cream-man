@@ -144,6 +144,7 @@ function Module:Place(kindName: string, position: Vector3, respawnSeconds: numbe
 	if display then
 		-- Scenes hide it by this.
 		display:AddTag("PickupDisplay")
+		display.Name = kindName .. "Display"
 	end
 	if display then
 		display:PivotTo(orb.CFrame)

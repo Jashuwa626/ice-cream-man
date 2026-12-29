@@ -58,11 +58,7 @@ const KNEE_SHARE = 0.6 -- how much knees and feet turn along with the hips
 local Module = {}
 
 local function getTurn(degrees: Vector3): CFrame
-	return CFrame.fromEulerAnglesYXZ(
-		math.rad(degrees.X),
-		math.rad(degrees.Y),
-		math.rad(degrees.Z)
-	)
+	return CFrame.fromEulerAnglesYXZ(math.rad(degrees.X), math.rad(degrees.Y), math.rad(degrees.Z))
 end
 
 local function slerp(from: Vector3, to: Vector3, share: number): Vector3
@@ -125,8 +121,7 @@ function Module.find(character: Model): Rig?
 			continue
 		end
 		if descendant:IsA("Motor6D") then
-			joints[descendant.Name] =
-				{ Motor = descendant, C0 = descendant.C0, C1 = descendant.C1 }
+			joints[descendant.Name] = { Motor = descendant, C0 = descendant.C0, C1 = descendant.C1 }
 		elseif descendant:IsA("AnimationConstraint") then
 			local from = descendant.Attachment0
 			local to = descendant.Attachment1
@@ -178,8 +173,7 @@ local function bend(
 		side = Vector3.zAxis - direction * direction.Z
 	end
 	side = side.Unit
-	local cosine = (first * first + distance * distance - second * second)
-		/ (2 * first * distance)
+	local cosine = (first * first + distance * distance - second * second) / (2 * first * distance)
 	local angle = math.acos(math.clamp(cosine, -1, 1))
 	local along = direction * math.cos(angle) + side * math.sin(angle)
 	local rest = (direction * distance - along * first).Unit

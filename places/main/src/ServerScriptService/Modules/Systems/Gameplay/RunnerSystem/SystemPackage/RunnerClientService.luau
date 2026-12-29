@@ -348,10 +348,12 @@ function Module:SetTriggerHeld(isHeld: boolean)
 			return
 		end
 		repeatedAt = os.clock()
-		releaseAction = if action == "ChargeRay"
-			then "FireRay"
-			elseif action == "DrawBow" or action == "WeaponBasic" then "WeaponBasic"
-			else nil
+		releaseAction = (
+			if action == "ChargeRay"
+				then "FireRay"
+				elseif action == "DrawBow" or action == "WeaponBasic" then "WeaponBasic"
+				else nil
+		) :: Action?
 		if action then
 			Module:Act(action :: Action)
 		end
@@ -362,7 +364,7 @@ function Module:SetTriggerHeld(isHeld: boolean)
 		releaseAction = nil
 		-- A swing already happened, and a bow or a ray gun goes off now.
 		if action == "FireRay" or Module:GetMainAction() == "DrawBow" then
-			Module:Act(action)
+			Module:Act(action :: Action)
 		end
 	end
 end

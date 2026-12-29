@@ -36,6 +36,9 @@ const TruckTuning = require(
 const VehicleServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleServerService"
 )
+const WeaponServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/WeaponSystem/SystemPackage/WeaponServerService"
+)
 
 -- X-ray only changes what a screen shows, and a bot has none.
 const USELESS_SKILLS = { "XrayScan" }
@@ -95,6 +98,15 @@ function Module:Init()
 		end,
 		Act = function(runner, action, direction)
 			RunnerServerService:Act(runner :: any, action, direction)
+		end,
+		Shoot = function(botRunner, direction)
+			local runner = botRunner :: any
+			if runner.Weapon then
+				WeaponServerService:AttackFreely(runner, direction)
+				return true
+			end
+			RunnerServerService:Act(runner, "FireRocket", direction)
+			return false
 		end,
 		UnstickTruck = function()
 			VehicleServerService:Unstick()

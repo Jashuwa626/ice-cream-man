@@ -78,7 +78,8 @@ local function onBlast(blast: RocketServerService.Blast)
 	local function isReached(part: BasePart): boolean
 		local offset = part.Position - blast.Position
 		local gap = (part:GetClosestPointOnSurface(blast.Position) - blast.Position).Magnitude
-		return gap <= blast.Power.Radius and RocketServerService:Raycast(blast.Position, offset) == nil
+		return gap <= blast.Power.Radius
+			and RocketServerService:Raycast(blast.Position, offset) == nil
 	end
 
 	local chassis = VehicleServerService:GetChassis()

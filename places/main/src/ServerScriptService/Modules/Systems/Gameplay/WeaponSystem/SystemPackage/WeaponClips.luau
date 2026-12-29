@@ -13,7 +13,7 @@ export type Clip = {
 	Seconds: number,
 	IsWholeBody: boolean, -- the legs join in even while running
 	Sounds: { { At: number, Name: string } },
-	HasTrail: boolean,
+	IsStrike: boolean, -- the aura burns harder
 }
 
 export type Stance = {
@@ -145,7 +145,11 @@ local function clip(
 	start: Pose,
 	seconds: number,
 	steps: { Step },
-	options: { IsWholeBody: boolean?, Sounds: { { At: number, Name: string } }?, IsQuiet: boolean? }?
+	options: {
+		IsWholeBody: boolean?,
+		Sounds: { { At: number, Name: string } }?,
+		IsQuiet: boolean?,
+	}?
 ): Clip
 	local settings = options or {} :: any
 	local keys: { Key } = {}
@@ -162,7 +166,7 @@ local function clip(
 		Seconds = seconds,
 		IsWholeBody = settings.IsWholeBody == true,
 		Sounds = settings.Sounds or {},
-		HasTrail = not settings.IsQuiet,
+		IsStrike = not settings.IsQuiet,
 	}
 end
 

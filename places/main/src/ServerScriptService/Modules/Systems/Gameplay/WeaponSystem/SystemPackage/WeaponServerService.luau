@@ -66,7 +66,12 @@ local function setDrawn(runner: Runner, drawnSince: number?)
 	runner.Character:SetAttribute("DrawnSince", drawnSince)
 end
 
-local function launch(runner: Runner, attack: WeaponCatalog.Attack, shot: WeaponCatalog.Shot, aim: Vector3)
+local function launch(
+	runner: Runner,
+	attack: WeaponCatalog.Attack,
+	shot: WeaponCatalog.Shot,
+	aim: Vector3
+)
 	if not runner.IsAlive or not runner.Root:IsDescendantOf(workspace) then
 		return
 	end

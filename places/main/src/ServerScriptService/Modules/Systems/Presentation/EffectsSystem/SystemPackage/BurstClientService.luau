@@ -6,6 +6,7 @@ const TweenService = game:GetService("TweenService")
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 
 const FONT = Enum.Font.FredokaOne
+const RAGE_FONT = Enum.Font.PermanentMarker
 const DOZE_SECONDS = 2.4
 const SAY_SECONDS = 2.6
 const SAY_RANGE = 170
@@ -13,6 +14,12 @@ const SMOKE = Color3.fromRGB(255, 255, 255)
 const SMOKE_SHADE = Color3.fromRGB(214, 220, 236)
 const SMOKE_PUFFS = 13
 const SMOKE_SECONDS = 0.85
+const HOT = Color3.fromRGB(255, 252, 226)
+const SOOT = Color3.fromRGB(150, 138, 152)
+const SPIKES = 11
+const FIRE_PUFFS = 16
+const EMBERS = 9
+const EXPLOSION_SECONDS = 0.95
 
 local Module = {}
 
@@ -54,6 +61,112 @@ function Module:Pop(position: Vector3, colors: { Color3 }, count: number, reach:
 				:Play()
 		end)
 	end
+end
+
+local function addSpikes(position: Vector3, color: Color3, reach: number)
+	for index = 1, SPIKES do
+		local direction = (random:NextUnitVector() + Vector3.yAxis * 0.35).Unit
+		local length = reach * random:NextNumber(0.9, 1.7)
+		local spike = Shapes.block(
+			"Spike",
+			Vector3.new(reach * 0.11, reach * 0.11, reach * 0.4),
+			CFrame.lookAlong(position + direction * reach * 0.3, direction),
+			if index % 3 == 0 then color else HOT,
+			{ Material = Enum.Material.Neon }
+		)
+		show(spike, 0.24)
+		TweenService:Create(spike, TweenInfo.new(0.22, Enum.EasingStyle.Quart), {
+			Size = Vector3.new(0.04, 0.04, length),
+			Position = position + direction * reach * 1.15,
+		}):Play()
+	end
+end
+
+-- Each ball of fire goes from white-hot through its color to soot.
+local function addFire(position: Vector3, colors: { Color3 }, reach: number)
+	for index = 1, FIRE_PUFFS do
+		local direction = (random:NextUnitVector() + Vector3.yAxis * 0.45).Unit
+		local size = reach * random:NextNumber(0.5, 0.85)
+		local seconds = EXPLOSION_SECONDS * random:NextNumber(0.75, 1)
+		local middle = position + direction * reach * random:NextNumber(0.25, 0.5)
+		local puff = Shapes.puff("Fire", Vector3.one * size * 0.4, CFrame.new(position), HOT)
+		show(puff, seconds)
+		TweenService:Create(puff, TweenInfo.new(0.14, Enum.EasingStyle.Back), {
+			Size = Vector3.one * size,
+			Position = middle,
+			Color = colors[index % #colors + 1],
+		}):Play()
+		task.delay(0.2, function()
+			TweenService
+				:Create(puff, TweenInfo.new(seconds * 0.35), { Color = SOOT, Transparency = 0.25 })
+				:Play()
+		end)
+		task.delay(seconds * 0.45, function()
+			TweenService:Create(puff, TweenInfo.new(seconds * 0.55, Enum.EasingStyle.Quad), {
+				Size = Vector3.one * size * 0.5,
+				Transparency = 1,
+				Position = middle + direction * reach * 0.3 + Vector3.yAxis * reach * 0.6,
+			}):Play()
+		end)
+	end
+end
+
+local function addEmbers(position: Vector3, color: Color3, reach: number)
+	for _ = 1, EMBERS do
+		local side = Vector3.new(random:NextNumber(-1, 1), 0, random:NextNumber(-1, 1)) * reach
+		local peak = position + side * 1.1 + Vector3.yAxis * reach * random:NextNumber(0.8, 1.6)
+		local ember = Shapes.block(
+			"Ember",
+			Vector3.new(0.35, 0.35, 0.9) * math.clamp(reach / 12, 0.6, 1.8),
+			CFrame.lookAt(position, peak),
+			color,
+			{ Material = Enum.Material.Neon }
+		)
+		show(ember, 0.95)
+		TweenService:Create(ember, TweenInfo.new(0.4, Enum.EasingStyle.Quad), {
+			CFrame = CFrame.lookAlong(peak, side - Vector3.yAxis),
+		}):Play()
+		task.delay(0.4, function()
+			local fall = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			TweenService:Create(ember, fall, {
+				Position = position + side * 1.8,
+				Size = Vector3.one * 0.05,
+			}):Play()
+		end)
+	end
+end
+
+--[[
+	Blows up the way anime does: a white flash with spikes of light, a ring that races
+	outward, and fat fire that cools into smoke. The first color is the main one.
+]]
+function Module:Explode(position: Vector3, colors: { Color3 }, reach: number)
+	local neon = { Material = Enum.Material.Neon }
+	local flash = Shapes.puff("Flash", Vector3.one * reach, CFrame.new(position), HOT, neon)
+	show(flash, 0.13)
+	TweenService:Create(flash, TweenInfo.new(0.12), { Size = Vector3.one * reach * 1.7 }):Play()
+	local wave = Shapes.puff(
+		"Shockwave",
+		Vector3.new(reach, reach * 0.12, reach),
+		CFrame.new(position),
+		HOT,
+		{ Material = Enum.Material.Neon, Transparency = 0.45 }
+	)
+	show(wave, 0.36)
+	TweenService:Create(wave, TweenInfo.new(0.35, Enum.EasingStyle.Quart), {
+		Size = Vector3.new(reach * 4.2, 0.1, reach * 4.2),
+		Transparency = 1,
+	}):Play()
+	addSpikes(position, colors[1], reach)
+	addFire(position, colors, reach)
+	addEmbers(position, colors[1], reach)
+end
+
+--[[
+	Flashes a small star of light where something got hit.
+]]
+function Module:Impact(position: Vector3, color: Color3, reach: number)
+	addSpikes(position, color, reach)
 end
 
 --[[
@@ -122,32 +235,37 @@ function Module:Confetti(position: Vector3, count: number)
 end
 
 --[[
-	Shows a comic-book word that springs up and fades.
+	Slams a word into the air, brushed like the title of an anime attack.
 ]]
 function Module:Word(position: Vector3, text: string, color: Color3, scale: number)
 	local anchor =
 		Shapes.block("Word", Vector3.one * 0.1, CFrame.new(position), color, { Transparency = 1 })
 	show(anchor, 1.3)
 	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromScale(1, 0.4)
+	billboard.Size = UDim2.fromScale(26 * scale, 9.3 * scale)
 	billboard.LightInfluence = 0
 	billboard.AlwaysOnTop = true
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = FONT
+	label.Font = RAGE_FONT
 	label.Text = text
 	label.TextScaled = true
-	label.TextColor3 = color
+	label.TextColor3 = Color3.new(1, 1, 1)
 	label.Rotation = random:NextNumber(-14, 14)
 	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 4
+	stroke.Thickness = 5
 	stroke.Color = Color3.fromRGB(52, 36, 48)
 	stroke.Parent = label
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
+	gradient.Rotation = 90
+	gradient.Parent = label
 	label.Parent = billboard
 	billboard.Parent = anchor
 
-	TweenService:Create(billboard, TweenInfo.new(0.35, Enum.EasingStyle.Elastic), {
+	-- It slams in from close up instead of growing out of nothing.
+	TweenService:Create(billboard, TweenInfo.new(0.16, Enum.EasingStyle.Back), {
 		Size = UDim2.fromScale(14 * scale, 5 * scale),
 		StudsOffset = Vector3.new(0, 4 * scale, 0),
 	}):Play()

@@ -21,6 +21,12 @@ const SettingsClientService = require(
 const ToyBuilder = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/ToyBuilder"
 )
+const WeaponCatalog = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/WeaponSystem/SystemPackage/WeaponCatalog"
+)
+const WeaponModelBuilder = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/WeaponSystem/SystemPackage/WeaponModelBuilder"
+)
 
 type ItemName = RunnerItems.ItemName
 type Press = { Item: ItemName, StartX: number }
@@ -29,6 +35,7 @@ export type Place = "Round" | "Town"
 
 -- A press that moves farther than this drags the slot instead of tapping it.
 const DRAG_DISTANCE = 14
+const WEAPON_VIEW = Vector3.new(-0.25, 0.1, -1).Unit
 const FIRST_KEY = Enum.KeyCode.One.Value
 
 local Module = {}
@@ -41,8 +48,17 @@ local press: Press? = nil
 local hasDragged = false
 local caption: TextLabel
 
+-- A weapon takes the rocket launcher's place.
+local function getWeapon(): WeaponCatalog.Weapon?
+	return WeaponCatalog.find(player:GetAttribute("WeaponId"))
+end
+
 local function buildPicture(item: RunnerItems.Item): Model?
 	if item.Name == "Launcher" then
+		local weapon = getWeapon()
+		if weapon then
+			return WeaponModelBuilder.buildDisplay(weapon.Id)
+		end
 		return ToyBuilder.buildLauncherDisplay()
 	elseif item.Name == "Banana" then
 		return ToyBuilder.buildBananaDisplay()
@@ -118,14 +134,29 @@ local function isPointer(input: InputObject): boolean
 		or input.UserInputType == Enum.UserInputType.Touch
 end
 
-local function addSlot(item: RunnerItems.Item, index: number, row: Frame)
-	local slot = HudView.createSlot(item.Name, index, row)
+local function drawPicture(item: RunnerItems.Item, slot: TextButton)
+	local old = slot:FindFirstChild("Picture")
+	if old then
+		old:Destroy()
+	end
 	local model = buildPicture(item)
 	if model then
-		local picture = ModelPicture.add(model, ToyBuilder.BestView, 1.05, slot)
+		local isWeapon = item.Name == "Launcher" and getWeapon() ~= nil
+		local view = if isWeapon then WEAPON_VIEW else ToyBuilder.BestView
+		local picture = ModelPicture.add(model, view, 1.05, slot)
 		picture.AnchorPoint = Vector2.new(0.5, 0.5)
 		picture.Position = UDim2.fromScale(0.5, 0.5)
 		picture.Size = UDim2.new(1, -14, 1, -14)
+	end
+end
+
+local function addSlot(item: RunnerItems.Item, index: number, row: Frame)
+	local slot = HudView.createSlot(item.Name, index, row)
+	drawPicture(item, slot)
+	if item.Name == "Launcher" then
+		player:GetAttributeChangedSignal("WeaponId"):Connect(function()
+			drawPicture(item, slot)
+		end)
 	end
 	slot.InputBegan:Connect(function(input: InputObject)
 		if isPointer(input) then
@@ -219,7 +250,8 @@ function Module.update(newPlace: Place)
 		slot.Count.Text = if isTown or name == "Launcher" then "" else tostring(count)
 		HudView.lightSlot(slot, name == held)
 		if name == held then
-			title = item.Title
+			local weapon = if name == "Launcher" then getWeapon() else nil
+			title = if weapon then weapon.Name else item.Title
 		end
 	end
 	caption.Text = title

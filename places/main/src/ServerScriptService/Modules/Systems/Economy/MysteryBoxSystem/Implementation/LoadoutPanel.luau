@@ -43,7 +43,7 @@ const CREAM = Color3.fromRGB(255, 250, 240)
 const FAINT = Color3.fromRGB(214, 202, 214)
 const GREEN = Color3.fromRGB(150, 240, 150)
 const GOLD = Color3.fromRGB(255, 205, 84)
-const SLOT_SIZE = Vector2.new(128, 112)
+const SLOT_SIZE = Vector2.new(105, 112)
 const SLOT_GAP = 10
 const SLOTS_FROM = Vector2.new(20, 66)
 const CARD_SIZE = Vector2.new(158, 146)
@@ -53,6 +53,7 @@ const SLOTS: { Slot } = {
 	{ Kind = "Truck", ShopTab = "Trucks" },
 	{ Kind = "Pet", ShopTab = "Pets" },
 	{ Kind = "Gadget", ShopTab = "Gear" },
+	{ Kind = "Weapon", ShopTab = "Weapons" },
 	{ Kind = "Suit", ShopTab = "Gear" },
 	{ Kind = "Move", ShopTab = "Gear" },
 }
@@ -230,8 +231,8 @@ local function refreshSlot(slot: Slot, view: SlotView)
 	end
 	if item then
 		local picture = ItemCard.addPicture(item, view.Button)
-		picture.Position = UDim2.fromOffset(24, 20)
-		picture.Size = UDim2.fromOffset(SLOT_SIZE.X - 48, SLOT_SIZE.Y - 44)
+		picture.Position = UDim2.fromOffset(14, 20)
+		picture.Size = UDim2.fromOffset(SLOT_SIZE.X - 28, SLOT_SIZE.Y - 44)
 		view.Picture = picture
 	end
 end

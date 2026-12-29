@@ -40,6 +40,8 @@ export type BotWorld = {
 	FindPickup: (kind: string, from: Vector3) -> Vector3?,
 	IsPowered: (runner: BotRunner) -> boolean,
 	Act: (runner: BotRunner, action: string, direction: Vector3) -> (),
+	-- Uses whatever is in its hands. Returns whether that is faster than a launcher.
+	Shoot: (runner: BotRunner, direction: Vector3) -> boolean,
 	-- The ground under every trip wire, which runs along its X axis.
 	GetMines: () -> { CFrame },
 	-- Sets a truck that is stuck back on the road beside it.
@@ -120,6 +122,8 @@ const ROCKET_RANGE = 330
 -- says it shoots, since ending the game is the point.
 const CLOSE_RANGE = 75
 const HURT_SHARE = 0.55 -- of full health, to go for a pack in the arena
+-- What is left of the wait between shots with a weapon that attacks more often.
+const QUICK_WAIT_SHARE = 0.35
 const HUNT_FIRE_SHARE = 1.2
 -- How often a shot goes at a truck nearby instead of at the boss.
 const BOSS_TRUCK_SHARE = 0.15
@@ -544,7 +548,7 @@ local function walkRoad(bot: Bot, goal: Vector3)
 	walkTo(bot, if around == goalOnHill then goal else HillLayout.toWorld(around.X, 3, around.Z))
 end
 
-local function shootAt(bot: Bot, target: Vector3, velocity: Vector3)
+local function shootAt(bot: Bot, target: Vector3, velocity: Vector3): boolean
 	assert(botWorld, "SetWorld must run first")
 	local eyes = bot.Runner.Root.Position + Vector3.yAxis * 2
 	local offset = target - eyes
@@ -556,7 +560,7 @@ local function shootAt(bot: Bot, target: Vector3, velocity: Vector3)
 		0
 	)
 	local aim = CFrame.lookAlong(Vector3.zero, offset + lead) * wobble
-	botWorld.Act(bot.Runner, "FireRocket", aim.LookVector)
+	return botWorld.Shoot(bot.Runner, aim.LookVector)
 end
 
 -- Whether a bot thinks of shooting the truck right now.
@@ -586,15 +590,17 @@ local function shootBoss(bot: Bot)
 	if now < bot.FiresAt then
 		return
 	end
-	local wait = bot.Skill.BossFireSeconds
-	bot.FiresAt = now + random:NextNumber(wait.Min, wait.Max)
 	local chassis = botWorld.GetChassis()
 	local isTruckNear = chassis and (chassis.Position - root.Position).Magnitude < CLOSE_RANGE
+	local isQuick = false
 	if chassis and isTruckNear and random:NextNumber() < BOSS_TRUCK_SHARE then
-		shootAt(bot, chassis.Position, chassis.AssemblyLinearVelocity)
+		isQuick = shootAt(bot, chassis.Position, chassis.AssemblyLinearVelocity)
 	else
-		shootAt(bot, HillLayout.BossPosition, Vector3.zero)
+		isQuick = shootAt(bot, HillLayout.BossPosition, Vector3.zero)
 	end
+	local wait = bot.Skill.BossFireSeconds
+	local share = if isQuick then QUICK_WAIT_SHARE else 1
+	bot.FiresAt = now + random:NextNumber(wait.Min, wait.Max) * share
 end
 
 -- Out of the way of a truck that is coming: into a haven when one is close, or

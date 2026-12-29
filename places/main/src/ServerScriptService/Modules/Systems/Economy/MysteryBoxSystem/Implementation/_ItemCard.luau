@@ -15,6 +15,9 @@ const SuitBuilder = require(
 const ToyBuilder = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/ToyBuilder"
 )
+const WeaponModelBuilder = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/WeaponSystem/SystemPackage/WeaponModelBuilder"
+)
 
 type Item = LoadoutCatalog.Item
 
@@ -39,6 +42,8 @@ local function buildModel(item: Item): Model?
 		return ToyBuilder.buildDisplay(item.Id)
 	elseif item.Kind == "Suit" then
 		return SuitBuilder.buildDisplay()
+	elseif item.Kind == "Weapon" then
+		return WeaponModelBuilder.buildDisplay(item.Id)
 	end
 	if item.Kind == "Truck" then
 		local hub = workspace:FindFirstChild("Hub")

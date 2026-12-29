@@ -114,8 +114,7 @@ end
 	standing still has a chance.
 ]]
 function Module.getDamageShare(startedWith: number, alive: number): number
-	return Module.getHealth(startedWith, 1)
-		/ Module.getHealth(math.clamp(alive, 1, startedWith), 1)
+	return Module.getHealth(startedWith, 1) / Module.getHealth(math.clamp(alive, 1, startedWith), 1)
 end
 
 --[[

@@ -143,7 +143,9 @@ local function place(rocket: Rocket)
 	if look then
 		local spin = if stuck then 0 else seconds * (look.SpinSpeed or 0)
 		local flip = if stuck then 0 else seconds * (look.FlipSpeed or 0)
-		look.Root.CFrame = frame * CFrame.Angles(0, 0, rocket.Roll + spin) * CFrame.Angles(flip, 0, 0)
+		look.Root.CFrame = frame
+			* CFrame.Angles(0, 0, rocket.Roll + spin)
+			* CFrame.Angles(flip, 0, 0)
 		return
 	end
 	frame *= CFrame.Angles(0, 0, seconds * 9)

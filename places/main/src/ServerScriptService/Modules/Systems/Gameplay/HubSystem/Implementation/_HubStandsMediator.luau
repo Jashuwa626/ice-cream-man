@@ -26,9 +26,13 @@ const VehicleModelBuilder = require(
 const WalletTypes = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/WalletSystem/SystemPackage/WalletTypes"
 )
+const WeaponModelBuilder = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/WeaponSystem/SystemPackage/WeaponModelBuilder"
+)
 
 const TRUCK_SCALE = 0.75
 const GADGET_SCALE = 1.7
+const WEAPON_SCALE = 0.95
 const GOLD = Color3.fromRGB(178, 140, 74)
 const SHOWCASE_SHIRT = Color3.fromRGB(84, 112, 128)
 const SHOWCASE_PANTS = Color3.fromRGB(54, 58, 70)
@@ -121,6 +125,14 @@ local function addItemStand(item: LoadoutCatalog.Item, position: Vector3, folder
 		suit:PivotTo(CFrame.lookAlong(position + Vector3.yAxis * (STAND_TOP + 3.4), toWalk))
 		suit.Parent = folder
 	end
+	if item.Kind == "Weapon" then
+		local weapon = WeaponModelBuilder.buildDisplay(item.Id)
+		weapon:ScaleTo(WEAPON_SCALE)
+		weapon:PivotTo(
+			CFrame.lookAlong(position + Vector3.yAxis * (STAND_TOP + 3.4), Vector3.zAxis)
+		)
+		weapon.Parent = folder
+	end
 	if item.Kind == "Gadget" then
 		local toy = ToyBuilder.buildDisplay(item.Id)
 		if toy then
@@ -184,12 +196,13 @@ function Module:Start()
 			addTruckStand(vehicle, position, folder)
 		end
 	end
-	local used = { Pet = 0, Gadget = 0, Move = 0, Suit = 0, Truck = 0 }
+	local used = { Pet = 0, Gadget = 0, Move = 0, Suit = 0, Weapon = 0, Truck = 0 }
 	local standsByKind = {
 		Pet = HubLayout.PetStands,
 		Gadget = HubLayout.GadgetStands,
 		Move = HubLayout.MoveStands,
 		Suit = HubLayout.SuitStands,
+		Weapon = HubLayout.WeaponStands,
 		Truck = HubLayout.TruckStands,
 	}
 	for _, item in LoadoutCatalog.Items do
