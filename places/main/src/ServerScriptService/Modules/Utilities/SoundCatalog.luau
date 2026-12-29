@@ -1,5 +1,7 @@
 --!strict
 
+const ToyRegions = require("./ToyRegions")
+
 export type SoundEntry = {
 	Id: string,
 	Volume: number,
@@ -10,6 +12,21 @@ export type SoundEntry = {
 	RollOffMinDistance: number?, -- as loud as it gets within this many studs
 	RollOffMaxDistance: number?,
 }
+
+-- The game's own sounds, all in the one file that tools/sounds makes.
+const TOY_SOUNDS = "rbxassetid://81565624536938"
+
+local function toy(name: string, volume: number, farthest: number?, nearest: number?): SoundEntry
+	return {
+		Id = TOY_SOUNDS,
+		Volume = volume,
+		LowestSpeed = 0.94,
+		HighestSpeed = 1.08,
+		Region = ToyRegions[name],
+		RollOffMinDistance = nearest,
+		RollOffMaxDistance = farthest,
+	}
+end
 
 -- Pets are quiet and only carry a few steps, as if talking to themselves.
 local function pet(
@@ -29,132 +46,34 @@ local function pet(
 	}
 end
 
--- Every id is a Roblox upload or from its licensed Pro Sound Effects library.
+-- The other ids are Roblox uploads or from its licensed Pro Sound Effects library.
 const SOUNDS = {
-	Step = {
-		Id = "rbxassetid://9113536416",
-		Volume = 0.16,
-		LowestSpeed = 1.5,
-		HighestSpeed = 2.1,
-		Region = NumberRange.new(1, 1.28),
-		RollOffMaxDistance = 70,
-	},
-	Jump = {
-		Id = "rbxassetid://12222124",
-		Volume = 0.4,
-		LowestSpeed = 1.2,
-		HighestSpeed = 1.5,
-		RollOffMaxDistance = 110,
-	},
-	Land = {
-		Id = "rbxassetid://9117183955",
-		Volume = 0.5,
-		LowestSpeed = 0.7,
-		HighestSpeed = 0.9,
-		RollOffMaxDistance = 100,
-	},
-	Unsheath = { Id = "rbxassetid://12222225", Volume = 0.5, LowestSpeed = 1, HighestSpeed = 1.15 },
-	SwordSwing = {
-		Id = "rbxassetid://12222216",
-		Volume = 0.45,
-		LowestSpeed = 1,
-		HighestSpeed = 1.25,
-	},
-	SwordHeavy = {
-		Id = "rbxassetid://12222208",
-		Volume = 0.6,
-		LowestSpeed = 0.75,
-		HighestSpeed = 0.85,
-	},
-	SlashHit = { Id = "rbxassetid://12222216", Volume = 0.5, LowestSpeed = 1.5, HighestSpeed = 1.8 },
-	SlashHeavyHit = {
-		Id = "rbxassetid://12222208",
-		Volume = 0.8,
-		LowestSpeed = 0.55,
-		HighestSpeed = 0.65,
-	},
-	ChainThrow = {
-		Id = "rbxassetid://12222225",
-		Volume = 0.45,
-		LowestSpeed = 1.6,
-		HighestSpeed = 1.9,
-	},
-	BowDraw = { Id = "rbxassetid://12222225", Volume = 0.3, LowestSpeed = 0.6, HighestSpeed = 0.7 },
-	BowShot = { Id = "rbxassetid://12222200", Volume = 0.8, LowestSpeed = 1.3, HighestSpeed = 1.5 },
-	ArrowBoom = {
-		Id = "rbxassetid://12222084",
-		Volume = 0.6,
-		LowestSpeed = 1.1,
-		HighestSpeed = 1.3,
-	},
-	Pop = { Id = "rbxassetid://9117848644", Volume = 0.8, LowestSpeed = 0.9, HighestSpeed = 1.2 },
-	Squeak = {
-		Id = "rbxassetid://9125994773",
-		Volume = 0.8,
-		LowestSpeed = 0.85,
-		HighestSpeed = 1.15,
-	},
-	Squish = {
-		Id = "rbxassetid://9125994773",
-		Volume = 1.2,
-		LowestSpeed = 0.5,
-		HighestSpeed = 0.6,
-		RollOffMaxDistance = 450,
-	},
-	Bonk = { Id = "rbxassetid://9125994313", Volume = 1, LowestSpeed = 0.6, HighestSpeed = 0.75 },
-	Launch = {
-		Id = "rbxassetid://9119197913",
-		Volume = 0.8,
-		LowestSpeed = 1,
-		HighestSpeed = 1.1,
-		RollOffMaxDistance = 800,
-	},
-	Twinkle = {
-		Id = "rbxasset://sounds/electronicpingshort.wav",
-		Volume = 0.6,
-		LowestSpeed = 2.4,
-		HighestSpeed = 2.6,
-		RollOffMaxDistance = 2000,
-	},
-	Honk = {
-		Id = "rbxassetid://9119663310",
-		Volume = 0.8,
-		LowestSpeed = 1.45,
-		HighestSpeed = 1.6,
-		RollOffMaxDistance = 500,
-	},
-	Zap = { Id = "rbxassetid://12222106", Volume = 0.8, LowestSpeed = 1.5, HighestSpeed = 1.8 },
-	Dizzy = { Id = "rbxassetid://9119197913", Volume = 0.7, LowestSpeed = 0.6, HighestSpeed = 0.65 },
-	Bubble = { Id = "rbxassetid://9112872239", Volume = 1, LowestSpeed = 1, HighestSpeed = 1.2 },
-	Rustle = {
-		Id = "rbxassetid://9113536416",
-		Volume = 0.6,
-		LowestSpeed = 0.9,
-		HighestSpeed = 1.1,
-		Region = NumberRange.new(4, 5),
-		RollOffMaxDistance = 500,
-	},
-	Slip = {
-		Id = "rbxassetid://9125647550",
-		Volume = 1,
-		LowestSpeed = 0.95,
-		HighestSpeed = 1.1,
-		RollOffMaxDistance = 500,
-	},
-	Rocket = {
-		Id = "rbxassetid://12222084",
-		Volume = 0.6,
-		LowestSpeed = 0.95,
-		HighestSpeed = 1.05,
-		RollOffMaxDistance = 500,
-	},
-	Boom = {
-		Id = "rbxasset://sounds/collide.wav",
-		Volume = 1,
-		LowestSpeed = 0.4,
-		HighestSpeed = 0.5,
-		RollOffMaxDistance = 700,
-	},
+	Step = toy("Step", 0.09, 70),
+	Jump = toy("Jump", 0.14, 110),
+	Land = toy("Land", 0.27, 100),
+	Unsheath = toy("Unsheath", 0.4),
+	SwordSwing = toy("SwordSwing", 0.36),
+	SwordHeavy = toy("SwordHeavy", 0.6),
+	SlashHit = toy("SlashHit", 0.98),
+	SlashHeavyHit = toy("SlashHeavyHit", 0.9),
+	ChainThrow = toy("ChainThrow", 0.34),
+	BowDraw = toy("BowDraw", 0.22),
+	BowShot = toy("BowShot", 0.42),
+	ArrowBoom = toy("ArrowBoom", 0.66),
+	Pop = toy("Pop", 0.61),
+	Squeak = toy("Squeak", 0.17),
+	Squish = toy("Squish", 0.39, 450),
+	Bonk = toy("Bonk", 0.9),
+	Launch = toy("Launch", 0.49, 800),
+	Twinkle = toy("Twinkle", 0.29, 2000),
+	Honk = toy("Honk", 0.37, 500),
+	Zap = toy("Zap", 0.41),
+	Dizzy = toy("Dizzy", 0.19),
+	Bubble = toy("Bubble", 0.18),
+	Rustle = toy("Rustle", 0.29, 500),
+	Slip = toy("Slip", 0.36, 500),
+	Rocket = toy("Rocket", 0.59, 500),
+	Boom = toy("Boom", 0.87, 700),
 	-- Heard all over the map, so it stays a rumble in the distance.
 	Eruption = {
 		Id = "rbxassetid://9114206844",
@@ -244,54 +163,13 @@ const SOUNDS = {
 		Region = NumberRange.new(3, 9),
 		RollOffMaxDistance = 130,
 	},
-	HonkBuggy = {
-		Id = "rbxassetid://9119663310",
-		Volume = 0.7,
-		LowestSpeed = 1.9,
-		HighestSpeed = 2.05,
-		RollOffMaxDistance = 500,
-	},
-	HonkHauler = {
-		Id = "rbxassetid://9120287687",
-		Volume = 0.6,
-		LowestSpeed = 1.5,
-		HighestSpeed = 1.6,
-		RollOffMaxDistance = 500,
-	},
-	HonkTank = {
-		Id = "rbxassetid://9119663310",
-		Volume = 0.9,
-		LowestSpeed = 0.9,
-		HighestSpeed = 0.98,
-		RollOffMaxDistance = 500,
-	},
-	HonkFire = {
-		Id = "rbxassetid://9120287687",
-		Volume = 0.65,
-		LowestSpeed = 2.1,
-		HighestSpeed = 2.2,
-		RollOffMaxDistance = 500,
-	},
-	HonkRoadster = {
-		Id = "rbxassetid://9119663310",
-		Volume = 0.7,
-		LowestSpeed = 1.5,
-		HighestSpeed = 1.6,
-		RollOffMaxDistance = 500,
-	},
-	Crash = {
-		Id = "rbxasset://sounds/collide.wav",
-		Volume = 0.7,
-		LowestSpeed = 0.75,
-		HighestSpeed = 0.95,
-	},
-	CannonLoad = {
-		Id = "rbxassetid://9116259834",
-		Volume = 0.6,
-		LowestSpeed = 0.9,
-		HighestSpeed = 1,
-		RollOffMaxDistance = 180,
-	},
+	HonkBuggy = toy("HonkBuggy", 0.3, 500),
+	HonkHauler = toy("HonkHauler", 0.39, 500),
+	HonkTank = toy("HonkTank", 0.36, 500),
+	HonkFire = toy("HonkFire", 0.42, 500),
+	HonkRoadster = toy("HonkRoadster", 0.38, 500),
+	Crash = toy("Crash", 0.79),
+	CannonLoad = toy("CannonLoad", 0.36, 180),
 	-- Pitched well above the truck's jingle, which plays the same ping.
 	MineBeep = {
 		Id = "rbxasset://sounds/electronicpingshort.wav",
@@ -307,20 +185,8 @@ const SOUNDS = {
 		HighestSpeed = 3.2,
 		RollOffMaxDistance = 240,
 	},
-	MineLand = {
-		Id = "rbxassetid://9116259834",
-		Volume = 0.6,
-		LowestSpeed = 1.5,
-		HighestSpeed = 1.6,
-		RollOffMaxDistance = 220,
-	},
-	Pickup = {
-		Id = "rbxassetid://9113248672",
-		Volume = 0.6,
-		LowestSpeed = 1.2,
-		HighestSpeed = 1.35,
-		RollOffMaxDistance = 90,
-	},
+	MineLand = toy("MineLand", 0.31, 220),
+	Pickup = toy("Pickup", 0.17, 90),
 	Scan = {
 		Id = "rbxassetid://162670130",
 		Volume = 0.4,
@@ -328,47 +194,13 @@ const SOUNDS = {
 		HighestSpeed = 1.9,
 		Region = NumberRange.new(3, 5),
 	},
-	SuitBounce = {
-		Id = "rbxassetid://9113864076",
-		Volume = 1,
-		LowestSpeed = 0.7,
-		HighestSpeed = 0.8,
-		RollOffMaxDistance = 400,
-	},
-	SuitPop = {
-		Id = "rbxassetid://9117848644",
-		Volume = 1.2,
-		LowestSpeed = 0.55,
-		HighestSpeed = 0.65,
-		RollOffMaxDistance = 400,
-	},
-	Deflate = {
-		Id = "rbxassetid://9119522706",
-		Volume = 0.5,
-		LowestSpeed = 1.1,
-		HighestSpeed = 1.25,
-		RollOffMaxDistance = 200,
-	},
-	Inflate = {
-		Id = "rbxassetid://9119522706",
-		Volume = 0.35,
-		LowestSpeed = 1.4,
-		HighestSpeed = 1.5,
-	},
-	Roll = {
-		Id = "rbxassetid://12222200",
-		Volume = 0.6,
-		LowestSpeed = 0.75,
-		HighestSpeed = 0.9,
-		RollOffMaxDistance = 110,
-	},
-	Equip = {
-		Id = "rbxassetid://9113248672",
-		Volume = 0.35,
-		LowestSpeed = 1.15,
-		HighestSpeed = 1.3,
-	},
-	Tap = { Id = "rbxassetid://9117848644", Volume = 0.22, LowestSpeed = 1.5, HighestSpeed = 1.7 },
+	SuitBounce = toy("SuitBounce", 0.42, 400),
+	SuitPop = toy("SuitPop", 0.87, 400),
+	Deflate = toy("Deflate", 0.15, 200),
+	Inflate = toy("Inflate", 0.18),
+	Roll = toy("Roll", 0.21, 110),
+	Equip = toy("Equip", 0.15),
+	Tap = toy("Tap", 0.18),
 	PetSplat = pet(9113663566, 0.14, 1, 1.2), -- a slice of wet cake
 	PetBoing = pet(9113864076, 0.18, 0.95, 1.15),
 	PetCroak = pet(9113858402, 0.14, 1.25, 1.45),
@@ -415,20 +247,8 @@ const SOUNDS = {
 		RollOffMinDistance = 18,
 		RollOffMaxDistance = 230,
 	},
-	HonkCruiser = {
-		Id = "rbxassetid://9119663310",
-		Volume = 0.75,
-		LowestSpeed = 1.2,
-		HighestSpeed = 1.3,
-		RollOffMaxDistance = 500,
-	},
-	HonkCabriolet = {
-		Id = "rbxassetid://9119663310",
-		Volume = 0.65,
-		LowestSpeed = 2.25,
-		HighestSpeed = 2.4,
-		RollOffMaxDistance = 500,
-	},
+	HonkCruiser = toy("HonkCruiser", 0.3, 500),
+	HonkCabriolet = toy("HonkCabriolet", 0.26, 500),
 	PetSnore = {
 		Id = "rbxassetid://9113859538",
 		Volume = 0.1,
@@ -453,14 +273,7 @@ const SOUNDS = {
 		RollOffMinDistance = 40,
 		RollOffMaxDistance = 300,
 	},
-	ConeCrash = {
-		Id = "rbxassetid://9118617342",
-		Volume = 0.7,
-		LowestSpeed = 0.7,
-		HighestSpeed = 0.95,
-		RollOffMinDistance = 24,
-		RollOffMaxDistance = 260,
-	},
+	ConeCrash = toy("ConeCrash", 1.01, 260, 24),
 	Crowd = {
 		Id = "rbxassetid://9112766203",
 		Volume = 0.55,

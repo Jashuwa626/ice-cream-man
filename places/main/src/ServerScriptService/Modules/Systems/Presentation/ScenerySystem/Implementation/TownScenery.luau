@@ -1,6 +1,7 @@
 --!strict
 
 const ActorClientService = require("../SystemPackage/ActorClientService")
+const AmbientLife = require("./AmbientLife")
 const GroundCover = require("./GroundCover")
 const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
@@ -60,7 +61,6 @@ const ISLANDS: Landforms.Look = {
 	Seed = 31,
 	SeaZ = 130,
 }
-const CRICKETS = "rbxassetid://9112764558"
 const HOUSE_SPACING = 21
 const HOUSE_CLEARANCE = 11
 const HOUSES_PER_FRAME = 14
@@ -567,13 +567,6 @@ end
 ]]
 function Module.buildAsync(group: Group)
 	local crest = HillLayout.CrestPosition
-	local crickets = Instance.new("Sound")
-	crickets.SoundId = CRICKETS
-	crickets.Volume = 0.12
-	crickets.Looped = true
-	crickets.Parent = group.Folder
-	crickets:Play()
-
 	SeaScenery.add(group, SEA)
 	addMoonGlitter(group)
 	addWallLamps(group)
@@ -582,6 +575,7 @@ function Module.buildAsync(group: Group)
 	addWindmill(group, CFrame.lookAlong(HillLayout.toWorld(-128, -1, 250), Vector3.zAxis), 0.8, 0.6)
 	addStars(group)
 	addShootingStars(group)
+	AmbientLife.addCats(group)
 	addHarbor(group)
 	addCypresses(group)
 	addTownAsync(group)
