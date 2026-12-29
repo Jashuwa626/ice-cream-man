@@ -74,7 +74,7 @@ local function walk(goal: Goal, rig: Rig, studs: number, now: number)
 	goal.LeftFoot += getStep(turn + 0.5, stride, gait.Lift)
 	goal.Hips += Vector3.yAxis * (math.abs(swing) * gait.Bounce - gait.Bounce - 3)
 	-- Capes stream out behind.
-	goal.Flow += Vector3.new(0.22, 0, swing * 0.08)
+	goal.Flow += Vector3.new(-0.22, 0, swing * 0.08)
 	goal.Lean = Vector3.new(gait.Lean, swing * gait.Sway * 0.6, swing * gait.Sway)
 	goal.Nod = gait.Nod
 	goal.Haste = 22
@@ -141,7 +141,8 @@ local function flyOff(acting: Acting, rig: Rig, moment: Moment, marks: Marks)
 	local share = math.min(flight / BossRules.FlightSeconds, 1)
 	-- Fast off its seat, then easing out as it shrinks into the sky.
 	local eased = 1 - (1 - share) ^ 1.3
-	acting.Place = marks.Throne + Vector3.new(30, 380, -300) * eased
+	-- Steep, because the towers behind its castle would hide it.
+	acting.Place = marks.Throne + Vector3.new(30, 440, -50) * eased
 	acting.Spin = flight * 7
 	acting.IsGone = share >= 1
 end

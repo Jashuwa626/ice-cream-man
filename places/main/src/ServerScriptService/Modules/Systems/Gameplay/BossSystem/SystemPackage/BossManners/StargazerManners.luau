@@ -71,7 +71,7 @@ local Module: MannerKit.Manners = {
 		goal.Lean = Vector3.new(0.14 * lift, 0, math.sin(age * 46) * 0.015)
 		goal.Nod = 0.12
 		goal.Roar = lift
-		goal.Flow = Vector3.new(0.35, 0, math.sin(age * 9) * 0.3)
+		goal.Flow = Vector3.new(-0.35, 0, math.sin(age * 9) * 0.3)
 		goal.Haste = 18
 	end,
 	Weak = function(goal: Goal, rig: Rig, now: number)

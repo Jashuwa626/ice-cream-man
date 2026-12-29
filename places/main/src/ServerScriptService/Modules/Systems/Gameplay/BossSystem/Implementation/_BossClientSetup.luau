@@ -308,7 +308,9 @@ local function playEntranceAsync(look: BossTypes.Look)
 	SceneClientService:SetGuisShown(false)
 	task.delay(TITLE_AT, function()
 		if getStage() == "Entrance" then
-			BurnTitleClientService:ShowAsync(string.upper(look.Name), TITLE_SECONDS, isCalm())
+			-- string.upper only knows plain letters.
+			local title = string.gsub(string.upper(look.Name), "è", "È")
+			BurnTitleClientService:ShowAsync(title, TITLE_SECONDS, isCalm())
 		end
 	end)
 	ShotClientService:PlayAsync(getShots(look.Rig), isCalm())
@@ -694,6 +696,13 @@ function Module:Start()
 			end
 		end)
 		local alive = state:GetAttribute("RunnersAlive")
+		state:GetAttributeChangedSignal("Outcome"):Connect(function()
+			-- The ending plays on the same floor.
+			if state:GetAttribute("Outcome") then
+				lastAttack = nil
+				BossAttackEffects.clear()
+			end
+		end)
 		state:GetAttributeChangedSignal("RunnersAlive"):Connect(function()
 			local left = state:GetAttribute("RunnersAlive")
 			local isDown = typeof(left) == "number" and typeof(alive) == "number" and left < alive

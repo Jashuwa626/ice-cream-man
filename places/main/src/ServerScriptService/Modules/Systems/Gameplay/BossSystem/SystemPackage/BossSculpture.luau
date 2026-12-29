@@ -148,7 +148,10 @@ function Module.getBones(rig: Rig, goal: Goal): { [string]: CFrame }
 			* flow
 	end
 	if rig.Cape then
-		bones.Cape = chest * CFrame.new(rig.Cape) * flow
+		-- Its back is in the way ahead.
+		bones.Cape = chest
+			* CFrame.new(rig.Cape)
+			* CFrame.Angles(math.min(goal.Flow.X, 0), 0, goal.Flow.Z)
 	end
 	bones.Pelvis = pelvis
 	local thighs, shins, feet = {}, {}, {}

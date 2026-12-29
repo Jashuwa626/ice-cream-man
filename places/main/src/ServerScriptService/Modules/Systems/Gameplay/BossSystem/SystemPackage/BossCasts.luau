@@ -215,7 +215,7 @@ const CASTS: { [BossTypes.Cast]: Cast } = {
 		goal.Tilt *= 1 - hold
 		goal.Nod += 0.16 * hold
 		goal.Roar = math.max(goal.Roar, 0.3 * hold)
-		goal.Flow += Vector3.new(0.18, 0, math.sin(now * 3) * 0.2) * hold
+		goal.Flow += Vector3.new(-0.18, 0, math.sin(now * 3) * 0.2) * hold
 		goal.Haste = 10
 	end,
 }
