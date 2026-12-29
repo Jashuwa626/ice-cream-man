@@ -21,6 +21,7 @@ type Face = {
 	IsBlinking: boolean,
 	LitSide: number, -- of the siren lamps, and 0 for neither
 	SleepShare: number,
+	MouthSize: Vector3?, -- of the snoring mouth, before it moves
 	AwakeUntil: number,
 	SnoresAt: number,
 	SpeaksAt: number,
@@ -142,8 +143,9 @@ local function poseBody(face: Face, deltaTime: number)
 	local mouth = face.Model:FindFirstChild("MouthAsleep")
 	if mouth and mouth:IsA("BasePart") and face.IsAsleep then
 		local open = 1 + breath * 0.35
-		local size = face.Chassis.Size.X * 0.2
-		mouth.Size = Vector3.new(size * (0.75 + open * 0.25), size * 0.7 * open, mouth.Size.Z)
+		face.MouthSize = face.MouthSize or mouth.Size
+		local size = face.MouthSize :: Vector3
+		mouth.Size = Vector3.new(size.X * (0.75 + open * 0.25), size.Y * open, size.Z)
 	end
 end
 

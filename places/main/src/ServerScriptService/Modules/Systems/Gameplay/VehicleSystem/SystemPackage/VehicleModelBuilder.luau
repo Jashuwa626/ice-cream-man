@@ -2,6 +2,7 @@
 
 const Eyes = require("@game/ServerScriptService/Modules/Utilities/Eyes")
 const HoseRules = require("./HoseRules")
+const Sculpts = require("@game/ServerScriptService/Modules/Utilities/Sculpts")
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 const TreadPath = require("./TreadPath")
 const VehicleCatalog = require("./VehicleCatalog")
@@ -1244,7 +1245,80 @@ local function addBody(model: Model, pivot: BasePart, vehicle: VehicleCatalog.Ve
 	addTopper(model, topperPivot, vehicle)
 end
 
-local function addWheels(model: Model, chassis: Part, trimColor: Color3)
+-- What the pieces of a modeled vehicle are called here, for the code that moves them.
+const PIECES: { [string]: { Name: string, Side: number? }? } = {
+	EyeOpenL = { Name = "EyeOpen", Side = -1 },
+	EyeOpenR = { Name = "EyeOpen", Side = 1 },
+	EyeShutL = { Name = "EyeShut", Side = -1 },
+	EyeShutR = { Name = "EyeShut", Side = 1 },
+	LampL = { Name = "SirenLamp", Side = -1 },
+	LampR = { Name = "SirenLamp", Side = 1 },
+	Load = { Name = LOAD_NAME },
+}
+const ON_TOPPER = { Topper = true, LampL = true, LampR = true, Load = true }
+
+local function addSculptedBody(
+	model: Model,
+	pivot: BasePart,
+	vehicle: VehicleCatalog.Vehicle,
+	sculpt: Instance
+)
+	local topper = addPivot("TopperPivot", model, pivot, CFrame.new(getTopperSpot(vehicle)))
+	for _, piece in sculpt:GetChildren() do
+		if not piece:IsA("MeshPart") or piece.Name == "Wheel" then
+			continue
+		end
+		local holder = if ON_TOPPER[piece.Name] then topper else pivot
+		if piece.Name == "Hose" then
+			const offset = CFrame.new(HoseRules.Pivot - getTopperSpot(vehicle))
+			holder = addPivot("HosePivot", model, topper, offset, "Hose")
+		end
+		local part = Sculpts.addPiece(piece, pivot.CFrame, holder, model)
+		local role = PIECES[piece.Name]
+		if role then
+			part.Name = role.Name
+			part:SetAttribute("Side", role.Side)
+		end
+		if part.Name == "EyeShut" or part.Name == "MouthAsleep" then
+			part.Transparency = 1
+		end
+	end
+end
+
+local function addSpokes(model: Model, wheel: Part, side: number, trimColor: Color3)
+	local hubs = {
+		{ Share = 0.68, Color = CHROME },
+		{ Share = 0.52, Color = trimColor },
+		{ Share = 0.2, Color = DARK_METAL },
+	}
+	for layer, look in hubs do
+		local hub = Shapes.block(
+			"Hub",
+			Vector3.new(0.3, WHEEL_DIAMETER * look.Share, WHEEL_DIAMETER * look.Share),
+			wheel.CFrame * CFrame.new(side * (1 + layer * 0.08), 0, 0),
+			look.Color,
+			{ IsWelded = true }
+		)
+		hub.Shape = Enum.PartType.Cylinder
+		Shapes.weld(hub, wheel)
+		hub.Parent = model
+	end
+	-- Crossed spokes make the spin visible.
+	for spoke = 0, 1 do
+		local bar = Shapes.block(
+			"Hub",
+			Vector3.new(0.24, WHEEL_DIAMETER * 0.62, 0.42),
+			wheel.CFrame * CFrame.new(side * 1.2, 0, 0) * CFrame.Angles(spoke * math.pi / 2, 0, 0),
+			CHROME,
+			{ Material = Enum.Material.Metal, IsWelded = true }
+		)
+		Shapes.weld(bar, wheel)
+		bar.Parent = model
+	end
+end
+
+local function addWheels(model: Model, chassis: Part, trimColor: Color3, sculpt: Instance?)
+	local sculptedWheel = sculpt and sculpt:FindFirstChild("Wheel")
 	for index, offset in VehicleDriveModel.getWheelOffsets(chassis.Size) do
 		local side = math.sign(offset.X)
 		local axle = CFrame.new(
@@ -1260,37 +1334,14 @@ local function addWheels(model: Model, chassis: Part, trimColor: Color3)
 		)
 		wheel.Shape = Enum.PartType.Cylinder
 		addJoint("Axle", chassis, wheel, axle)
-		local hubs = {
-			{ Share = 0.68, Color = CHROME },
-			{ Share = 0.52, Color = trimColor },
-			{ Share = 0.2, Color = DARK_METAL },
-		}
-		for layer, look in hubs do
-			local hub = Shapes.block(
-				"Hub",
-				Vector3.new(0.3, WHEEL_DIAMETER * look.Share, WHEEL_DIAMETER * look.Share),
-				wheel.CFrame * CFrame.new(side * (1 + layer * 0.08), 0, 0),
-				look.Color,
-				{ IsWelded = true }
-			)
-			hub.Shape = Enum.PartType.Cylinder
-			Shapes.weld(hub, wheel)
-			hub.Parent = model
+		if sculptedWheel and sculptedWheel:IsA("MeshPart") then
+			-- Modeled for the left, facing out.
+			local turn = CFrame.Angles(0, if side == 1 then math.pi else 0, 0)
+			Sculpts.addPiece(sculptedWheel, wheel.CFrame * turn, wheel, model)
+		elseif not sculpt then
+			addSpokes(model, wheel, side, trimColor)
 		end
-		-- Crossed spokes make the spin visible.
-		for spoke = 0, 1 do
-			local bar = Shapes.block(
-				"Hub",
-				Vector3.new(0.24, WHEEL_DIAMETER * 0.62, 0.42),
-				wheel.CFrame
-					* CFrame.new(side * 1.2, 0, 0)
-					* CFrame.Angles(spoke * math.pi / 2, 0, 0),
-				CHROME,
-				{ Material = Enum.Material.Metal, IsWelded = true }
-			)
-			Shapes.weld(bar, wheel)
-			bar.Parent = model
-		end
+		wheel.Transparency = if sculpt then 1 else 0
 		wheel.Parent = model
 	end
 end
@@ -1384,8 +1435,14 @@ function Module.build(vehicle: VehicleCatalog.Vehicle, cframe: CFrame): Model
 	seat.Parent = model
 	Shapes.weld(seat, chassis)
 
-	addBody(model, addPivot("BodyPivot", model, chassis, CFrame.identity), vehicle)
-	addWheels(model, chassis, vehicle.TrimColor)
+	local bodyPivot = addPivot("BodyPivot", model, chassis, CFrame.identity)
+	local sculpt = Sculpts.get("VehicleModels", vehicle.Id)
+	if sculpt then
+		addSculptedBody(model, bodyPivot, vehicle, sculpt)
+	else
+		addBody(model, bodyPivot, vehicle)
+	end
+	addWheels(model, chassis, vehicle.TrimColor, sculpt)
 	if vehicle.HasTreads then
 		addTreads(model, chassis)
 	end
