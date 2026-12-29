@@ -1,8 +1,12 @@
 --!strict
 
+const GuiService = game:GetService("GuiService")
 const RunService = game:GetService("RunService")
 
 const ActorClientService = require("../SystemPackage/ActorClientService")
+const BurstClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Presentation/EffectsSystem/SystemPackage/BurstClientService"
+)
 const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
 )
@@ -38,7 +42,8 @@ const ROCK = {
 const SCORCHED = { Color3.fromRGB(116, 62, 48), Color3.fromRGB(98, 54, 46) }
 const MAGMA = Color3.fromRGB(255, 104, 28)
 const MAGMA_HOT = Color3.fromRGB(255, 188, 72)
-const SMOKE_DARK = Color3.fromRGB(58, 50, 54)
+const SMOKE_DARK = Color3.fromRGB(112, 98, 98)
+const SMOKE_THIN = Color3.fromRGB(150, 134, 130)
 const SMOKE_LIT = Color3.fromRGB(196, 96, 58)
 const SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 const FIRE = "rbxasset://textures/particles/fire_main.dds"
@@ -73,6 +78,16 @@ const BOMBS = 16
 const BOMB_GRAVITY = 46
 const BOMB_SECONDS = 9
 const REST_SECONDS = NumberRange.new(9, 15)
+
+-- Between eruptions, small rocks drift down on the burnt land around the camera.
+const RAIN_GAP = NumberRange.new(0.7, 1.5) -- seconds
+const RAIN_SECONDS = NumberRange.new(2.4, 3.2)
+const RAIN_SIZE = NumberRange.new(1.4, 2.8)
+const RAIN_HEIGHT = 150
+const RAIN_DRIFT = 90 -- studs a rock comes from the volcano's side
+const RAIN_AHEAD = NumberRange.new(50, 230) -- studs up the hill from the camera
+-- Studs off the edge of the road, so nobody takes one for something to dodge.
+const RAIN_OFF_ROAD = NumberRange.new(16, 90)
 
 --[[
 	The mountain behind the finish line, and its eruptions. They are a show:
@@ -214,21 +229,21 @@ local function addPlume(group: Group, scale: number): (Part, ParticleEmitter, Pa
 	smoke.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, SMOKE_LIT),
 		ColorSequenceKeypoint.new(0.22, SMOKE_DARK),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(92, 80, 82)),
+		ColorSequenceKeypoint.new(1, SMOKE_THIN),
 	})
 	smoke.Size = NumberSequence.new(44 * scale, 150 * scale)
 	smoke.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.5),
-		NumberSequenceKeypoint.new(0.12, 0.15),
-		NumberSequenceKeypoint.new(0.7, 0.45),
+		NumberSequenceKeypoint.new(0.12, 0.2),
+		NumberSequenceKeypoint.new(0.7, 0.55),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	smoke.Lifetime = NumberRange.new(9, 12)
 	smoke.Speed = NumberRange.new(24 * scale, 36 * scale)
 	smoke.SpreadAngle = Vector2.new(9, 9)
 	smoke.Acceleration = Vector3.new(4, 0.6, 1) * scale
-	smoke.LightInfluence = 0.6
-	smoke.Rate = 7
+	smoke.LightInfluence = 0.25
+	smoke.Rate = 9
 
 	local fountain = createEmitter(vent, FIRE)
 	fountain.Color = ColorSequence.new(MAGMA_HOT, MAGMA)
@@ -294,6 +309,77 @@ local function throwBomb(group: Group, random: Random)
 				* CFrame.Angles(seconds * spin, seconds * spin * 0.7, 0)
 		end
 	)
+end
+
+-- One small rock that falls beside the road with a glowing tail.
+local function dropEmber(group: Group, random: Random)
+	local eye = HillLayout.toHill(getEye())
+	local side = if random:NextNumber() < 0.5 then -1 else 1
+	local off = HillLayout.getRampWidth() / 2
+		+ random:NextNumber(RAIN_OFF_ROAD.Min, RAIN_OFF_ROAD.Max)
+	local ahead = eye.Z + random:NextNumber(RAIN_AHEAD.Min, RAIN_AHEAD.Max)
+	if ahead < 0 or ahead > HillLayout.RampLength then
+		return
+	end
+	local spot = HillLayout.toWorld(side * off, 0, ahead)
+	local hit = workspace:Raycast(spot + Vector3.yAxis * RAIN_HEIGHT, Vector3.yAxis * -300)
+	if not hit then
+		return
+	end
+	local landing = hit.Position
+	local start = landing + Vector3.new(0, RAIN_HEIGHT, -RAIN_DRIFT)
+	local size = random:NextNumber(RAIN_SIZE.Min, RAIN_SIZE.Max)
+	local fallSeconds = random:NextNumber(RAIN_SECONDS.Min, RAIN_SECONDS.Max)
+	local hasLanded = false
+	local function getSpot(share: number): Vector3
+		return Vector3.new(
+			start.X,
+			start.Y + (landing.Y - start.Y) * share * share,
+			start.Z + (landing.Z - start.Z) * share
+		)
+	end
+	ActorClientService:Add(
+		group.Folder,
+		{
+			{
+				Size = Vector3.new(size, size, size * 1.2),
+				Offset = CFrame.identity,
+				Color = MAGMA,
+				Shape = "Block",
+				Material = Enum.Material.Neon,
+			},
+			{
+				Size = Vector3.new(size * 0.4, size * 0.4, size * 4),
+				Offset = CFrame.new(0, 0, size * 2.4),
+				Color = MAGMA_HOT,
+				Shape = "Block",
+				Material = Enum.Material.Neon,
+			},
+		},
+		0,
+		function(seconds)
+			local share = seconds / fallSeconds
+			if share >= 1 then
+				if not hasLanded then
+					hasLanded = true
+					BurstClientService:Pop(landing, { MAGMA, SMOKE_DARK, SMOKE_DARK }, 5, size * 2)
+				end
+				return nil
+			end
+			return CFrame.lookAt(getSpot(share), getSpot(share + 0.02))
+		end
+	)
+end
+
+local function rainForeverAsync(group: Group)
+	local random = Random.new()
+	while SceneryClientService:IsOpen(group) do
+		local distance = (CENTER - getEye()).Magnitude
+		if distance < 2000 and not GuiService.ReducedMotionEnabled then
+			dropEmber(group, random)
+		end
+		task.wait(random:NextNumber(RAIN_GAP.Min, RAIN_GAP.Max))
+	end
 end
 
 -- Copies the upper cone and the finish arch in front of it, and keeps the copy
@@ -400,6 +486,7 @@ function Module.build(group: Group)
 	local farVent, farSmoke, farFountain = addPlume(group, COPY_SCALE)
 	addCopy(group, cone, farVent, { farSmoke, farFountain })
 	task.spawn(eruptForeverAsync, group, vent, { smoke, fountain, farSmoke, farFountain })
+	task.spawn(rainForeverAsync, group)
 end
 
 return Module
