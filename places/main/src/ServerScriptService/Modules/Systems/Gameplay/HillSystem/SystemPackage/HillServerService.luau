@@ -7,11 +7,13 @@ const CastleBuilder = require("./CastleBuilder")
 const CastleLooks = require("./CastleLooks")
 const ForestHavenBuilder = require("./ForestHavenBuilder")
 const HavenShell = require("./HavenShell")
+const HavenTreats = require("./HavenTreats")
 const HillCourse = require("./HillCourse")
 const HillLayout = require("./HillLayout")
 const HillTypes = require("./HillTypes")
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 const ShopBuilder = require("./ShopBuilder")
+const SundaeHavenBuilder = require("./SundaeHavenBuilder")
 const TownHavenBuilder = require("./TownHavenBuilder")
 const TownRoadBuilder = require("./TownRoadBuilder")
 const Trim = require("@game/ServerScriptService/Modules/Utilities/Trim")
@@ -55,6 +57,13 @@ const PEBBLES = {
 	Color3.fromRGB(150, 142, 138),
 	Color3.fromRGB(122, 112, 110),
 	Color3.fromRGB(186, 168, 146),
+}
+const SPRINKLES = {
+	Color3.fromRGB(240, 110, 150),
+	Color3.fromRGB(120, 210, 186),
+	Color3.fromRGB(250, 206, 96),
+	Color3.fromRGB(164, 136, 226),
+	Color3.fromRGB(104, 60, 50),
 }
 -- Tall enough for the driver's camera to fit under the sign.
 const FINISH_HEIGHT = 38
@@ -244,15 +253,18 @@ local function buildHaven(cubby: HillLayout.Cubby, theme: HillTheme)
 		VolcanoHavenBuilder.build(map :: Folder, cubby)
 	elseif theme.Style == "Town" then
 		TownHavenBuilder.build(map :: Folder, cubby)
+	elseif theme.Style == "IceCream" then
+		SundaeHavenBuilder.build(map :: Folder, cubby)
 	else
 		ShopBuilder.build(map :: Folder, cubby, theme)
 	end
+	HavenTreats.dress(map :: Folder, cubby, theme.Id, theme.Style)
 	local front = HillLayout.getShopFront(cubby)
 	addRunnerWall(
 		front * CFrame.new(0, HavenShell.WallHeight + RUNNER_WALL_HEIGHT / 2, 1),
 		Vector3.new(HillLayout.CubbyHalfLength * 2, RUNNER_WALL_HEIGHT, 2)
 	)
-	if isWild(theme) or theme.Style == "Town" then
+	if isWild(theme) or theme.Style == "Town" or theme.Style == "IceCream" then
 		wallClearing(cubby, front)
 	end
 	if not cubby.HasSecretRoom then
@@ -521,12 +533,16 @@ local function buildHedges(cubbies: { HillLayout.Cubby }, side: number, theme: H
 end
 
 -- The haven in the road. Octagonal, so a truck that clips it slides off.
-local function buildIsland()
+local function buildIsland(theme: HillTheme)
 	local island = HillLayout.getIsland()
 	if not island then
 		return
 	end
-	VolcanoHavenBuilder.buildIsland(map :: Folder, island)
+	if theme.Style == "IceCream" then
+		SundaeHavenBuilder.buildIsland(map :: Folder, island)
+	else
+		VolcanoHavenBuilder.buildIsland(map :: Folder, island)
+	end
 	for turn = 0, 1 do
 		local guard = Shapes.block(
 			"TruckGuard",
@@ -543,8 +559,10 @@ local function buildIsland()
 	end
 end
 
--- Tire ruts and pebbles. Nothing here collides, so it is only for the eye.
-local function dressDirtRoad(theme: HillTheme)
+-- Tire ruts and pebbles, or sauce and sprinkles. Nothing here collides, so it is
+-- only for the eye.
+local function dressRoad(theme: HillTheme)
+	local isSweet = theme.Style == "IceCream"
 	local random = Random.new(7)
 	local length = HillLayout.RampLength
 	local half = HillLayout.getRoadWidth() / 2
@@ -554,7 +572,8 @@ local function dressDirtRoad(theme: HillTheme)
 			local sway = math.sin(distance * 0.03) * 3
 			addChunk(
 				"Rut",
-				onSlope(side * 4.6 + sway, -0.02, distance),
+				onSlope(side * 4.6 + sway, -0.02, distance)
+					* CFrame.Angles(0, -math.atan(math.cos(distance * 0.03) * 0.09), 0),
 				Vector3.new(2, 0.1, 13),
 				theme.Curb
 			)
@@ -575,10 +594,14 @@ local function dressDirtRoad(theme: HillTheme)
 			"Pebble",
 			onSlope(across, size * 0.1, random:NextNumber(2, length - 2))
 				* CFrame.Angles(random:NextNumber(-0.4, 0.4), random:NextNumber(0, 6), 0),
-			Vector3.new(size * 1.3, size * 0.7, size),
+			if isSweet
+				then Vector3.new(size * 2.4, 0.4, 0.45)
+				else Vector3.new(size * 1.3, size * 0.7, size),
 			{
-				Color = PEBBLES[random:NextInteger(1, #PEBBLES)],
-				Material = Enum.Material.Slate,
+				Color = if isSweet
+					then SPRINKLES[random:NextInteger(1, #SPRINKLES)]
+					else PEBBLES[random:NextInteger(1, #PEBBLES)],
+				Material = if isSweet then Enum.Material.SmoothPlastic else Enum.Material.Slate,
 			}
 		)
 		pebble.CastShadow = false
@@ -742,8 +765,8 @@ local function buildRoad(theme: HillTheme)
 		addShoulder(side, width / 2 + LOT_DEPTH, SHOULDER_WIDTH - LOT_DEPTH, -4, length + 4, theme)
 	end
 
-	if theme.Style == "Forest" then
-		dressDirtRoad(theme)
+	if theme.Style == "Forest" or theme.Style == "IceCream" then
+		dressRoad(theme)
 	elseif theme.Style == "Volcano" then
 		VolcanoRoadBuilder.dress(map :: Folder)
 	elseif theme.Style == "Town" then
@@ -766,7 +789,7 @@ local function buildRoad(theme: HillTheme)
 	buildHedges(cubbies, -1, theme)
 	buildHedges(cubbies, 1, theme)
 	if #course.Obstacles > 0 then
-		buildIsland()
+		buildIsland(theme)
 	end
 end
 

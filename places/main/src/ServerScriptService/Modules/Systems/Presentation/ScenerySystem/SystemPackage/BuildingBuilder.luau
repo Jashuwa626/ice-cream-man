@@ -14,6 +14,7 @@ export type BuildingPlan = {
 	Accent: Color3,
 	Sign: string?,
 	Roof: "Flat" | "Tile" | "Gable",
+	Icing: Color3?, -- melts over the top of the front
 	WallMaterial: Enum.Material?, -- plaster unless told otherwise
 	-- A column of windows that leans out over the street.
 	HasBay: boolean?,
@@ -380,6 +381,15 @@ function Module.build(plan: BuildingPlan, parent: Instance)
 		end
 	end
 	addRoof(plan, model)
+	if plan.Icing and not plan.IsBackdrop then
+		Trim.icing(
+			model,
+			plan.Front * CFrame.new(0, getHeight(plan) - 0.4, -1.5),
+			plan.Width,
+			3.2,
+			plan.Icing
+		)
+	end
 	model.Parent = parent
 end
 

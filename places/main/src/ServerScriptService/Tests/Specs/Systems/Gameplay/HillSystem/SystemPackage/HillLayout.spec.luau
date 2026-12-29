@@ -13,7 +13,14 @@ const VehicleCatalog = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleCatalog"
 )
 
-const MAPS = { "StorybookForest", "SunnyPier", "SanFrancisco", "MountKaboom", "StarfallSteps" }
+const MAPS = {
+	"StorybookForest",
+	"SunnyPier",
+	"SanFrancisco",
+	"MountKaboom",
+	"StarfallSteps",
+	"SundaeSummit",
+}
 
 -- Goes through every haven of every map.
 local function forEachHaven(visit: (haven: HillLayout.Cubby, name: string) -> ())
@@ -53,7 +60,7 @@ describe("HillLayout", function()
 		local crowded = {}
 		local last: { [string]: number? } = {}
 		forEachHaven(function(haven, name)
-			local key = `{string.sub(name, 1, 5)} {haven.Side}`
+			local key = `{string.match(name, "%a+")} {haven.Side}`
 			local from = last[key]
 			if from and haven.Distance - HillLayout.CubbyHalfLength < from then
 				table.insert(crowded, name)
@@ -207,6 +214,7 @@ describe("HillLayout", function()
 			SanFrancisco = 2,
 			MountKaboom = 2,
 			StarfallSteps = 2,
+			SundaeSummit = 2,
 		})
 	end)
 

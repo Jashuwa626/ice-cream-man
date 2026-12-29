@@ -168,7 +168,7 @@ local function buildBaseCamp(kit: Kit)
 	for _, x in { -5.6, 5.6 } do
 		column(kit, 0.6, 11, CFrame.new(x, 5.5, 1), STEEL, Enum.Material.Metal)
 	end
-	addSign(kit, "KABOOM BASE CAMP", 9.6, 1, ORANGE)
+	addSign(kit, "KABOOM CUPCAKE CAMP", 9.6, 1, ORANGE)
 
 	-- The lab tent: sharp ridge, orange walls, and light coming out of it.
 	for _, lean in { -1, 1 } do
@@ -302,7 +302,7 @@ local function buildLavaTube(kit: Kit)
 	for index = 0, 5 do
 		rock(kit, Vector3.new(index % 3 * 7 - 7, 13.4, 7 + index // 3 * 7), Vector3.new(8, 4.6, 8))
 	end
-	addSign(kit, "THE LAVA TUBE", 10.4, -2.4, BASALT_DARK)
+	addSign(kit, "THE FUDGE TUBE", 10.4, -2.4, BASALT_DARK)
 end
 
 -- The face over the temple door, scowling at whoever drives by.
@@ -528,7 +528,7 @@ local function buildBones(kit: Kit)
 		BONE,
 		Enum.Material.Limestone
 	)
-	addSign(kit, "OLD BONES", 9.2, 0.2, TIMBER_DARK)
+	addSign(kit, "BONE-ANA SPLIT", 9.2, 0.2, TIMBER_DARK)
 end
 
 local function buildHotSpring(kit: Kit)
@@ -606,7 +606,7 @@ local function buildHotSpring(kit: Kit)
 		)
 	end
 	block(kit, Vector3.new(6.6, 0.9, 2.2), CFrame.new(0, 12.6, 0.8), BASALT_DARK)
-	addSign(kit, "HOT SPRING SPA", 9.4, 0.2, TIMBER_DARK)
+	addSign(kit, "HOT COCOA SPA", 9.4, 0.2, TIMBER_DARK)
 	for index = 0, 2 do
 		block(
 			kit,
@@ -733,7 +733,7 @@ local function buildForge(kit: Kit)
 		block(kit, Vector3.new(0.3, 2.6, 0.3), CFrame.new(x, 6.6, 16.4), TIMBER, Enum.Material.Wood)
 		block(kit, Vector3.new(1, 0.8, 0.8), CFrame.new(x, 5.2, 16.4), STEEL, Enum.Material.Metal)
 	end
-	addSign(kit, "THE MAGMA FORGE", 14.2, -0.2, RED)
+	addSign(kit, "THE CONE FORGE", 14.2, -0.2, RED)
 end
 
 local function addCrystal(kit: Kit, position: Vector3, lean: CFrame, height: number)
@@ -810,7 +810,7 @@ local function buildGeode(kit: Kit)
 		local glow = block(kit, Vector3.new(1.4, 0.4, 1.4), CFrame.new(x, 0.1, 11.6), CRYSTAL_LIGHT)
 		addLight(glow, CRYSTAL_LIGHT, 22)
 	end
-	addSign(kit, "CRYSTAL GEODE", 9.6, -4.2, Color3.fromRGB(74, 50, 106))
+	addSign(kit, "ROCK CANDY GEODE", 9.6, -4.2, Color3.fromRGB(74, 50, 106))
 end
 
 local function buildBunker(kit: Kit)
@@ -924,7 +924,7 @@ local function buildBunker(kit: Kit)
 		end
 	end
 	addLamp(kit, Vector3.new(0, 10.6, 9), Color3.fromRGB(255, 232, 186))
-	addSign(kit, "LAST CHANCE BUNKER", 10.8, -1, BASALT_DARK)
+	addSign(kit, "LAST GUMBALL BUNKER", 10.8, -1, BASALT_DARK)
 end
 
 type Haven = { Build: (kit: Kit) -> (), IsRoom: boolean }

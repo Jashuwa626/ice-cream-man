@@ -93,7 +93,13 @@ const HIGHEST_BLOCK = 70
 const QUAY_FROM = 84
 -- Lanterns hang over the top of the driver's camera, even where the wire sags.
 const WIRE_HEIGHT = 42
-const TREE_KINDS: { TreeBuilder.Kind } = { "Oak", "Birch", "Cypress" }
+const TREE_KINDS: { TreeBuilder.Kind } = { "Blossom", "Blossom", "Birch" }
+const ICING = {
+	Color3.fromRGB(250, 236, 214),
+	Color3.fromRGB(244, 172, 194),
+	Color3.fromRGB(128, 78, 60),
+	Color3.fromRGB(164, 214, 194),
+}
 
 local Module = {}
 
@@ -115,6 +121,7 @@ local function planBuilding(index: number, front: CFrame, width: number, isShop:
 		Sign = if isShop then pick(SIGNS, index) else nil,
 		Roof = if index % 4 == 1 then "Flat" else "Gable",
 		HasBay = index % 3 ~= 1,
+		Icing = pick(ICING, index),
 		WallMaterial = if index % 3 == 0 then Enum.Material.Brick else Enum.Material.WoodPlanks,
 	} :: BuildingBuilder.BuildingPlan
 end

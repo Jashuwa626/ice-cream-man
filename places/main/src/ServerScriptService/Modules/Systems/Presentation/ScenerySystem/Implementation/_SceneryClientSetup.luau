@@ -5,6 +5,8 @@ const CityScenery = require("./CityScenery")
 const ForestScenery = require("./ForestScenery")
 const HubScenery = require("./HubScenery")
 const SceneryClientService = require("../SystemPackage/SceneryClientService")
+const SummitScenery = require("./SummitScenery")
+const Sweets = require("./Sweets")
 const TownScenery = require("./TownScenery")
 const VolcanoScenery = require("./VolcanoScenery")
 
@@ -14,6 +16,7 @@ const BUILDERS: { [string]: ((group: SceneryClientService.Group) -> ())? } = {
 	SanFrancisco = CityScenery.buildAsync,
 	MountKaboom = VolcanoScenery.buildAsync,
 	StarfallSteps = TownScenery.buildAsync,
+	SundaeSummit = SummitScenery.buildAsync,
 }
 
 local Module = {}
@@ -45,6 +48,7 @@ local function onHillAdded(hill: Instance)
 	local build = if typeof(mapId) == "string" then BUILDERS[mapId] else nil
 	if build then
 		task.spawn(build, group)
+		task.spawn(Sweets.buildAsync, group, mapId :: string)
 	end
 end
 

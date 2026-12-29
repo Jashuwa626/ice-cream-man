@@ -110,7 +110,12 @@ const SUMMIT_CLEARANCE = 32
 const DUNE_CLEARANCE = 30
 const GROVE_KINDS: { TreeBuilder.Kind } = { "Palm" }
 const HILLSIDE_KINDS: { TreeBuilder.Kind } =
-	{ "Palm", "Palm", "Oak", "Oak", "Cypress", "Cypress", "Cypress" }
+	{ "Palm", "Palm", "Blossom", "Blossom", "Oak", "Cypress", "Cypress" }
+const ICING = {
+	Color3.fromRGB(255, 186, 140),
+	Color3.fromRGB(250, 238, 214),
+	Color3.fromRGB(244, 156, 176),
+}
 
 const OBSERVATORY: Landforms.Clearing = { Spot = Vector3.new(330, 0, -270), Reach = 62 }
 
@@ -133,6 +138,7 @@ local function planLot(index: number, front: CFrame, isShop: boolean): BuildingB
 		Accent = pick(ACCENTS, index * 3),
 		Sign = if isShop then pick(SIGNS, index) else nil,
 		Roof = if index % 5 < 2 then "Flat" else "Tile",
+		Icing = pick(ICING, index),
 	}
 end
 

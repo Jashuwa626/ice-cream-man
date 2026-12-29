@@ -50,6 +50,42 @@ function Module.strip(
 end
 
 --[[
+	Lets ice cream run down a wall from a line along its top: flat drips cut like
+	trim, some longer, each with a round end. The line's back faces the viewer.
+]]
+function Module.icing(parent: Instance, line: CFrame, width: number, longest: number, color: Color3)
+	local count = math.max(math.round(width / 3.6), 2)
+	local pitch = width / count
+	local function add(part: Part)
+		part.CastShadow = false
+		part.Parent = parent
+	end
+	add(Shapes.block("Icing", Vector3.new(width + 1, 1.1, 0.9), line, color))
+	for drip = 1, count do
+		local length = longest * (0.2 + (drip * 0.618 + 0.2) % 1 * 0.7)
+		local wide = pitch * 0.72
+		local foot = line * CFrame.new(-width / 2 + pitch * (drip - 0.5), -0.5, 0)
+		add(
+			Shapes.block(
+				"Icing",
+				Vector3.new(wide, length, 0.7),
+				foot * CFrame.new(0, -length / 2, 0),
+				color
+			)
+		)
+		add(
+			Shapes.column(
+				"Icing",
+				wide,
+				0.7,
+				foot * CFrame.new(0, -length, 0) * CFrame.Angles(math.pi / 2, 0, 0),
+				color
+			)
+		)
+	end
+end
+
+--[[
 	Crowns a wall with a molding that steps outward, over a row of teeth.
 ]]
 function Module.cornice(

@@ -38,6 +38,11 @@ const DAY: Look = {
 	Glare = 0.1,
 	Tint = Color3.fromRGB(255, 250, 242),
 }
+-- A day with candy floss along the horizon.
+const SWEET: Look = table.clone(DAY)
+SWEET.AirColor = Color3.fromRGB(246, 208, 226)
+SWEET.AirDecay = Color3.fromRGB(206, 160, 190)
+SWEET.Haze = 1.5
 -- A latitude at the pole is the only one that puts a low sun over the sea,
 -- behind the runners.
 const SUNSET: Look = {
@@ -99,12 +104,27 @@ const STARRY: Look = {
 	Tint = Color3.fromRGB(246, 246, 255),
 	Sky = "Starry",
 }
+-- Late light over the ice cream: a violet sky, and warm sun on the sweets.
+const DESSERT: Look = {
+	ClockTime = 16.7,
+	Latitude = 90,
+	Brightness = 2.3,
+	Ambient = Color3.fromRGB(118, 98, 126),
+	OutdoorAmbient = Color3.fromRGB(158, 138, 166),
+	AirColor = Color3.fromRGB(244, 178, 214),
+	AirDecay = Color3.fromRGB(136, 92, 168),
+	Density = 0.28,
+	Haze = 2,
+	Glare = 0.2,
+	Tint = Color3.fromRGB(255, 246, 248),
+}
 const MAP_LOOKS: { [string]: Look? } = {
-	StorybookForest = DAY,
+	StorybookForest = SWEET,
 	SunnyPier = SUNSET,
 	SanFrancisco = MORNING,
 	MountKaboom = ERUPTION,
 	StarfallSteps = STARRY,
+	SundaeSummit = DESSERT,
 }
 -- What castle grounds pull every map's look toward: a stormy, violet sky over ground
 -- as bright as the rest of the hill, so the castle and every attack stay easy to see.
