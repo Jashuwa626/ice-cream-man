@@ -274,6 +274,34 @@ function Module:Hold()
 	vehicle.Chassis.Anchored = true
 end
 
+-- Drivers pass through the ground, so one whose truck is gone would fall forever.
+local function standDriver(vehicle: ActiveVehicle, cframe: CFrame)
+	local character = vehicle.Driver.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local track = activeTrack
+	if not character or not humanoid or not track or not root or not root:IsA("BasePart") then
+		return
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { track.Ground }
+	local position = cframe.Position
+	if track.IsLost(position) then
+		position = track.GetRoadSpot(position, cframe.LookVector).Position
+	end
+	local hit = workspace:Raycast(position + Vector3.yAxis * 4, -Vector3.yAxis * 80, params)
+	local ground = if hit then hit.Position else position
+	local look = cframe.LookVector * Vector3.new(1, 0, 1)
+	root.Anchored = true
+	character:PivotTo(
+		CFrame.lookAlong(
+			ground + Vector3.yAxis * (humanoid.HipHeight + root.Size.Y / 2),
+			if look.Magnitude > 0.1 then look.Unit else -Vector3.zAxis
+		)
+	)
+end
+
 local function removeTruck()
 	local vehicle = active
 	active = nil
@@ -304,8 +332,10 @@ function Module:DamageArmor(amount: number): boolean
 		ReplicatedStorage.Remotes.Effect:FireAllClients("ArmorHit", vehicle.Chassis.Position)
 		return false
 	end
-	ReplicatedStorage.Remotes.Effect:FireAllClients("Explosion", vehicle.Chassis.Position)
+	const wreckage = vehicle.Chassis.CFrame
+	ReplicatedStorage.Remotes.Effect:FireAllClients("Explosion", wreckage.Position)
 	removeTruck()
+	standDriver(vehicle, wreckage)
 	return true
 end
 

@@ -289,7 +289,7 @@ Module.SundaeIsland = SUNDAE_ISLAND
 Module.SummitWidth = 160
 Module.SummitDepth = 150
 -- The ice cream runs along both sides of the arena, and wide between it and the
--- castle, where the boss stands.
+-- castle, where the boss has its throne.
 Module.MoatWidth = 14
 Module.MoatDepth = 44
 Module.MoatLevel = -3
@@ -307,8 +307,11 @@ Module.LauncherSpots = {
 }
 -- The Golden Scoop waits on the tallest tower until the boss is beaten.
 Module.ScoopPerch = Module.CrestPosition + Vector3.new(0, 116, -222)
-Module.BossPosition = Module.CrestPosition
-	+ Vector3.new(0, Module.MoatLevel, -Module.SummitDepth - 20)
+-- Where the boss waits for somebody to fight, and the foot of its throne.
+Module.BossMiddle = Module.CrestPosition - Vector3.zAxis * 98
+Module.ThronePosition = Module.CrestPosition + Vector3.new(0, 8, -Module.SummitDepth - 20)
+-- Halfway up a boss on its throne.
+Module.BossPosition = Module.ThronePosition + Vector3.yAxis * 32
 -- Studs from the middle of the arena to the pillars runners take cover behind, and
 -- from the crest.
 Module.PillarSpots = {

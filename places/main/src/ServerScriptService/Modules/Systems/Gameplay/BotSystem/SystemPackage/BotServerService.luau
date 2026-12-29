@@ -118,10 +118,10 @@ const ROCKET_RANGE = 330
 -- How near a hunting bot wants to get, and how much more often than its skill
 -- says it shoots, since ending the game is the point.
 const CLOSE_RANGE = 75
+const HURT_SHARE = 0.55 -- of full health, to go for a pack in the arena
 const HUNT_FIRE_SHARE = 1.2
 -- How often a shot goes at a truck nearby instead of at the boss.
 const BOSS_TRUCK_SHARE = 0.15
-const BOSS_AIM_HEIGHT = 30
 const DANGER_DISTANCE = 70
 const DANGER_SPEED = 14
 const COVER_DISTANCE = 26
@@ -584,7 +584,7 @@ local function shootBoss(bot: Bot)
 	if chassis and isTruckNear and random:NextNumber() < BOSS_TRUCK_SHARE then
 		shootAt(bot, chassis.Position, chassis.AssemblyLinearVelocity)
 	else
-		shootAt(bot, HillLayout.BossPosition + Vector3.yAxis * BOSS_AIM_HEIGHT, Vector3.zero)
+		shootAt(bot, HillLayout.BossPosition, Vector3.zero)
 	end
 end
 
@@ -637,7 +637,7 @@ local function fightBoss(bot: Bot, stage: string)
 	local runner = bot.Runner
 	local humanoid = runner.Humanoid
 	local position = runner.Root.Position
-	if stage == "Rising" then
+	if stage == "Entrance" then
 		humanoid:MoveTo(position)
 		return
 	elseif stage == "Falling" or stage == "Scoop" then
@@ -694,6 +694,12 @@ local function hunt(bot: Bot)
 		return
 	end
 	local stage = botWorld.GetBossStage()
+	local pack = botWorld.FindPickup("Heal", position)
+	local health = runner.Humanoid.Health / runner.Humanoid.MaxHealth
+	if stage and pack and hasCrossed and HillLayout.hasCrossed(pack) and health < HURT_SHARE then
+		walkTo(bot, pack)
+		return
+	end
 	if stage and hasCrossed then
 		fightBoss(bot, stage)
 		return

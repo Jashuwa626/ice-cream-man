@@ -166,6 +166,8 @@ end
 
 function Module:Start()
 	local function onPlayerAdded(player: Player)
+		-- Shift is the roll, and nobody needs a camera stuck behind them.
+		player.DevEnableMouseLock = false
 		if player:GetAttribute("Activity") == nil then
 			Module:SendToHubAsync(player)
 		end

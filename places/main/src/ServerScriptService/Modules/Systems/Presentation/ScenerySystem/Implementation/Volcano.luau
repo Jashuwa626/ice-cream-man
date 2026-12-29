@@ -306,7 +306,7 @@ local function addCopy(group: Group, cone: Folder, vent: Part, emitters: { Parti
 		end
 	end
 	local hill = workspace:FindFirstChild("Hill")
-	for _, part in if hill then hill:GetChildren() else {} do
+	for _, part in if hill then hill:GetDescendants() else {} do
 		local isFinish = string.sub(part.Name, 1, 6) == "Finish" or part.Name == "Trim"
 		if
 			isFinish

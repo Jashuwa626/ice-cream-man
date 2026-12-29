@@ -6,7 +6,19 @@ type Attack = BossTypes.Attack
 
 local Module = {}
 
-Module.RiseSeconds = 7
+-- Studs for each unit the bosses were sculpted in.
+Module.Scale = 0.55
+-- How high an ankle is off the ground, in those units.
+Module.AnkleHeight = 6
+
+Module.EntranceSeconds = 11
+Module.EmoteFrom = 2.2 -- seconds into the entrance
+Module.EmoteTo = 5.8
+Module.TurnedAt = 6.5
+Module.ArrivedAt = 9.3
+-- From the end of the entrance until the driver wins.
+Module.FightSeconds = 90
+Module.RestSeconds = 5 -- after each round of attacks
 Module.FallSeconds = 5
 -- After this long the prize goes to the nearest runner.
 Module.ScoopSeconds = 15
@@ -30,8 +42,21 @@ Module.SlamWidth = 11 -- of each crack
 Module.SlamDepth = 6 -- of the wave that runs along it
 Module.SlamDamage = 22
 
-const BASE_HEALTH = 10
-const HEALTH_PER_RUNNER = 11
+Module.SprayWarning = 1.5
+Module.SpraySeconds = 2.4 -- from the first drop to the last
+Module.SprayRadius = 4.5
+Module.SprayDamage = 14
+
+-- Long enough to walk out of the middle of a lane.
+Module.StripeWarning = 1.9
+Module.StripeGap = 1.6 -- until the lanes between them
+Module.StripeSeconds = 0.35
+Module.StripeDamage = 22
+
+-- A runner lands a rocket about every four seconds. So a full team wins in half a
+-- minute, and one who fights alone while the others climb still has time.
+const BASE_HEALTH = 6
+const HEALTH_PER_RUNNER = 4
 
 --[[
 	Returns how much health a boss gets against a number of runners, in rockets.
@@ -51,6 +76,46 @@ function Module.getRocketDamage(startedWith: number, alive: number, isGolden: bo
 end
 
 --[[
+	Returns how high the hips of a seated boss are over the foot of its throne, in the
+	units it was sculpted in.
+]]
+function Module.getSeat(rig: BossTypes.Rig): number
+	return rig.Leg / 2 + Module.AnkleHeight + 2
+end
+
+--[[
+	Returns when one of the drops of a spray lands.
+]]
+function Module.getDropTime(attack: Attack, drop: number): number
+	return attack.StartsAt
+		+ Module.SprayWarning
+		+ Module.SpraySeconds * (drop - 1) / math.max(#attack.Spots - 1, 1)
+end
+
+--[[
+	Returns the first and the second time stripes hit.
+]]
+function Module.getStripeTimes(attack: Attack): (number, number)
+	local first = attack.StartsAt + Module.StripeWarning
+	return first, first + Module.StripeGap
+end
+
+--[[
+	Returns how wide each lane is. Every other one is safe.
+]]
+function Module.getLaneWidth(attack: Attack): number
+	return math.abs(attack.Spots[2].X - attack.Spots[1].X) / 2
+end
+
+--[[
+	Whether a position is in one of the lanes that stripes hit first.
+]]
+function Module.isInLane(attack: Attack, position: Vector3): boolean
+	local lane = math.round((position.X - attack.Spots[1].X) / Module.getLaneWidth(attack))
+	return lane % 2 == 0
+end
+
+--[[
 	Returns when an attack is over.
 ]]
 function Module.getEnd(attack: Attack): number
@@ -58,6 +123,11 @@ function Module.getEnd(attack: Attack): number
 		return attack.StartsAt + Module.ConeWarning
 	elseif attack.Kind == "Beam" then
 		return attack.StartsAt + Module.BeamWarning + Module.BeamSeconds
+	elseif attack.Kind == "Spray" then
+		return attack.StartsAt + Module.SprayWarning + Module.SpraySeconds
+	elseif attack.Kind == "Stripes" then
+		local _, second = Module.getStripeTimes(attack)
+		return second + Module.StripeSeconds
 	end
 	return attack.StartsAt + Module.SlamWarning + Module.SlamReach / Module.SlamSpeed
 end
@@ -96,6 +166,9 @@ function Module.getPlaceOnCrack(attack: Attack, crack: number, position: Vector3
 end
 
 --[[
+	Whether a position is in one of the lanes that stripes hit first.
+]]
+--[[
 	Whether an attack hurts somebody between two moments.
 ]]
 function Module.isHit(attack: Attack, position: Vector3, from: number, to: number): boolean
@@ -116,6 +189,20 @@ function Module.isHit(attack: Attack, position: Vector3, from: number, to: numbe
 	elseif attack.Kind == "Beam" then
 		local spot = Module.getBeamSpot(attack, to)
 		return spot ~= nil and getGap(spot) < Module.BeamRadius
+	elseif attack.Kind == "Spray" then
+		for drop, spot in attack.Spots do
+			local landsAt = Module.getDropTime(attack, drop)
+			if landsAt > from and landsAt <= to and getGap(spot) < Module.SprayRadius then
+				return true
+			end
+		end
+		return false
+	elseif attack.Kind == "Stripes" then
+		local first, second = Module.getStripeTimes(attack)
+		local isFirst = to >= first and from < first + Module.StripeSeconds
+		local isSecond = to >= second and from < second + Module.StripeSeconds
+		local isInLane = Module.isInLane(attack, position)
+		return isFirst and isInLane or isSecond and not isInLane
 	end
 	local reach = Module.getSlamReach(attack, to)
 	if not reach then

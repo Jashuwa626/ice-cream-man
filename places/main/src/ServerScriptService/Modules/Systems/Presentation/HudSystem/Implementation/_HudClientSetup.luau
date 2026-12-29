@@ -267,7 +267,7 @@ local function connect(hud: Hud)
 	ReplicatedStorage.RoundState:GetAttributeChangedSignal("HuntLeader"):Connect(function()
 		local leader = ReplicatedStorage.RoundState:GetAttribute("HuntLeader")
 		if leader and not isInHub() then
-			showNews(`{leader} woke the boss up!`)
+			showNews(`{leader} reached the castle!`)
 		end
 	end)
 	ReplicatedStorage.RoundState:GetAttributeChangedSignal("Phase"):Connect(function()
@@ -394,6 +394,11 @@ local function getGoalText(phase: unknown, isDriving: boolean, isRunner: boolean
 		local truck = workspace:FindFirstChild("Truck")
 		if truck and truck:GetAttribute("IsAtDoor") then
 			return "Move on! No camping at the doors!"
+		end
+		local opensAt = state:GetAttribute("CastleOpensAt")
+		if typeof(opensAt) == "number" then
+			local left = math.max(math.ceil(opensAt - workspace:GetServerTimeNow()), 0)
+			return `The castle opens to you in {left}`
 		end
 		return if hunter
 			then "Protect the boss! Run them over!"
@@ -602,7 +607,9 @@ local function updateDriver(hud: Hud, isDriving: boolean, isLive: boolean)
 	hud.Honk.Text = if hasTouch then "Honk" else "Honk\n(H)"
 	local isQuiet = truck ~= nil and truck:GetAttribute("IsQuiet") == true
 	local quietText = if isQuiet then "Play music" else "Go quiet"
-	hud.Quiet.Visible = isDriving
+	-- The truck plays no tune while the boss has the music.
+	const hasBoss = ReplicatedStorage.RoundState:GetAttribute("BossStage") ~= nil
+	hud.Quiet.Visible = isDriving and not hasBoss
 	hud.Quiet.Text = if hasTouch then quietText else quietText .. "\n(T)"
 end
 

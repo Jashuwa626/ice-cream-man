@@ -16,6 +16,9 @@ const HillLayout = require(
 const HillServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillServerService"
 )
+const PickupServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/PickupSystem/SystemPackage/PickupServerService"
+)
 const RunnerServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/RunnerServerService"
 )
@@ -27,7 +30,19 @@ type Runner = RunnerServerService.Runner
 
 -- One attack at most hurts somebody this often.
 const HURT_COOLDOWN = 1.1
-const SAFE_AFTER_RISE = 1.5
+const SAFE_AFTER_ENTRANCE = 1.5
+-- Whoever is not armed yet gets this long before the truck can follow them in.
+const GATE_SECONDS = 8
+-- A health pack turns up this often, while fewer than two are waiting.
+const PACK_SECONDS = 18
+const MOST_PACKS = 2
+-- Studs across, and studs from the crest: in the open between the pillars.
+const PACK_SPOTS = {
+	Vector2.new(-60, -85),
+	Vector2.new(60, -85),
+	Vector2.new(-22, -58),
+	Vector2.new(22, -58),
+}
 const VICTORY_SHIELD_SECONDS = 60
 -- A truck this near knocks a fallen cone over.
 const CONE_SMASH_DISTANCE = 13
@@ -77,6 +92,29 @@ local function canStand(spot: Vector3): boolean
 		or ((chassis.Position - spot) * Vector3.new(1, 0, 1)).Magnitude > CONE_SMASH_DISTANCE
 end
 
+local function dropPacksAsync(startVersion: number)
+	local packs: { [Vector2]: BasePart? } = {}
+	while true do
+		task.wait(PACK_SECONDS)
+		if startVersion ~= version or BossServerService:GetStage() ~= "Fighting" then
+			return
+		end
+		local free: { Vector2 } = {}
+		for _, spot in PACK_SPOTS do
+			local pack = packs[spot]
+			if not pack or not PickupServerService:IsWaiting(pack) then
+				table.insert(free, spot)
+			end
+		end
+		if #PACK_SPOTS - #free < MOST_PACKS then
+			local spot = free[math.random(#free)]
+			local position = HillLayout.CrestPosition + Vector3.new(spot.X, 0, spot.Y)
+			packs[spot] = PickupServerService:Place("Heal", position)
+			ReplicatedStorage.Remotes.Effect:FireAllClients("Heal", position)
+		end
+	end
+end
+
 local function shieldEverybody(seconds: number)
 	for _, runner in RunnerServerService:GetAlive() do
 		RunnerServerService:Shield(runner, seconds)
@@ -84,8 +122,8 @@ local function shieldEverybody(seconds: number)
 end
 
 --[[
-	Wakes a map's boss up while everybody is held still, then opens the castle and
-	starts the fight.
+	Has a map's boss show off while everybody is held still, then starts the fight. The
+	castle opens to the truck a while later.
 ]]
 function Module.start(mapId: string)
 	local hill = workspace:FindFirstChild("Hill")
@@ -94,30 +132,44 @@ function Module.start(mapId: string)
 	end
 	version += 1
 	local boss = BossCatalog.get(mapId)
-	local isSculpted = ReplicatedStorage:FindFirstChild("BossModels") ~= nil
+	local body: { Vector2 } = {}
+	for _, ball in boss.Rig.Body do
+		table.insert(body, ball * BossRules.Scale)
+	end
 	local startVersion = version
 	table.clear(hurtAt)
-	shieldEverybody(BossRules.RiseSeconds + SAFE_AFTER_RISE)
+	shieldEverybody(BossRules.EntranceSeconds + SAFE_AFTER_ENTRANCE)
 	RunnerServerService:SetPlayersFrozen(true)
 	VehicleServerService:Hold()
 	BossServerService:Wake({
 		Map = hill,
-		Boss = HillLayout.BossPosition,
+		Boss = HillLayout.ThronePosition
+			+ Vector3.yAxis * BossRules.getSeat(boss.Rig) * BossRules.Scale,
 		Center = HillLayout.CrestPosition - Vector3.zAxis * HillLayout.SummitDepth / 2,
 		HalfWidth = HillLayout.SummitWidth / 2,
 		HalfDepth = HillLayout.SummitDepth / 2,
-		Body = if isSculpted then boss.Rig.Body else nil,
+		Body = body,
+		Moves = boss.Moves,
 		GetVictims = getVictims,
 		CanStand = canStand,
 	}, boss.Name, #RunnerServerService:GetAlive())
-	task.delay(BossRules.RiseSeconds, function()
+	local state = ReplicatedStorage.RoundState
+	local opensIn = BossRules.EntranceSeconds + GATE_SECONDS
+	state:SetAttribute("CastleOpensAt", workspace:GetServerTimeNow() + opensIn)
+	task.delay(opensIn, function()
+		if startVersion == version then
+			HillServerService:SetArenaOpen(true)
+			state:SetAttribute("CastleOpensAt", nil)
+		end
+	end)
+	task.delay(BossRules.EntranceSeconds, function()
 		if startVersion ~= version then
 			return
 		end
-		HillServerService:SetArenaOpen(true)
 		RunnerServerService:SetPlayersFrozen(false)
 		VehicleServerService:Release()
 		BossServerService:Fight()
+		dropPacksAsync(startVersion)
 	end)
 end
 
@@ -165,6 +217,7 @@ end
 
 function Module.clear()
 	version += 1
+	ReplicatedStorage.RoundState:SetAttribute("CastleOpensAt", nil)
 	BossServerService:Clear()
 end
 

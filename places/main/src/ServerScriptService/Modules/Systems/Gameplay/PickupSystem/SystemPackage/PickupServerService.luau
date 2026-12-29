@@ -54,6 +54,7 @@ end
 local function buildOrb(kind: PickupKind, position: Vector3): Part
 	local orb = Instance.new("Part")
 	orb.Name = "Pickup"
+	orb:AddTag("Pickup")
 	orb.Shape = Enum.PartType.Ball
 	orb.Size = Vector3.one * kind.Diameter
 	orb.Position = position + Vector3.yAxis * HOVER_HEIGHT
@@ -132,9 +133,9 @@ end
 
 --[[
 	Places a pickup on the floor at a position. Without respawnSeconds it can be
-	collected once.
+	collected once. Returns its orb.
 ]]
-function Module:Place(kindName: string, position: Vector3, respawnSeconds: number?)
+function Module:Place(kindName: string, position: Vector3, respawnSeconds: number?): BasePart
 	local kind = kinds[kindName]
 	assert(kind, "Unknown pickup kind")
 	local orb = buildOrb(kind, position)
@@ -152,6 +153,19 @@ function Module:Place(kindName: string, position: Vector3, respawnSeconds: numbe
 		AvailableAt = 0,
 	}
 	table.insert(pickups, pickup)
+	return orb
+end
+
+--[[
+	Whether the pickup with this orb is there to be taken, or still on its way.
+]]
+function Module:IsWaiting(orb: BasePart): boolean
+	for _, pickup in pickups do
+		if pickup.Orb == orb then
+			return pickup.IsShown or os.clock() >= pickup.AvailableAt
+		end
+	end
+	return false
 end
 
 --[[

@@ -7,6 +7,8 @@ const BotServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/BotSystem/SystemPackage/BotServerService"
 )
 const BossFight = require("./BossFight")
+const BossRules =
+	require("@game/ServerScriptService/Modules/Systems/Gameplay/BossSystem/SystemPackage/BossRules")
 const DriverRotation = require("../SystemPackage/DriverRotation")
 const BananaServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/TrapSystem/SystemPackage/BananaServerService"
@@ -64,8 +66,10 @@ const GET_READY_SECONDS = 3
 -- 13 seconds of hiding at each stop.
 const ROUND_SECONDS = 210
 -- The clock from the moment somebody reaches the top and wakes the boss up.
-const BOSS_SECONDS = 160
+const BOSS_SECONDS = BossRules.EntranceSeconds + BossRules.FightSeconds
 const DRIVER_RETURN_SECONDS = 15
+-- From the finish line, for the first runner to pick up a launcher.
+const ARMING_SECONDS = 25
 -- A returning truck stands still this long, so nobody is hit by one out of nowhere.
 const DRIVER_WARNING_SECONDS = 1.5
 -- Where it may come back: down the road, and at the castle's front corners. Studs
@@ -207,6 +211,15 @@ local function findFirstAtTop(): RunnerServerService.Runner?
 		end
 	end
 	return nil
+end
+
+local function isAnybodyArmed(): boolean
+	for _, runner in RunnerServerService:GetAlive() do
+		if runner.HasLauncher and HillLayout.hasCrossed(runner.Root.Position) then
+			return true
+		end
+	end
+	return false
 end
 
 -- The hub character comes along, so nobody waits for an avatar to load.
@@ -402,18 +415,26 @@ end
 local function playLiveAsync()
 	local endsAt = os.clock() + ROUND_SECONDS
 	local isBossAwake = false
+	local crossedAt: number? = nil
 	while not RoundServerService:GetOutcome() do
 		admitLateJoiners()
 		trackClimbs()
 		updateRunnerCount()
 		local leader = if isBossAwake then nil else findFirstAtTop()
-		if leader then
-			isBossAwake = true
-			endsAt = os.clock() + BOSS_SECONDS
+		if leader and not crossedAt then
+			crossedAt = os.clock()
+			endsAt = math.max(endsAt, os.clock() + ARMING_SECONDS + 1)
 			RoundServerService:StartHunt(
 				if leader.Player then leader.Player.DisplayName else leader.Character.Name,
-				BOSS_SECONDS
+				endsAt - os.clock()
 			)
+		end
+		-- The boss lets the first one arm themself, but not wait around forever.
+		local isLate = crossedAt ~= nil and os.clock() - crossedAt > ARMING_SECONDS
+		if leader and (isLate or isAnybodyArmed()) then
+			isBossAwake = true
+			endsAt = os.clock() + BOSS_SECONDS
+			RoundServerService:SetPhase("Live", BOSS_SECONDS)
 			BossFight.start(mapId)
 		end
 		if BossFight.isWon() then

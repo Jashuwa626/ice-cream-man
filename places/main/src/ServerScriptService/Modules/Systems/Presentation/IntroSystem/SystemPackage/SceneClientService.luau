@@ -1,9 +1,11 @@
 --!strict
 
+const CollectionService = game:GetService("CollectionService")
 const Players = game:GetService("Players")
 
 const HIDDEN_GUIS = { "Hud", "Wallet", "BossBar" }
-const RUNNER_VIEW = 70
+const PICKUP_TAG = "Pickup"
+const NORMAL_VIEW = 70
 
 local Module = {}
 
@@ -18,20 +20,26 @@ function Module:SetGuisShown(isShown: boolean)
 			gui.Enabled = isShown
 		end
 	end
+	for _, pickup in CollectionService:GetTagged(PICKUP_TAG) do
+		local label = pickup:FindFirstChildOfClass("BillboardGui")
+		if label then
+			label.Enabled = isShown and (pickup :: BasePart).Transparency < 1
+		end
+	end
 end
 
 --[[
-	Gives a runner their camera back after a scene. The truck's own takes over by
-	itself.
+	Gives a player their camera back after a scene. The truck's own and a
+	spectator's take over by themselves.
 ]]
 function Module:ReturnCamera()
 	local character = Players.LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local camera = workspace.CurrentCamera
+	camera.FieldOfView = NORMAL_VIEW
+	camera.CameraType = Enum.CameraType.Custom
 	if character and character:GetAttribute("IsRunner") and root and root:IsA("BasePart") then
-		camera.FieldOfView = RUNNER_VIEW
 		camera.CFrame = CFrame.lookAlong(root.Position, Vector3.new(0, -0.15, -1))
-		camera.CameraType = Enum.CameraType.Custom
 	end
 end
 
