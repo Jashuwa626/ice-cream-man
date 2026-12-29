@@ -98,6 +98,7 @@ type Hud = {
 	Drift: TextButton,
 	Honk: TextButton,
 	Quiet: TextButton,
+	Song: TextButton,
 	Fire: TextButton,
 	RunnerUltimate: TextButton,
 	DriverUltimate: TextButton,
@@ -205,6 +206,7 @@ local function build(): Hud
 		Drift = createSideButton("Drift", "Drift", MINT, 1),
 		Honk = createSideButton("Honk", "Honk", PINK, 3),
 		Quiet = createSideButton("Quiet", "", MINT, 5),
+		Song = createSideButton("Song", "", GOLD, 4),
 		Fire = createSideButton("Fire", "", GOLD, 6),
 		RunnerUltimate = createSideButton("RunnerUltimate", "", PINK, 3),
 		DriverUltimate = createSideButton("DriverUltimate", "", PINK, 1),
@@ -219,6 +221,7 @@ local function build(): Hud
 	-- The right is full on a phone.
 	HudView.observeTouch(function(hasTouch)
 		hud.Quiet.Parent = if hasTouch then left else side
+		hud.Song.Parent = hud.Quiet.Parent
 	end)
 	gui.Parent = player:WaitForChild("PlayerGui")
 	return hud
@@ -317,6 +320,9 @@ local function connect(hud: Hud)
 	end)
 	hud.Quiet.Activated:Connect(function()
 		VehicleClientService:ToggleQuiet()
+	end)
+	hud.Song.Activated:Connect(function()
+		VehicleClientService:PlayNextSong()
 	end)
 	hud.Roll.Activated:Connect(function()
 		RollClientService:TryRoll()
@@ -632,6 +638,11 @@ local function updateDriver(hud: Hud, isDriving: boolean, isLive: boolean)
 	const hasBoss = ReplicatedStorage.RoundState:GetAttribute("BossStage") ~= nil
 	hud.Quiet.Visible = isDriving and not hasBoss
 	hud.Quiet.Text = if hasTouch then quietText else quietText .. "\n(T)"
+	local song = if hud.Quiet.Visible and not isQuiet then VehicleClientService:GetSong() else nil
+	hud.Song.Visible = song ~= nil
+	if song then
+		hud.Song.Text = if hasTouch then `Song:\n{song.Name}` else `Song (Y)\n{song.Name}`
+	end
 end
 
 local function getScale(bar: Frame): number
@@ -712,7 +723,9 @@ local function update(hud: Hud)
 		local total = state:GetAttribute("RunnersTotal") or 0
 		local truck = workspace:FindFirstChild("Truck")
 		local armor = truck and truck:GetAttribute("Armor") or 0
-		hud.Status.Text = `Runners {alive}/{total}   Truck {string.rep("\u{2665}", armor)}`
+		local runners = `Runners {alive}/{total}`
+		local hearts = string.rep("\u{2665}", armor)
+		hud.Status.Text = if truck then `{runners}   Truck {hearts}` else runners
 	end
 
 	updateDriver(hud, isDriving, phase == "Live" and isPlaying)

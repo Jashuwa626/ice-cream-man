@@ -10,6 +10,7 @@ const HudView = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/HudSystem/SystemPackage/HudView"
 )
 const ItemCard = require("./_ItemCard")
+const LoadoutPanel = require("./LoadoutPanel")
 
 type Tile = {
 	Kind: string,
@@ -37,7 +38,6 @@ local Module = {}
 local player = Players.LocalPlayer
 
 local function addTile(kind: string, order: number, parent: Instance): Tile
-	-- A plain frame lets a thumb on the left still steer.
 	local frame = Instance.new("Frame")
 	frame.Name = kind
 	frame.LayoutOrder = order
@@ -103,19 +103,21 @@ local function findOwnedSuit(): EquippedItems.Item?
 	return nil
 end
 
-local function addSuitButton(tile: Tile)
+local function wearSuit()
+	local suit = findOwnedSuit()
+	if suit then
+		ReplicatedStorage.Remotes.Equip:FireServer(suit.Id)
+	end
+end
+
+local function addButton(tile: Tile, onTapped: () -> ())
 	local button = Instance.new("TextButton")
-	button.Name = "Wear"
+	button.Name = "Button"
 	button.Text = ""
 	button.BackgroundTransparency = 1
 	button.Size = UDim2.fromScale(1, 1)
 	button.ZIndex = 4
-	button.Activated:Connect(function()
-		local suit = findOwnedSuit()
-		if suit then
-			ReplicatedStorage.Remotes.Equip:FireServer(suit.Id)
-		end
-	end)
+	button.Activated:Connect(onTapped)
 	button.Parent = tile.Frame
 end
 
@@ -164,7 +166,8 @@ end
 
 --[[
 	Shows the suit, truck, pet, and move the player has on, in the corner on the
-	right. A tile glows when its item changes, so a purchase shows up at once.
+	right. A tile glows when its item changes, so a purchase shows up at once. A tap
+	opens the loadout at that kind.
 ]]
 function Module.build(gui: ScreenGui): Frame
 	local tray = HudView.createRow("Equipped", gui)
@@ -179,7 +182,11 @@ function Module.build(gui: ScreenGui): Frame
 		local tile = addTile(kind, order, tray)
 		table.insert(tiles, tile)
 		if kind == "Suit" then
-			addSuitButton(tile)
+			addButton(tile, wearSuit)
+		else
+			addButton(tile, function()
+				LoadoutPanel.openAt(kind)
+			end)
 		end
 		refresh(tile, false)
 	end

@@ -55,6 +55,20 @@ local function clearView(from: Vector3, eye: Vector3): Vector3
 	return eye
 end
 
+-- Whoever is highest up the hill, which is where the game is decided.
+local function findLeader(): Target?
+	local leader: Target? = nil
+	for _, candidate in getTargets() do
+		if
+			not leader
+			or not candidate.IsTruck and candidate.Root.Position.Y > leader.Root.Position.Y
+		then
+			leader = candidate
+		end
+	end
+	return leader
+end
+
 -- Turns with the target slowly, so a spinning truck can't make anybody dizzy.
 local function follow(deltaTime: number)
 	local camera = workspace.CurrentCamera
@@ -62,7 +76,7 @@ local function follow(deltaTime: number)
 		target = nil
 	end
 	if not target then
-		target = getTargets()[1]
+		target = findLeader()
 	end
 	if not camera or not target then
 		return

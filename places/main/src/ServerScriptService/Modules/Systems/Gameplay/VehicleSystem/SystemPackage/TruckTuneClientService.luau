@@ -139,7 +139,8 @@ end
 
 local function updateSong()
 	local model, chassis = getTruck()
-	if song and song.Parent ~= chassis then
+	local soundId = TruckSongCatalog.find(model and model:GetAttribute("SongId")).SoundId
+	if song and (song.Parent ~= chassis or song.SoundId ~= soundId) then
 		song:Destroy()
 		song = nil
 	end

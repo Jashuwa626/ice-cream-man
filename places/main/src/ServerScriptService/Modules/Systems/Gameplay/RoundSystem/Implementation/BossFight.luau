@@ -222,11 +222,12 @@ function Module.clear()
 end
 
 --[[
-	Keeps everybody safe from the moment a boss falls. Call it once.
+	Keeps everybody safe from the moment a boss falls, and calls a handler then.
+	Call it once.
 ]]
-function Module.watch()
+function Module.watch(onWon: () -> ())
 	BossServerService:OnDefeated(function()
-		VehicleServerService:Hold()
+		onWon()
 		shieldEverybody(VICTORY_SHIELD_SECONDS)
 	end)
 end

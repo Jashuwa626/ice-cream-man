@@ -99,6 +99,23 @@ local function prepareDriverCharacter(character: Model)
 	end
 end
 
+-- The free truck plays what its driver picked, also when they change it on the way.
+local function followSong(vehicle: ActiveVehicle)
+	local player = vehicle.Driver.Player
+	local model = vehicle.Model
+	if not player or model:GetAttribute("VehicleId") ~= VehicleCatalog.Default.Id then
+		return
+	end
+	local function update()
+		model:SetAttribute("SongId", player:GetAttribute("TruckSong"))
+	end
+	local connection = player:GetAttributeChangedSignal("TruckSong"):Connect(update)
+	model.Destroying:Connect(function()
+		connection:Disconnect()
+	end)
+	update()
+end
+
 local function moveTruck(vehicle: ActiveVehicle, cframe: CFrame)
 	local chassis = vehicle.Chassis
 	vehicle.LostSince = nil
@@ -216,9 +233,6 @@ function Module:Spawn(definition: VehicleCatalog.Vehicle, driver: Driver, spot: 
 		Armor = ARMOR,
 		LastSlipAt = 0,
 	}
-	if definition == VehicleCatalog.Default and driver.Player then
-		model:SetAttribute("SongId", driver.Player:GetAttribute("TruckSong"))
-	end
 	model:SetAttribute("DriverUserId", if driver.Player then driver.Player.UserId else 0)
 	-- Rockets lock on to this.
 	chassis:AddTag("RocketTarget")
@@ -232,6 +246,7 @@ function Module:Spawn(definition: VehicleCatalog.Vehicle, driver: Driver, spot: 
 	model:SetAttribute("Armor", ARMOR)
 	active = vehicle
 	driverPlayer = driver.Player
+	followSong(vehicle)
 
 	if driver.Character then
 		prepareDriverCharacter(driver.Character)
@@ -315,6 +330,20 @@ function Module:Clear()
 	driverPlayer = nil
 	isDefeated = false
 	isDriverAway = false
+end
+
+--[[
+	Takes the truck off the map for the rest of the round, in a puff of smoke.
+	Rockets still in the air can't defeat its driver afterward.
+]]
+function Module:Retire()
+	local vehicle = active
+	isDefeated = true
+	isDriverAway = false
+	if vehicle then
+		ReplicatedStorage.Remotes.Effect:FireAllClients("TruckGone", vehicle.Chassis.Position)
+		removeTruck()
+	end
 end
 
 --[[
@@ -425,6 +454,7 @@ function Module:ReturnDriver(player: Player)
 	local vehicle = active
 	if vehicle then
 		vehicle.Driver = { Player = player, Character = character }
+		followSong(vehicle)
 		vehicle.IsLive = wasLive
 		vehicle.Model:SetAttribute("IsLive", wasLive)
 	end

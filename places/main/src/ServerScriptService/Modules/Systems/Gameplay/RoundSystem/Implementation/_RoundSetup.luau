@@ -37,6 +37,7 @@ const HillCourse = require(
 const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
 )
+const MapRotation = require("../SystemPackage/MapRotation")
 const MineServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/TrapSystem/SystemPackage/MineServerService"
 )
@@ -56,6 +57,9 @@ const VehicleCatalog = require(
 )
 const VehicleServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleServerService"
+)
+const WalletServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Economy/WalletSystem/SystemPackage/WalletServerService"
 )
 
 -- Runners need 8 to 10 seconds to reach the first haven, and the fastest truck needs
@@ -104,6 +108,10 @@ const HEALTH_PACK_RESPAWN_SECONDS = 40
 const LAUNCHER_RESPAWN_SECONDS = 0
 const ORB_RESPAWN_SECONDS = 20
 
+-- How many games a beginner has behind them. Players from before there was a set
+-- order have none.
+const MAP_MARK = "MapStep"
+
 -- Stands in for a bot in the driver rotation while one person tests alone.
 const BOT_DRIVER = "Bot"
 
@@ -113,6 +121,9 @@ local timesDriven: { [any]: number? } = {}
 local roundNumber = 0
 local runnerTotal = 0
 local mapId = ""
+local mapIndex: number? = nil
+local beginnerMap: number? = nil
+local timesShown: { [number]: number? } = {}
 local isDriverReturning = false
 local startedAt = 0
 local highestClimb = 0
@@ -169,6 +180,14 @@ end
 -- The first game is about running to the top, so a newcomer never drives.
 local function isNewcomer(player: Player): boolean
 	return player:GetAttribute("Guide") == "FirstGame"
+end
+
+-- Counts them as a beginner until they have been to every map.
+local function markPlayed(player: Player)
+	hasPlayed[player.UserId] = true
+	if isNewcomer(player) and not WalletServerService:GetMark(player, MAP_MARK) then
+		WalletServerService:SetMark(player, MAP_MARK, 0)
+	end
 end
 
 local function getVeterans(players: { Player }): { Player }
@@ -228,7 +247,7 @@ local function addPlayerRunner(player: Player, spot: CFrame): RunnerServerServic
 	if not character then
 		return nil
 	end
-	hasPlayed[player.UserId] = true
+	markPlayed(player)
 	HubServerService:SetActivity(player, "Round")
 	player:SetAttribute("Side", "Runner")
 	character:PivotTo(spot)
@@ -261,6 +280,28 @@ local function pickReturnSpot(): CFrame
 	return best
 end
 
+local function sendDriverToWatch(player: Player)
+	local character = player.Character
+	player.Character = nil
+	if character then
+		character:Destroy()
+	end
+	HubServerService:SetActivity(player, "Watching")
+end
+
+-- With the boss down there is nobody left to chase, so the driver watches the
+-- runners take the Golden Scoop until the ending plays.
+local function retireDriver()
+	local player = VehicleServerService:GetDriverPlayer()
+	VehicleServerService:Retire()
+	local state = ReplicatedStorage.RoundState
+	state:SetAttribute("DriverReturnsAt", nil)
+	state:SetAttribute("IsDriverAway", nil)
+	if player and player.Parent and player:GetAttribute("Activity") == "Round" then
+		sendDriverToWatch(player)
+	end
+end
+
 -- A driver whose truck blew up during the boss fight gets a new one. A bot takes over
 -- for one who left the server.
 local function sendDriverBackAsync()
@@ -290,6 +331,10 @@ local function sendDriverBackAsync()
 		end)
 		character = player.Character
 		if not canReturn() then
+			-- The boss fell while the new body loaded.
+			if returnRound == roundNumber and BossFight.isWon() then
+				sendDriverToWatch(player)
+			end
 			return
 		end
 	end
@@ -336,7 +381,7 @@ local function setUpMatchAsync(players: { Player })
 	)
 	local driverCharacter = driver and driver.Character
 	if driver and driverCharacter then
-		hasPlayed[driver.UserId] = true
+		markPlayed(driver)
 		HubServerService:SetActivity(driver, "Round")
 		driver:SetAttribute("Side", "Driver")
 		driverCharacter:PivotTo(HillLayout.VehicleSpawn + Vector3.yAxis * 6)
@@ -503,37 +548,35 @@ local function playRoundAsync(players: { Player })
 	task.wait(resultsSeconds)
 end
 
---[[
-	Waits for the ring to fill and its countdown to run out, then returns who is
-	inside. The countdown stops when everybody steps out.
-]]
-local function gatherPlayersAsync(): { Player }
-	while true do
-		RoundServerService:SetPhase("Waiting")
-		while #HubServerService:GetQueued() == 0 do
-			task.wait(TICK_SECONDS)
+-- The map beginners play next, when there is nobody but beginners.
+local function findBeginnerMap(): number?
+	local steps: { number | false } = {}
+	for _, player in Players:GetPlayers() do
+		-- Set once their saved items are there.
+		if player:GetAttribute("Guide") ~= nil then
+			local fallback: number | false = if isNewcomer(player) then 0 else false
+			table.insert(steps, WalletServerService:GetMark(player, MAP_MARK) or fallback)
 		end
-		local endsAt = math.huge
-		while #HubServerService:GetQueued() > 0 do
-			local queued = HubServerService:GetQueued()
-			local longest = QueueRules.getCountdown(
-				#queued,
-				#HubServerService:GetInHub(),
-				#getVeterans(queued) < #queued
-			)
-			if endsAt - os.clock() > longest then
-				endsAt = os.clock() + longest
-				RoundServerService:SetPhase("Countdown", longest)
-			elseif os.clock() >= endsAt then
-				return HubServerService:GetQueued()
-			end
-			task.wait(TICK_SECONDS)
+	end
+	return MapRotation.getBeginnerMap(steps, #HillThemeCatalog.Maps)
+end
+
+local function advanceBeginners()
+	for _, player in Players:GetPlayers() do
+		local step = WalletServerService:GetMark(player, MAP_MARK)
+		if hasPlayed[player.UserId] and step and step < #HillThemeCatalog.Maps then
+			WalletServerService:SetMark(player, MAP_MARK, step + 1)
 		end
 	end
 end
 
 local function prepareMap()
-	local map = HillThemeCatalog.Maps[roundNumber % #HillThemeCatalog.Maps + 1]
+	beginnerMap = findBeginnerMap()
+	local index = beginnerMap
+		or MapRotation.pick(#HillThemeCatalog.Maps, mapIndex, timesShown, math.random())
+	mapIndex = index
+	timesShown[index] = (timesShown[index] or 0) + 1
+	local map = HillThemeCatalog.Maps[index]
 	local hill = HillServerService:Build(map)
 	mapId = map.Id
 	ReplicatedStorage.RoundState:SetAttribute("MapName", map.Name)
@@ -556,11 +599,54 @@ local function prepareMap()
 	})
 end
 
+-- The map is up before anybody has joined, so it may turn out to be the wrong kind.
+local function fitMapToPlayers()
+	local isSomebodyKnown = false
+	for _, player in Players:GetPlayers() do
+		isSomebodyKnown = isSomebodyKnown or player:GetAttribute("Guide") ~= nil
+	end
+	if isSomebodyKnown and findBeginnerMap() ~= beginnerMap then
+		prepareMap()
+	end
+end
+
+--[[
+	Waits for the ring to fill and its countdown to run out, then returns who is
+	inside. The countdown stops when everybody steps out.
+]]
+local function gatherPlayersAsync(): { Player }
+	while true do
+		RoundServerService:SetPhase("Waiting")
+		fitMapToPlayers()
+		while #HubServerService:GetQueued() == 0 do
+			fitMapToPlayers()
+			task.wait(TICK_SECONDS)
+		end
+		local endsAt = math.huge
+		while #HubServerService:GetQueued() > 0 do
+			local queued = HubServerService:GetQueued()
+			local longest = QueueRules.getCountdown(
+				#queued,
+				#HubServerService:GetInHub(),
+				#getVeterans(queued) < #queued
+			)
+			if endsAt - os.clock() > longest then
+				endsAt = os.clock() + longest
+				RoundServerService:SetPhase("Countdown", longest)
+			elseif os.clock() >= endsAt then
+				return HubServerService:GetQueued()
+			end
+			task.wait(TICK_SECONDS)
+		end
+	end
+end
+
 local function runRoundsAsync()
 	while true do
 		local players = gatherPlayersAsync()
 		roundNumber += 1
 		playRoundAsync(players)
+		advanceBeginners()
 		clearMatch()
 		for _, player in Players:GetPlayers() do
 			local activity = player:GetAttribute("Activity")
@@ -640,7 +726,7 @@ local function holdRunner(runner: RunnerServerService.Runner, player: Player)
 end
 
 local function holdDriver(player: Player): boolean
-	if not isMatchOn() or isDriverReturning then
+	if not isMatchOn() or isDriverReturning or BossFight.isWon() then
 		return false
 	end
 	local worn = getWorn(player)
@@ -651,8 +737,12 @@ local function holdDriver(player: Player): boolean
 			state:SetAttribute("IsDriverAway", nil)
 			wear(returning, worn)
 			hasPlayed[returning.UserId] = true
-			HubServerService:SetActivity(returning, "Round")
 			returning:SetAttribute("Side", "Driver")
+			if BossFight.isWon() then
+				HubServerService:SetActivity(returning, "Watching")
+				return
+			end
+			HubServerService:SetActivity(returning, "Round")
 			VehicleServerService:ReturnDriver(returning)
 		end,
 		Expire = function()
@@ -698,7 +788,7 @@ function Module:Init()
 	end)
 	RunnerServerService:OnDowned(onDowned)
 	VehicleServerService:SetSeatKeeper(holdDriver)
-	BossFight.watch()
+	BossFight.watch(retireDriver)
 	HeldSpots.watch()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		timesDriven[player] = nil
