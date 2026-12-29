@@ -28,6 +28,9 @@ const BurstClientService = require(
 const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
 )
+const ImpactClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Presentation/EffectsSystem/SystemPackage/ImpactClientService"
+)
 const SceneClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/IntroSystem/SystemPackage/SceneClientService"
 )
@@ -151,6 +154,20 @@ local function getStage(): BossTypes.Stage?
 	return if WAITING_PHASES[state:GetAttribute("Phase")] then "Waiting" else nil
 end
 
+-- Craters take the color of the floor they are in.
+local function prepareCraters(hill: Instance)
+	for _, part in hill:GetDescendants() do
+		if
+			part.Name == "SummitGrass"
+			and part:IsA("BasePart")
+			and part.Size.X == HillLayout.SummitWidth
+		then
+			task.spawn(ImpactClientService.PrepareAsync, ImpactClientService, part.Color)
+			return
+		end
+	end
+end
+
 local function buildShow(hill: Instance, bar: BossBarView.BossBar): Show
 	local mapId = hill:GetAttribute("MapId")
 	local look = BossCatalog.get(mapId)
@@ -171,6 +188,7 @@ local function buildShow(hill: Instance, bar: BossBarView.BossBar): Show
 	block.CastShadow = false
 	block.Parent = workspace
 	BossBarView.setBoss(bar, look)
+	prepareCraters(hill)
 	heading = 0
 	trailShare = 1
 	return {
