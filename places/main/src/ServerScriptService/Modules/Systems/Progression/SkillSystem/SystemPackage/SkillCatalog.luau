@@ -155,10 +155,10 @@ local TREES: { Tree } = {
 			{
 				Id = "TripMines",
 				Name = "Trip Mines",
-				Description = "Throw 3 mines across the road ahead! Runners have to go around. "
+				Description = "Pop 3 mines out around the truck! Whoever steps on one blasts off. "
 					.. "Ready every 30 seconds.",
-				Effect = "Up to %g damage",
-				Amounts = { 40, 50, 60 },
+				Effect = "Blasts %g studs around",
+				Amounts = { 5, 6.5, 8 },
 				Tier = 3,
 				ButtonName = "Mines",
 			},

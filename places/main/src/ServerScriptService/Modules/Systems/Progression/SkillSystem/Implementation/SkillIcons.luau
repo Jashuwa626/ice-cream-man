@@ -194,7 +194,6 @@ local builders: { [string]: (model: Model) -> () } = {
 		chevron(model, -1.1, 1.9, RED)
 	end,
 	TripMines = function(model)
-		block(model, Vector3.new(4.4, 0.22, 0.3), at(0, 0.35, -0.3), RED)
 		for index = -1, 1 do
 			local x = index * 1.5
 			block(model, Vector3.new(1.25, 0.5, 0.9), at(x, -1.1), DARK)

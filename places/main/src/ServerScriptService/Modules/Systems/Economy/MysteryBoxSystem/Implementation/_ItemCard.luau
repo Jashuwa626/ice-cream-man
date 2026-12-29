@@ -46,7 +46,7 @@ local function buildModel(item: Item): Model?
 			if child:IsA("Model") and child:GetAttribute("VehicleId") == item.Id then
 				local truck = child:Clone()
 				truck:PivotTo(CFrame.identity)
-				-- Its unseen shield is far bigger than it is, and would shrink the picture.
+				-- Unseen parts would shrink the picture.
 				for _, part in truck:GetDescendants() do
 					if part:IsA("BasePart") and part.Transparency == 1 then
 						part:Destroy()

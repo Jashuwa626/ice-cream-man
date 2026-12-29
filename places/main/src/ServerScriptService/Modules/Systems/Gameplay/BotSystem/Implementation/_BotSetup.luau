@@ -84,7 +84,7 @@ function Module:Init()
 		GetChassis = function()
 			return VehicleServerService:GetChassis()
 		end,
-		GetWires = function()
+		GetMines = function()
 			return MineServerService:GetArmed()
 		end,
 		FindPickup = function(kind, from)

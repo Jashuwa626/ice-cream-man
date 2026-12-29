@@ -344,20 +344,26 @@ local function getMouseSpot(chassis: BasePart): Vector3?
 	return ray.Origin + ray.Direction * ((chassis.Position - ray.Origin):Dot(up) / slope)
 end
 
--- Without a mouse the gun turns itself to the nearest runner it can reach.
-local function getNearestRunnerYaw(chassis: BasePart): number
+-- Without a mouse the gun turns itself to the nearest runner it can reach, or to
+-- where the driver is looking.
+local function getOwnYaw(chassis: BasePart): number
 	local nearest = HoseRules.Range
-	local yaw = 0
+	local camera = workspace.CurrentCamera
+	local yaw = if camera
+		then HoseRules.getYawTo(
+			chassis.CFrame,
+			chassis.CFrame * HoseRules.Pivot + camera.CFrame.LookVector * nearest
+		)
+		else 0
 	for _, character in workspace:GetChildren() do
 		local root = character:FindFirstChild("HumanoidRootPart")
 		if not character:GetAttribute("IsRunner") or not root or not root:IsA("BasePart") then
 			continue
 		end
 		local distance = (root.Position - chassis.Position).Magnitude
-		local turn = HoseRules.getYawTo(chassis.CFrame, root.Position)
-		if distance < nearest and math.abs(turn) < HoseRules.MostYaw then
+		if distance < nearest then
 			nearest = distance
-			yaw = turn
+			yaw = HoseRules.getYawTo(chassis.CFrame, root.Position)
 		end
 	end
 	return yaw
@@ -378,9 +384,7 @@ local function updateHose()
 	hoseSentAt = os.clock()
 	local hasMouse = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 	local spot = if hasMouse then getMouseSpot(chassis) else nil
-	local yaw = if spot
-		then HoseRules.getYawTo(chassis.CFrame, spot)
-		else getNearestRunnerYaw(chassis)
+	local yaw = if spot then HoseRules.getYawTo(chassis.CFrame, spot) else getOwnYaw(chassis)
 	ReplicatedStorage.Remotes.HoseSpray:FireServer(yaw)
 end
 

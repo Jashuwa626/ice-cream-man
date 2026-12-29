@@ -45,7 +45,8 @@ local function turnGun(deltaTime: number)
 	end
 	local aim = model:GetAttribute("HoseYaw")
 	local goal = if typeof(aim) == "number" then aim else 0
-	yaw += (goal - yaw) * (1 - math.exp(-TURN_RESPONSE * deltaTime))
+	-- The short way round, also across the back.
+	yaw += HoseRules.wrap(goal - yaw) * (1 - math.exp(-TURN_RESPONSE * deltaTime))
 	joint.Transform = CFrame.Angles(0, yaw, 0)
 end
 

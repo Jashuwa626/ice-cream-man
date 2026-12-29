@@ -41,9 +41,6 @@ const ARMOR = 3
 const SLIP_COOLDOWN = 5
 
 const DISABLED_SECONDS = 2.5
--- Starts when a zap lands. However many runners shoot, the truck loses at most
--- DISABLED_SECONDS out of every SHIELD_SECONDS.
-const SHIELD_SECONDS = 14
 
 local Module = {}
 
@@ -63,7 +60,6 @@ type ActiveVehicle = {
 	LastHonkAt: number,
 	LostSince: number?,
 	DisabledUntil: number, -- workspace server time
-	ShieldedUntil: number,
 	IsLive: boolean,
 	Armor: number,
 	LastSlipAt: number,
@@ -216,7 +212,6 @@ function Module:Spawn(definition: VehicleCatalog.Vehicle, driver: Driver, spot: 
 		LastHonkAt = 0,
 		LostSince = nil,
 		DisabledUntil = 0,
-		ShieldedUntil = 0,
 		IsLive = false,
 		Armor = ARMOR,
 		LastSlipAt = 0,
@@ -497,10 +492,6 @@ function Module:IsDisabled(): boolean
 	return active ~= nil and active.DisabledUntil > workspace:GetServerTimeNow()
 end
 
-function Module:IsShielded(): boolean
-	return active ~= nil and active.ShieldedUntil > workspace:GetServerTimeNow()
-end
-
 local function showCannonLoad(model: Model, isLoaded: boolean)
 	for _, part in model:GetChildren() do
 		if part.Name == "CannonLoad" and part:IsA("BasePart") then
@@ -616,20 +607,15 @@ function Module:SetHose(isSpraying: boolean, yaw: number)
 end
 
 --[[
-	Cuts the engine for a moment. Returns false when the shield left by the last
-	time blocks it.
+	Cuts the engine for a moment.
 ]]
-function Module:Disable(): boolean
+function Module:Disable()
 	local vehicle = active
-	if not vehicle or not vehicle.IsLive or Module:IsShielded() then
-		return false
+	if not vehicle or not vehicle.IsLive then
+		return
 	end
-	local now = workspace:GetServerTimeNow()
-	vehicle.DisabledUntil = now + DISABLED_SECONDS
-	vehicle.ShieldedUntil = now + SHIELD_SECONDS
+	vehicle.DisabledUntil = workspace:GetServerTimeNow() + DISABLED_SECONDS
 	vehicle.Model:SetAttribute("DisabledUntil", vehicle.DisabledUntil)
-	vehicle.Model:SetAttribute("ShieldedUntil", vehicle.ShieldedUntil)
-	return true
 end
 
 --[[
