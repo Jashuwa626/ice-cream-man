@@ -155,15 +155,19 @@ function Module:Place(kindName: string, position: Vector3, respawnSeconds: numbe
 end
 
 --[[
-	Returns where a kind of pickup is waiting right now, or nil.
+	Returns where the nearest pickup of a kind is waiting right now, or nil.
 ]]
-function Module:FindAvailable(kindName: string): Vector3?
+function Module:FindAvailable(kindName: string, from: Vector3): Vector3?
+	local nearest: Vector3? = nil
+	local nearestDistance = math.huge
 	for _, pickup in pickups do
-		if pickup.IsShown and pickup.Kind == kinds[kindName] then
-			return pickup.Orb.Position
+		local distance = (pickup.Orb.Position - from).Magnitude
+		if pickup.IsShown and pickup.Kind == kinds[kindName] and distance < nearestDistance then
+			nearest = pickup.Orb.Position
+			nearestDistance = distance
 		end
 	end
-	return nil
+	return nearest
 end
 
 function Module:Clear()

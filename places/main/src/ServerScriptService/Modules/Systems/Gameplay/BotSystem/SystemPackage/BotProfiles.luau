@@ -12,6 +12,7 @@ export type Skill = {
 	Patience: NumberRange, -- seconds in a haven before growing bold
 	BananaChance: number, -- each think
 	RocketChance: number,
+	BossFireSeconds: NumberRange, -- from one rocket at the boss to the next
 	RocketSloppiness: number, -- radians it may miss by
 	-- At the wheel
 	Lead: number, -- share of a runner's movement it aims ahead by
@@ -41,6 +42,7 @@ const SKILLS: { [SkillName]: Skill } = {
 		Patience = NumberRange.new(5, 12),
 		BananaChance = 0.012,
 		RocketChance = 0.025,
+		BossFireSeconds = NumberRange.new(5.5, 8),
 		RocketSloppiness = 0.1,
 		Lead = 0.1,
 		SteerGain = 1.3,
@@ -54,6 +56,7 @@ const SKILLS: { [SkillName]: Skill } = {
 		Patience = NumberRange.new(3, 9),
 		BananaChance = 0.045,
 		RocketChance = 0.05,
+		BossFireSeconds = NumberRange.new(4.2, 6.2),
 		RocketSloppiness = 0.05,
 		Lead = 0.7,
 		SteerGain = 1.9,
@@ -67,6 +70,7 @@ const SKILLS: { [SkillName]: Skill } = {
 		Patience = NumberRange.new(1, 4),
 		BananaChance = 0.1,
 		RocketChance = 0.09,
+		BossFireSeconds = NumberRange.new(3.2, 4.8),
 		RocketSloppiness = 0.022,
 		Lead = 1,
 		SteerGain = 2.4,

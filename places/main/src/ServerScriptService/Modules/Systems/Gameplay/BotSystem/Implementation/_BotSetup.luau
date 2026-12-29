@@ -87,8 +87,8 @@ function Module:Init()
 		GetWires = function()
 			return MineServerService:GetArmed()
 		end,
-		FindPickup = function(kind)
-			return PickupServerService:FindAvailable(kind)
+		FindPickup = function(kind, from)
+			return PickupServerService:FindAvailable(kind, from)
 		end,
 		IsPowered = function(runner)
 			return RunnerServerService:IsPowered(runner :: any)

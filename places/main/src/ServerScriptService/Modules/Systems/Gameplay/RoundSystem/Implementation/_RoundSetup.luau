@@ -65,7 +65,7 @@ const GET_READY_SECONDS = 3
 const ROUND_SECONDS = 210
 -- The clock from the moment somebody reaches the top and wakes the boss up.
 const BOSS_SECONDS = 160
-const DRIVER_RETURN_SECONDS = 6
+const DRIVER_RETURN_SECONDS = 15
 -- A returning truck stands still this long, so nobody is hit by one out of nowhere.
 const DRIVER_WARNING_SECONDS = 1.5
 -- Where it may come back: down the road, and at the castle's front corners. Studs
