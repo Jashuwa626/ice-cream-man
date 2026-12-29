@@ -36,11 +36,7 @@ function Module.build(size: number, parent: Instance): Puppet
 	local model = VehicleModelBuilder.build(vehicle, CFrame.identity)
 	-- Runtime code looks for a "Truck" of its own, but only right in the workspace.
 	for _, descendant in model:GetDescendants() do
-		if
-			descendant:IsA("Sound")
-			or descendant:IsA("ParticleEmitter")
-			or descendant.Name == "Shield"
-		then
+		if descendant:IsA("Sound") or descendant:IsA("ParticleEmitter") then
 			descendant:Destroy()
 		elseif descendant:IsA("BasePart") then
 			descendant.Anchored = true

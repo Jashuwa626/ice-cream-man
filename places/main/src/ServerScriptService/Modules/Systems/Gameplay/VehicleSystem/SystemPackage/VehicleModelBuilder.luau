@@ -1247,21 +1247,19 @@ end
 local function addWheels(model: Model, chassis: Part, trimColor: Color3)
 	for index, offset in VehicleDriveModel.getWheelOffsets(chassis.Size) do
 		local side = math.sign(offset.X)
+		local axle = CFrame.new(
+			offset - Vector3.yAxis * (VehicleDriveModel.RestHeight - WHEEL_DIAMETER / 2)
+		) + Vector3.xAxis * side * 0.6
+		-- Built in its place, since a joint moves nothing in an anchored copy.
 		local wheel = Shapes.block(
 			"Wheel" .. index,
 			Vector3.new(2.2, WHEEL_DIAMETER, WHEEL_DIAMETER),
-			chassis.CFrame,
+			chassis.CFrame * axle,
 			TIRE_COLOR,
 			{ IsWelded = true }
 		)
 		wheel.Shape = Enum.PartType.Cylinder
-		addJoint(
-			"Axle",
-			chassis,
-			wheel,
-			CFrame.new(offset - Vector3.yAxis * (VehicleDriveModel.RestHeight - WHEEL_DIAMETER / 2))
-				+ Vector3.xAxis * side * 0.6
-		)
+		addJoint("Axle", chassis, wheel, axle)
 		local hubs = {
 			{ Share = 0.68, Color = CHROME },
 			{ Share = 0.52, Color = trimColor },
@@ -1351,20 +1349,6 @@ local function addDust(chassis: Part)
 	end
 end
 
--- The bubble that shows runners a zap would bounce off.
-local function addShield(model: Model, chassis: Part, size: Vector3)
-	local shield = Shapes.puff(
-		"Shield",
-		Vector3.new(size.X * 1.9, size.Y * 2.3, size.Z * 1.6),
-		chassis.CFrame * CFrame.new(0, 1.5, 0),
-		Color3.fromRGB(150, 230, 255),
-		{ Material = Enum.Material.Glass, Transparency = 1, IsWelded = true }
-	)
-	shield.CastShadow = false
-	Shapes.weld(shield, chassis)
-	shield.Parent = model
-end
-
 --[[
 	Builds an anchored vehicle at a position. The invisible Chassis is the only
 	part that collides, and the Seat holds the driver.
@@ -1406,7 +1390,6 @@ function Module.build(vehicle: VehicleCatalog.Vehicle, cframe: CFrame): Model
 		addTreads(model, chassis)
 	end
 	addDust(chassis)
-	addShield(model, chassis, vehicle.Size)
 
 	return model
 end

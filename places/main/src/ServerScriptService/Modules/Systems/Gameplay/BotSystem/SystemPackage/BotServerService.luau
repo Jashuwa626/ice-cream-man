@@ -41,7 +41,7 @@ export type BotWorld = {
 	IsPowered: (runner: BotRunner) -> boolean,
 	Act: (runner: BotRunner, action: string, direction: Vector3) -> (),
 	-- The ground under every trip wire, which runs along its X axis.
-	GetWires: () -> { CFrame },
+	GetMines: () -> { CFrame },
 	-- Sets a truck that is stuck back on the road beside it.
 	UnstickTruck: () -> (),
 	-- Gives a new bot its skills and maybe a pet, before it becomes a runner.
@@ -108,9 +108,9 @@ const TRAIL_CHANCE = 0.45
 const DODGE_TIME = 1.1
 const DODGE_STEP = 11
 const DODGE_SECONDS = 0.7
-const WIRE_NOTICE_SECONDS = 0.45
-const WIRE_REACH = 11 -- studs either side of a mine
-const WIRE_DETOUR = 4 -- past its end
+const MINE_NOTICE = 11 -- studs
+const MINE_BERTH = 4.5
+const MINE_DETOUR = 7
 const HAMMER_RANGE = 20
 const BANANA_NEAR = 30
 const BANANA_FAR = 110
@@ -158,7 +158,7 @@ const PUSH_FROM_SHARE = 0.7
 -- cosine of the widest angle to it.
 const DRIVER_MOMENTS: { [string]: { Range: NumberRange, Facing: number }? } = {
 	Turbo = { Range = NumberRange.new(25, 100), Facing = 0.95 },
-	TripMines = { Range = NumberRange.new(30, 90), Facing = 0.8 },
+	TripMines = { Range = NumberRange.new(10, 45), Facing = -1 },
 	HomingMissile = { Range = NumberRange.new(30, 150), Facing = 0.6 },
 }
 
@@ -407,22 +407,28 @@ local function reactToTruck(bot: Bot, chassis: BasePart)
 	end
 end
 
--- Goes around a wire just ahead, unless this bot isn't looking.
-local function avoidWires(bot: Bot)
+-- Goes around a mine just ahead, unless this bot isn't looking.
+local function avoidMines(bot: Bot)
 	assert(botWorld, "SetWorld must run first")
-	local runner = bot.Runner
-	local ahead = runner.Root.AssemblyLinearVelocity * WIRE_NOTICE_SECONDS
-	for _, wire in botWorld.GetWires() do
-		local now = wire:PointToObjectSpace(runner.Root.Position)
-		local soon = wire:PointToObjectSpace(runner.Root.Position + ahead)
-		local isCrossing = math.abs(now.X) < WIRE_REACH and now.Z * soon.Z < 0
-		if isCrossing and bot.WillDodge then
-			local side = if now.X < 0 then -1 else 1
-			local around = Vector3.new(side * (WIRE_REACH + WIRE_DETOUR), 0, now.Z)
-			if math.abs(HillLayout.toHill(wire * around).X) > HillLayout.getRampWidth() / 2 - 1 then
-				around *= Vector3.new(-1, 1, 1)
+	local position = bot.Runner.Root.Position
+	local velocity = bot.Runner.Root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
+	if not bot.WillDodge or velocity.Magnitude < 1 then
+		return
+	end
+	local heading = velocity.Unit
+	for _, mine in botWorld.GetMines() do
+		local offset = (mine.Position - position) * Vector3.new(1, 0, 1)
+		local ahead = offset:Dot(heading)
+		local across = offset - heading * ahead
+		if ahead > 0 and ahead < MINE_NOTICE and across.Magnitude < MINE_BERTH then
+			local side = if across.Magnitude > 0.1
+				then -across.Unit
+				else heading:Cross(Vector3.yAxis)
+			local around = mine.Position + side * MINE_DETOUR
+			if math.abs(HillLayout.toHill(around).X) > HillLayout.getRampWidth() / 2 - 1 then
+				around = mine.Position - side * MINE_DETOUR
 			end
-			startDodge(bot, wire * around)
+			startDodge(bot, around)
 			return
 		end
 	end
@@ -850,7 +856,7 @@ local function think(bot: Bot)
 	shootBoss(bot)
 	if chassis and not HillLayout.isSheltered(position) then
 		if os.clock() > bot.DodgesUntil then
-			avoidWires(bot)
+			avoidMines(bot)
 			reactToTruck(bot, chassis)
 		end
 		useUltimate(bot)

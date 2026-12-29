@@ -2,9 +2,6 @@
 
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-const HillCourse = require(
-	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillCourse"
-)
 const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
 )
@@ -26,11 +23,12 @@ const VehicleServerService = require(
 
 const FLAT = Vector3.new(1, 0, 1)
 
-const MINES_AHEAD = 36 -- studs, so a driver sees the wires go up
-const MINE_SECONDS = 14
-const LOWEST_MINE = 10 -- studs up the slope
-const MINE_ROOM = 12 -- studs of road kept clear below the finish
-const MINE_RADIUS = 7
+const MINE_SECONDS = 20
+-- Of the full throw, tried in turn until one lands on open ground.
+const THROW_SHARES = { 1, 0.8, 0.6 }
+const THROW_CLEARANCE = 4 -- studs over the ground, so curbs don't stop a mine
+const MOST_STEP = 3 -- studs a landing may be off the truck's own ground
+const FLATTEST = 0.8 -- upward part of the normal of ground a mine can stand on
 
 const LOCK_RANGE = 170
 const LOCK_WIDTH = 0.45 -- cosine of the widest angle off to the side
@@ -47,12 +45,15 @@ type Ultimate = {
 	-- Returns false when there is nowhere for it to go, which costs nothing.
 	Use: (player: Player?, chassis: BasePart, amount: number) -> boolean,
 }
-const MINES_OFF_TERRACE = HillCourse.TerraceDepth / 2 + 3
 
 local Module = {}
 
 local function isSafe(position: Vector3): boolean
 	return HillLayout.findHaven(position) ~= nil or HillLayout.isSafeAtTop(position)
+end
+
+local function isShielded(runner: RunnerServerService.Runner): boolean
+	return runner.DodgingUntil > workspace:GetServerTimeNow()
 end
 
 -- Never enough for a healthy runner, but it finishes off a hurt one.
@@ -79,38 +80,82 @@ local function blast(position: Vector3, radius: number, damage: number, byPlayer
 	end
 end
 
-local function layMines(player: Player?, chassis: BasePart, damage: number): boolean
-	local spot = HillLayout.toHill(chassis.Position)
-	local isUphill = chassis.CFrame.LookVector.Z < 0
-	local distance = spot.Z + (if isUphill then MINES_AHEAD else -MINES_AHEAD)
-	if
-		not HillLayout.isOnRamp(chassis.Position)
-		or distance < LOWEST_MINE
-		or distance > HillLayout.RampLength - MINE_ROOM
-	then
-		return false
-	end
-	local reach = HillLayout.getRampWidth() / 2 - MineRules.Spacing * 1.5
-	local middle = math.clamp(spot.X, -reach, reach)
-	-- Short of a row of houses rather than inside it.
-	for _, terrace in HillCourse.getCurrent().Terraces do
-		if math.abs(distance - terrace.Distance) < MINES_OFF_TERRACE then
-			distance = terrace.Distance + (if isUphill then -1 else 1) * MINES_OFF_TERRACE
+-- Everybody in the blast flies off, and whoever stepped on the mine always does.
+local function blowMine(position: Vector3, stepped: BasePart, radius: number, byPlayer: Player?)
+	ReplicatedStorage.Remotes.Effect:FireAllClients("RocketBlast", position)
+	for _, runner in RunnerServerService:GetAlive() do
+		local offset = runner.Root.Position - position
+		local isCaught = runner.Root == stepped
+			or (offset.Magnitude <= radius and not isShielded(runner))
+		if isCaught and not isSafe(runner.Root.Position) then
+			local flat = offset * FLAT
+			local away = if flat.Magnitude > 0.1 then flat.Unit else Vector3.zAxis
+			RunnerServerService:KnockOut(runner, away, byPlayer)
 		end
 	end
-	for index = -1, 1 do
-		local position = HillLayout.toWorld(middle + index * MineRules.Spacing, 0, distance)
-		MineServerService:Lay(
-			chassis.CFrame,
-			CFrame.new(position) * HillLayout.HillCFrame.Rotation,
-			MINE_SECONDS,
-			function(root)
-				blast(root.Position, MINE_RADIUS, damage, player)
-			end
-		)
+end
+
+-- Returns open ground some way off from the truck, short of any wall.
+local function findLanding(chassis: BasePart, throw: Vector3): CFrame?
+	local hill = workspace:FindFirstChild("Hill")
+	if not hill then
+		return nil
 	end
-	ReplicatedStorage.Remotes.Effect:FireAllClients("MinesOut", chassis.Position)
-	return true
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { hill }
+	params.RespectCanCollide = true
+	local under = workspace:Raycast(chassis.Position, Vector3.yAxis * -30, params)
+	if not under then
+		return nil
+	end
+	local along = throw - under.Normal * throw:Dot(under.Normal)
+	local from = under.Position + Vector3.yAxis * THROW_CLEARANCE
+	for _, share in THROW_SHARES do
+		local reach = along * share
+		if workspace:Raycast(from, reach, params) then
+			continue
+		end
+		local hit = workspace:Raycast(from + reach, Vector3.yAxis * -THROW_CLEARANCE * 3, params)
+		if
+			hit
+			and hit.Normal.Y > FLATTEST
+			and math.abs(hit.Position.Y - under.Position.Y - reach.Y) < MOST_STEP
+			and not isSafe(hit.Position)
+		then
+			local up = hit.Normal
+			return CFrame.fromMatrix(hit.Position, up:Cross(Vector3.zAxis).Unit, up)
+		end
+	end
+	return nil
+end
+
+local function layMines(player: Player?, chassis: BasePart, radius: number): boolean
+	local forward = chassis.CFrame.LookVector * FLAT
+	if forward.Magnitude < 0.1 then
+		return false
+	end
+	local facing = CFrame.lookAlong(Vector3.zero, forward.Unit)
+	local laid = 0
+	for _, landing in MineRules.getLandings(math.random) do
+		local ground = findLanding(chassis, facing * landing)
+		if ground then
+			MineServerService:Lay(
+				chassis.Position + Vector3.yAxis * chassis.Size.Y / 2,
+				ground,
+				laid * MineRules.TossGap,
+				MINE_SECONDS,
+				function(position, stepped)
+					blowMine(position, stepped, radius, player)
+				end
+			)
+			laid += 1
+		end
+	end
+	if laid > 0 then
+		ReplicatedStorage.Remotes.Effect:FireAllClients("MinesOut", chassis.Position)
+	end
+	return laid > 0
 end
 
 local function findTarget(origin: Vector3, forward: Vector3): BasePart?
@@ -190,7 +235,7 @@ function Module:Init()
 	MineServerService:SetWalkers(function()
 		local roots: { BasePart } = {}
 		for _, runner in RunnerServerService:GetAlive() do
-			if not isSafe(runner.Root.Position) then
+			if not isSafe(runner.Root.Position) and not isShielded(runner) then
 				table.insert(roots, runner.Root)
 			end
 		end

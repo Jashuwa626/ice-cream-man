@@ -15,7 +15,6 @@ const TOPPER_DAMPING = 14
 const MOST_LEAN = 0.16
 
 const FULL_SPEED = 90
-const SHIELD_TRANSPARENCY = 0.72
 
 type Spring = { Value: Vector3, Speed: Vector3 }
 
@@ -125,29 +124,12 @@ local function poseBody(
 	)
 end
 
-local function updateExtras(model: Model, chassis: BasePart, speed: number, isDizzy: boolean)
+local function updateDust(chassis: BasePart, speed: number)
 	local pace = math.clamp(math.abs(speed) / FULL_SPEED, 0, 1)
 	for _, child in chassis:GetChildren() do
 		local dust = child:FindFirstChild("Dust")
 		if dust and dust:IsA("ParticleEmitter") then
 			dust.Rate = if pace > 0.12 then 8 + pace * 34 else 0
-		end
-	end
-
-	local shield = model:FindFirstChild("Shield")
-	if shield and shield:IsA("BasePart") then
-		local shieldedUntil = model:GetAttribute("ShieldedUntil")
-		local secondsLeft = if typeof(shieldedUntil) == "number"
-			then shieldedUntil - workspace:GetServerTimeNow()
-			else 0
-		local isShown = secondsLeft > 0 and not isDizzy
-		-- Blinking in the last two seconds tells runners when to charge.
-		local isBlink = secondsLeft < 2 and math.floor(secondsLeft * 5) % 2 == 0
-		shield.Transparency = if isShown and not isBlink then SHIELD_TRANSPARENCY else 1
-		-- An outline around the truck would go around a bubble nobody can see.
-		local mesh = shield:FindFirstChildOfClass("SpecialMesh")
-		if mesh then
-			mesh.Scale = if isShown then Vector3.one else Vector3.zero
 		end
 	end
 end
@@ -169,7 +151,7 @@ local function update(deltaTime: number)
 	if model:GetAttribute("IsLive") then
 		poseBody(model, chassis, speed, isDizzy, step)
 	end
-	updateExtras(model, chassis, speed, isDizzy)
+	updateDust(chassis, speed)
 end
 
 --[[

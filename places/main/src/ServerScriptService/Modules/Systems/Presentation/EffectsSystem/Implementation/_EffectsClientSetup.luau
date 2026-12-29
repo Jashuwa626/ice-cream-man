@@ -119,10 +119,6 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 		BurstClientService:Word(position + Vector3.yAxis * 8, "DIZZY!", YELLOW, 1.2)
 		VehicleWobbleClientService:Kick(4)
 	end,
-	Blocked = function(position)
-		playSound("Bubble", position)
-		BurstClientService:Word(position + Vector3.yAxis * 8, "BUBBLE!", MINT, 1)
-	end,
 	Explosion = function(position)
 		playSound("Pop", position)
 		playSound("Bonk", position)
@@ -178,7 +174,6 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 	end,
 	MinesOut = function(position)
 		playSound("Launch", position)
-		playSound("MineArm", position)
 		BurstClientService:Word(position + Vector3.yAxis * 7, "WATCH YOUR STEP!", FLAME, 1.4)
 		VehicleWobbleClientService:Kick(3)
 	end,

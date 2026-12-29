@@ -19,7 +19,7 @@ type Runner = RunnerServerService.Runner
 
 const HIT_COOLDOWN = 1
 -- Safe for as long as a survivor tumbles, and this long back on their feet.
-const SAFE_ON_FEET_SECONDS = 0.25
+const SAFE_ON_FEET_SECONDS = 1
 const TUMBLE_SECONDS = 1
 const MIN_DAMAGE = 5
 -- A bump slows the truck before its speed is read here, so a hit counts the
@@ -160,6 +160,7 @@ local function strikeRunner(runner: Runner, chassis: Part, topSpeed: number, sla
 		runner,
 		RunnerServerService:GetStunSeconds(runner, TUMBLE_SECONDS) + SAFE_ON_FEET_SECONDS
 	)
+	runner.Character:SetAttribute("BubbleUntil", runner.DodgingUntil)
 	ReplicatedStorage.Remotes.Effect:FireAllClients("Hit", runner.Root.Position)
 end
 
@@ -319,11 +320,8 @@ local function onFireRay(runner: Runner, direction: Vector3)
 	end
 	local chassis = VehicleServerService:GetChassis()
 	if chassis then
-		local isStunned = VehicleServerService:Disable()
-		ReplicatedStorage.Remotes.Effect:FireAllClients(
-			if isStunned then "Stunned" else "Blocked",
-			chassis.Position
-		)
+		VehicleServerService:Disable()
+		ReplicatedStorage.Remotes.Effect:FireAllClients("Stunned", chassis.Position)
 	end
 end
 

@@ -258,7 +258,22 @@ const SOUNDS = {
 		HighestSpeed = 1,
 		RollOffMaxDistance = 180,
 	},
-	MineArm = {
+	-- Pitched well above the truck's jingle, which plays the same ping.
+	MineBeep = {
+		Id = "rbxasset://sounds/electronicpingshort.wav",
+		Volume = 0.9,
+		LowestSpeed = 2.4,
+		HighestSpeed = 2.4,
+		RollOffMaxDistance = 200,
+	},
+	MineTripped = {
+		Id = "rbxasset://sounds/electronicpingshort.wav",
+		Volume = 1.2,
+		LowestSpeed = 3.2,
+		HighestSpeed = 3.2,
+		RollOffMaxDistance = 240,
+	},
+	MineLand = {
 		Id = "rbxassetid://9116259834",
 		Volume = 0.6,
 		LowestSpeed = 1.5,
