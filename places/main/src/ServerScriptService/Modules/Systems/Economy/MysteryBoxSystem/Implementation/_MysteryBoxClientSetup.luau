@@ -17,6 +17,7 @@ const LoadoutCatalog = require(
 const ModalPanel = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/HudSystem/SystemPackage/ModalPanel"
 )
+const OddsBoard = require("./_OddsBoard")
 const PrizePanel = require("./_PrizePanel")
 const SettingsClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/SettingsSystem/SystemPackage/SettingsClientService"
@@ -103,6 +104,7 @@ local function floatBox(box: Instance)
 end
 
 function Module:Start()
+	OddsBoard.build()
 	CollectionService:GetInstanceAddedSignal("HubBox"):Connect(floatBox)
 	for _, box in CollectionService:GetTagged("HubBox") do
 		floatBox(box)
