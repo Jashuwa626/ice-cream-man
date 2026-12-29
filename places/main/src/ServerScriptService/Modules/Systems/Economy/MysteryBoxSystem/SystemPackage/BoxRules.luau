@@ -59,6 +59,12 @@ const TIERS: { Tier } = {
 -- A lucky box makes every tier above the most common this much more likely.
 const LUCK_SHARE = 1.1
 
+-- The developer product for one box, by game. A product only sells in its own.
+const PRODUCT_IDS: { [number]: number? } = {
+	[10796109516] = 3755667892, -- staging
+	[10796109898] = 3755668591, -- production
+}
+
 local Module = {}
 
 Module.Tiers = TIERS
@@ -66,8 +72,8 @@ Module.Tiers = TIERS
 Module.Price = 4000
 -- What the tag shows, so keep it the same as the product's price.
 Module.Robux = 80
--- The developer product for one box, nil until it exists.
-Module.ProductId = nil :: number?
+-- Nil in a game without one.
+Module.ProductId = PRODUCT_IDS[game.GameId]
 
 function Module.getTier(rarity: string): Tier
 	for _, tier in TIERS do
