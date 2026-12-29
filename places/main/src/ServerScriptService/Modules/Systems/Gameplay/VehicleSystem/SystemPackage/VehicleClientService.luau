@@ -87,7 +87,7 @@ const JINGLE: { number | false } = {
 	false,
 } -- stylua: ignore
 -- Two rounds of "nee-naw", then a rest, so it never drones on.
-const SIREN: { number | false } = {
+const FIRE_SIREN: { number | false } = {
 	5,
 	5,
 	5,
@@ -100,6 +100,37 @@ const SIREN: { number | false } = {
 	0,
 	0,
 	0,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+} -- stylua: ignore
+-- Two rising whoops, then the same rest.
+const POLICE_SIREN: { number | false } = {
+	0,
+	3,
+	6,
+	9,
+	12,
+	false,
+	0,
+	3,
+	6,
+	9,
+	12,
+	false,
 	false,
 	false,
 	false,
@@ -428,8 +459,11 @@ local function playTuneAsync()
 			continue
 		end
 		local vehicle = VehicleCatalog.find(model:GetAttribute("VehicleId"))
-		local hasSiren = vehicle ~= nil and vehicle.HasSiren == true
-		local tune = if hasSiren then SIREN else JINGLE
+		local siren = vehicle and vehicle.Siren
+		local tune = if siren == "Police"
+			then POLICE_SIREN
+			elseif siren == "Fire" then FIRE_SIREN
+			else JINGLE
 		noteIndex = noteIndex % #tune + 1
 		local semitone = tune[noteIndex]
 		if typeof(semitone) ~= "number" then
@@ -438,7 +472,7 @@ local function playTuneAsync()
 		local sound = Instance.new("Sound")
 		sound.SoundId = "rbxasset://sounds/electronicpingshort.wav"
 		sound.PlaybackSpeed = 2 ^ (semitone / 12) * getTunePitch(chassis)
-		sound.Volume = if hasSiren then SIREN_VOLUME else JINGLE_VOLUME
+		sound.Volume = if siren then SIREN_VOLUME else JINGLE_VOLUME
 		sound.RollOffMaxDistance = 260
 		sound.RollOffMinDistance = 25
 		sound.PlayOnRemove = true

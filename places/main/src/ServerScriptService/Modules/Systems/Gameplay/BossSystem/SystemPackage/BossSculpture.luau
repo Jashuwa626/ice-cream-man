@@ -17,6 +17,15 @@ export type Boss = { Model: Model, Pieces: { Piece } }
 const SIDES: { [string]: number } = { Left = -1, Right = 1 }
 -- How wide each half of a leg is, next to the whole.
 const LEG_SHARES: { [string]: number } = { Upper = 1, Fore = 0.86 }
+-- The right hand around the edge of a page: it points forward, with the thumb
+-- up on the reader's side and the fingers behind the page.
+const GRASP = CFrame.Angles(-BossRules.PaperLean, 0, 0)
+	* CFrame.fromMatrix(
+		Vector3.zero,
+		-Vector3.yAxis,
+		Vector3.new(0.08, 0, 1),
+		Vector3.new(-1, 0, 0.08)
+	)
 const HEAD_PIECES = { Head = true, Glow = true, Jaw = true }
 
 local Module = {}
@@ -188,7 +197,14 @@ function Module.getBones(rig: Rig, goal: Goal): { [string]: CFrame }
 			bendLimb(rig.Shoulder * mirror, hand, Vector2.new(rig.Upper, rig.Fore), out, out)
 		bones[`{name}Upper`] = chest * upper
 		bones[`{name}Fore`] = chest * fore
-		bones[`{name}Hand`] = chest * (fore.Rotation + wrist)
+		-- The left hand is the right one in a mirror, and so is its turn.
+		local grasp = CFrame.fromMatrix(
+			Vector3.zero,
+			-GRASP.RightVector * mirror * side,
+			GRASP.UpVector * mirror,
+			-GRASP.LookVector * mirror
+		)
+		bones[`{name}Hand`] = chest * (fore.Rotation:Lerp(grasp, goal.Grasp) + wrist)
 		bones[`{name}Grip`] = chest * CFrame.new(wrist)
 
 		local foot = (if side == 1 then goal.RightFoot else goal.LeftFoot) * mirror

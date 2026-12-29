@@ -43,6 +43,7 @@ const DEFAULT_HONK = "Honk"
 const HONKS: { [string]: string? } = {
 	ScoopBuggy = "HonkBuggy",
 	BigDipper = "HonkHauler",
+	PoliceCar = "HonkCruiser",
 	SundaeTank = "HonkTank",
 	FireTruck = "HonkFire",
 	LemonBolt = "HonkRoadster",

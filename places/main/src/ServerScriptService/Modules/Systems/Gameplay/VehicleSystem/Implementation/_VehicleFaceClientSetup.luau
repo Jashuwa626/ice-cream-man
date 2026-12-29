@@ -19,6 +19,7 @@ type Face = {
 	IsDisplay: boolean, -- stands in the hub
 	IsAsleep: boolean,
 	IsBlinking: boolean,
+	LitSide: number, -- of the siren lamps, and 0 for neither
 	SleepShare: number,
 	AwakeUntil: number,
 	SnoresAt: number,
@@ -29,6 +30,8 @@ const DISPLAY_TAG = "TruckDisplay"
 const WAKE_RANGE = 24
 const AWAKE_SECONDS = 6
 const BLINK_SECONDS = 0.14
+-- Slow enough that it never counts as flashing.
+const LAMP_SECONDS = 0.45
 const FALL_ASLEEP_RESPONSE = 4
 const QUIET_SECONDS = 5 -- between two lines
 const SHORTEST_CHATTER = 11
@@ -64,6 +67,20 @@ local function drawFace(face: Face)
 			show(part, not face.IsAsleep)
 		elseif part.Name == "MouthAsleep" then
 			show(part, face.IsAsleep)
+		end
+	end
+end
+
+local function lightLamps(face: Face, side: number)
+	if side == face.LitSide then
+		return
+	end
+	face.LitSide = side
+	for _, part in face.Model:GetChildren() do
+		if part.Name == "SirenLamp" and part:IsA("BasePart") then
+			part.Material = if part:GetAttribute("Side") == side
+				then Enum.Material.Neon
+				else Enum.Material.SmoothPlastic
 		end
 	end
 end
@@ -146,6 +163,10 @@ local function updateFace(face: Face, deltaTime: number)
 			end
 		end
 	end
+	lightLamps(
+		face,
+		if isAsleep then 0 elseif now % (LAMP_SECONDS * 2) < LAMP_SECONDS then -1 else 1
+	)
 	if isAsleep then
 		if now >= face.SnoresAt then
 			face.SnoresAt = now + personality.SnoreSeconds
@@ -185,6 +206,7 @@ local function getFace(model: Model, isDisplay: boolean): Face?
 		IsDisplay = isDisplay,
 		IsAsleep = true,
 		IsBlinking = false,
+		LitSide = 0,
 		SleepShare = 1,
 		AwakeUntil = 0,
 		-- Out of step, or a row of them would snore as a choir.

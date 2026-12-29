@@ -1,6 +1,7 @@
 --!strict
 
 const CollectionService = game:GetService("CollectionService")
+const GroupService = game:GetService("GroupService")
 const MarketplaceService = game:GetService("MarketplaceService")
 const Players = game:GetService("Players")
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,6 +9,9 @@ const RunService = game:GetService("RunService")
 
 const FreeBoxRules = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/MysteryBoxSystem/SystemPackage/FreeBoxRules"
+)
+const GroupGiftRules = require(
+	"@game/ServerScriptService/Modules/Systems/Social/GroupGiftSystem/SystemPackage/GroupGiftRules"
 )
 const GuideDialog = require("../SystemPackage/GuideDialog")
 const GuideRules = require("../SystemPackage/GuideRules")
@@ -31,6 +35,13 @@ type Step = {
 	-- Nil for a step that only ends with its button.
 	IsDone: (() -> boolean)?,
 	Begin: (() -> ())?,
+	-- Runs after the button, before the next step.
+	ActAsync: (() -> ())?,
+	-- Turns the step down for free, where the usual button skips the whole tour.
+	DeclineText: string?,
+	-- There is nothing left to skip.
+	IsAfterTour: boolean?,
+	IsNeeded: (() -> boolean)?,
 }
 
 const ROBUX_ICON = utf8.char(0xE002)
@@ -51,6 +62,7 @@ local isReplay = false
 local hasTapped = false
 local inTownSince: number? = nil
 local noticeUntil = 0
+local isActing = false
 local spinsBefore = 0
 local begunAt = 0
 local dialog: any = nil
@@ -80,6 +92,25 @@ end
 local function isPanelOpen(name: string): () -> boolean
 	return function()
 		return ModalPanel.isOpen(name)
+	end
+end
+
+local function joinGroupAsync()
+	-- Throws when Roblox can't answer or show the window right now.
+	local hasAnswer, status = pcall(function()
+		if player:IsInGroupAsync(GroupGiftRules.GroupId) then
+			return Enum.GroupMembershipStatus.AlreadyMember
+		end
+		return GroupService:PromptJoinAsync(GroupGiftRules.GroupId)
+	end)
+	if
+		hasAnswer
+		and (
+			status == Enum.GroupMembershipStatus.Joined
+			or status == Enum.GroupMembershipStatus.AlreadyMember
+		)
+	then
+		ReplicatedStorage.Remotes.GroupGift:FireServer()
 	end
 end
 
@@ -163,6 +194,21 @@ const STEPS: { Step } = {
 		Place = "Bottom",
 	},
 	{
+		Text = "Having fun? A thumbs up on the game's page helps us a lot!",
+		NextText = "Okay!",
+		IsAfterTour = true,
+		Begin = ModalPanel.close,
+	},
+	{
+		Text = `Join our group for {GroupGiftRules.Coins} coins, a pet, and a mystery box!`,
+		NextText = "Join",
+		DeclineText = "Not now",
+		ActAsync = joinGroupAsync,
+		IsNeeded = function()
+			return player:GetAttribute("Mark_" .. GroupGiftRules.Mark) == nil
+		end,
+	},
+	{
 		Text = `That's all! Here's {GuideRules.Reward} coins. Tap Play!`,
 		Path = { "HubMenu", "Menu", "Play" },
 		Begin = ModalPanel.close,
@@ -189,6 +235,11 @@ local function stop()
 end
 
 local function begin(newIndex: number)
+	local isNeeded = STEPS[newIndex] and STEPS[newIndex].IsNeeded
+	if isNeeded and not isNeeded() then
+		begin(newIndex + 1)
+		return
+	end
 	index = newIndex
 	hasTapped = false
 	noticeUntil = 0
@@ -216,7 +267,10 @@ local function begin(newIndex: number)
 end
 
 local function skip()
-	if isReplay then
+	local step = STEPS[index]
+	if step and step.DeclineText then
+		begin(index + 1)
+	elseif isReplay then
 		stop()
 	elseif GuideRules.SkipProductId then
 		MarketplaceService:PromptProductPurchase(player, GuideRules.SkipProductId)
@@ -252,7 +306,19 @@ end
 
 local function goOn()
 	local step = STEPS[index]
-	if hasTapped and step.NextText or step.IsDone and step.IsDone() then
+	if hasTapped and step.ActAsync then
+		local act = step.ActAsync
+		hasTapped = false
+		isActing = true
+		dialog.Hide()
+		task.spawn(function()
+			act()
+			isActing = false
+			if STEPS[index] == step then
+				begin(index + 1)
+			end
+		end)
+	elseif hasTapped and step.NextText or step.IsDone and step.IsDone() then
 		begin(index + 1)
 	elseif step.Path and step.Path[1] ~= "HubMenu" and not ModalPanel.isOpen() then
 		-- The panel this step is about was closed, so go back to opening it.
@@ -299,13 +365,17 @@ local function update()
 		dialog.Hide()
 		return
 	end
+	if isActing then
+		return
+	end
 	goOn()
 	local step = STEPS[index]
-	if step then
+	if step and not isActing then
 		local isNotice = os.clock() < noticeUntil
 		dialog.Say({
 			Text = if isNotice then NOT_OPEN_TEXT else step.Text,
-			HasSkip = index < #STEPS,
+			HasSkip = index < #STEPS and not step.IsAfterTour,
+			SkipText = step.DeclineText,
 			NextText = step.NextText,
 			Place = step.Place,
 		})

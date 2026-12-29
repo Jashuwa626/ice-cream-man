@@ -32,6 +32,7 @@ export type BodyStyle =
 	| "FireEngine"
 	| "Roadster"
 	| "Cabriolet"
+	| "Cruiser"
 
 export type Face = {
 	Eyes: Eyes.EyeLook,
@@ -50,12 +51,12 @@ export type Vehicle = {
 	BodyColor: Color3,
 	TrimColor: Color3,
 	FenderColor: Color3?, -- the trim color unless told otherwise
-	Topper: "Cone" | "Scoops" | "Cherry" | "Turret" | "Hose" | "Wing" | "Bow",
+	Topper: "Cone" | "Scoops" | "Cherry" | "Turret" | "Hose" | "Wing" | "Bow" | "LightBar",
 	Face: Face,
 	HasTreads: boolean?,
 	CannonReloadSeconds: number?, -- nil for a vehicle without a cannon
 	HoseSeconds: number?, -- how long a full tank of water sprays, nil without a hose
-	HasSiren: boolean?, -- plays a siren in place of the ice cream jingle
+	Siren: ("Fire" | "Police")?, -- plays in place of the ice cream jingle
 	Stats: VehicleStats,
 	Price: WalletTypes.Price?, -- nil for a free truck
 }
@@ -168,6 +169,47 @@ const VEHICLES: { Vehicle } = {
 		},
 	},
 	{
+		Id = "PoliceCar",
+		Name = "Cone Patrol",
+		Price = { Coins = 27500, Robux = 399 },
+		Tagline = "For law and order. Quick, but slow uphill",
+		Size = Vector3.new(7.4, 4.6, 13),
+		Body = "Cruiser",
+		BodyColor = Color3.fromRGB(42, 52, 78),
+		TrimColor = Color3.fromRGB(240, 238, 230),
+		FenderColor = Color3.fromRGB(32, 40, 62),
+		Topper = "LightBar",
+		Face = {
+			Eyes = {
+				Kind = "Open",
+				Width = 1.2,
+				Height = 0.9,
+				Iris = Color3.fromRGB(96, 156, 196),
+				Droop = 0.4,
+				Tilt = 0.22,
+				Lid = Color3.fromRGB(32, 40, 62),
+			},
+			EyeSize = 1.4,
+			EyeSpread = 0.31,
+			EyeHeight = -0.06,
+			Mouth = "Grit",
+		},
+		Siren = "Police",
+		-- Right between the free van and the fastest ones.
+		Stats = {
+			DownhillSpeed = 51,
+			UphillSpeed = 35,
+			ReverseSpeed = 30,
+			Acceleration = 32,
+			Braking = 71,
+			Grip = 5,
+			DriftGrip = 1.8,
+			TurnRadius = 15,
+			TurnRate = 1.92,
+			HighSpeedTurnRate = 0.95,
+		},
+	},
+	{
 		Id = "SundaeTank",
 		Name = "Sundae Tank",
 		Price = { Coins = 35000, Robux = 499 },
@@ -235,7 +277,7 @@ const VEHICLES: { Vehicle } = {
 			Mouth = "Grin",
 		},
 		HoseSeconds = 14,
-		HasSiren = true,
+		Siren = "Fire",
 		-- Heavy and slow to turn, since a soaked runner cannot get away.
 		Stats = {
 			DownhillSpeed = 44,

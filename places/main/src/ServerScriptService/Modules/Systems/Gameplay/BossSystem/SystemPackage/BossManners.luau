@@ -19,6 +19,8 @@ export type Goal = {
 	Turn: number,
 	Tilt: number,
 	Roar: number, -- how far its mouth is open, up to 1
+	-- Up to 1, how far the wrists are turned to hold a sheet of paper by its sides.
+	Grasp: number,
 	Haste: number, -- how fast it gets there: a share of the gap for each second
 }
 
@@ -73,6 +75,9 @@ local function setFeet(goal: Goal, rig: Rig, out: number, ahead: number)
 	goal.RightFoot = foot
 end
 
+const LINE_SECONDS = 1.3
+const LINES = 5
+
 local MANNERS: { [BossTypes.Stance]: Manners } = {
 	-- Arms crossed, one foot tapping. Its rest is the morning paper.
 	Grump = {
@@ -86,11 +91,16 @@ local MANNERS: { [BossTypes.Stance]: Manners } = {
 		Rest = function(goal: Goal, rig: Rig, now: number)
 			-- Every few seconds the paper gets an angry shake.
 			local shake = math.max(math.sin(now * 1.7) - 0.8, 0) * math.sin(now * 34) * 9
-			local hand = Vector3.new(12, rig.Shoulder.Y - 5 + shake, -31)
+			local hand = Vector3.new(BossRules.PaperReach, rig.Shoulder.Y - 6 + shake, -23)
 			goal.Left = hand
 			goal.Right = hand
-			goal.Nod = -0.2
-			goal.Turn = math.sin(now * 1.2) * 0.12
+			goal.Grasp = 1
+			-- It reads line by line, down the page and back to the top.
+			local line = now / LINE_SECONDS
+			local along = math.min(line % 1 / 0.85, 1)
+			goal.Turn = (0.5 - along) * 0.3
+			goal.Nod = -0.2 - math.floor(line) % LINES / LINES * 0.16
+			goal.Haste = 14
 		end,
 		Show = function(goal: Goal, rig: Rig, age: number)
 			goal.Lean = Vector3.new(-0.1, 0, 0)
@@ -488,6 +498,7 @@ function Module.getPlain(rig: Rig, now: number): Goal
 		Turn = 0,
 		Tilt = 0,
 		Roar = 0.05,
+		Grasp = 0,
 		Haste = 8,
 	}
 end

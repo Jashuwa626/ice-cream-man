@@ -28,6 +28,12 @@ const CLOUD = Color3.fromRGB(150, 146, 184)
 const RAIN = Color3.fromRGB(150, 190, 255)
 const SCOOPS = 3
 const DROPS = 7
+-- One half of the newspaper, and how far the halves fold toward the reader.
+const PAGE_SIZE = Vector2.new(24, 32)
+const PAGE_FOLD = 0.2
+const PAGE_LIFT = 3 -- the middle of the page over the hands
+-- From the wrist to where the thumb parts from the fingers: out, and ahead.
+const CROOK = Vector2.new(-3, -9.7)
 const PAGE_SECONDS = 2.8 -- as fast as the Schemer reads
 
 local Module = {}
@@ -51,22 +57,58 @@ end
 
 const UPRIGHT = CFrame.Angles(0, 0, math.rad(90))
 
--- The boss reads from behind (+Z), and everybody else sees the front page.
-local function addNewspaper(add: Add)
+local function addNewspaperText(part: BasePart, text: string)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.Bangers
+	label.Text = text
+	label.TextColor3 = PAPER
+	label.TextScaled = true
+	label.Parent = gui
+	gui.Parent = part
+end
+
+-- The boss reads from behind (+Z), and everybody else sees the front page. It hangs
+-- between both hands, with its sides in the crooks of the thumbs.
+local function addNewspaper(add: Add, look: Look): (bones: Bones, now: number) -> ()
+	local width, height = PAGE_SIZE.X, PAGE_SIZE.Y
+	local lean = CFrame.Angles(-BossRules.PaperLean, 0, 0)
 	for _, side in { -1, 1 } do
-		local half = at(12, 5, -6) * CFrame.Angles(-0.12, side * 0.22, 0) * at(side * 8.5, 0, 0)
-		add(block(17, 25, 0.6, PAPER), "LeftGrip", half)
-		add(block(13, 3.4, 0.4, PRINT), "LeftGrip", half * at(0, 8.6, -0.4))
-		add(block(6, 8, 0.4, PRINT:Lerp(PAPER, 0.4)), "LeftGrip", half * at(side * 3.4, 1.4, -0.4))
-		for line = 0, 5 do
-			local width = if line < 3 then 5.6 else 13
-			local x = if line < 3 then side * -3.8 else 0
-			add(
-				block(width, 0.8, 0.4, PRINT:Lerp(PAPER, 0.35)),
-				"LeftGrip",
-				half * at(x, 4.6 - line * 2.6, -0.4)
-			)
+		local half = lean
+			* at(side * (BossRules.PaperReach + CROOK.X), PAGE_LIFT, CROOK.Y)
+			* CFrame.Angles(0, side * -PAGE_FOLD, 0)
+			* at(side * -width / 2, 0, 0)
+		add(block(width, height, 0.5, PAPER), "Paper", half)
+		local faint = PRINT:Lerp(PAPER, 0.35)
+		local head = block(width * 0.84, 5, 0.3, PRINT)
+		-- The front page is the right one of somebody who faces the boss.
+		addNewspaperText(head, if side == -1 then "DAILY SCOOP" else "MELTDOWN!")
+		add(head, "Paper", half * at(0, height / 2 - 4.4, -0.3))
+		local inner = side * -width * 0.22
+		add(block(width * 0.38, 9, 0.3, faint), "Paper", half * at(inner, 3.4, -0.3))
+		add(puff(5, 4.4, 0.6, look.Scoops[3]), "Paper", half * at(inner, 4.6, -0.4))
+		add(block(3, 3.4, 0.4, look.Waffle), "Paper", half * at(inner, 1.4, -0.4))
+		for line = 0, 7 do
+			local isShort = line < 4
+			local span = if isShort then width * 0.38 else width * 0.84
+			local x = if isShort then -inner else 0
+			local y = height / 2 - 9.6 - line * 2.6
+			add(block(span, 0.8, 0.3, faint), "Paper", half * at(x, y, -0.3))
 		end
+		-- The pages it reads.
+		add(block(width * 0.84, 2.4, 0.3, PRINT), "Paper", half * at(0, height / 2 - 3.4, 0.3))
+		for line = 0, 8 do
+			local y = height / 2 - 7.4 - line * 2.6
+			add(block(width * 0.84, 0.7, 0.3, faint), "Paper", half * at(0, y, 0.3))
+		end
+	end
+	return function(bones)
+		bones.Paper = bones.LeftGrip:Lerp(bones.RightGrip, 0.5)
 	end
 end
 
@@ -200,7 +242,7 @@ function Module.build(look: Look): Prop
 	local stance = look.Rig.Stance
 	local prop: Prop = { Model = model, Pieces = pieces, Poofs = { "LeftGrip" } }
 	if stance == "Grump" then
-		addNewspaper(add)
+		prop.Move = addNewspaper(add, look)
 		prop.Poofs = { "LeftGrip", "RightGrip" }
 	elseif stance == "Showman" then
 		prop.Move = addJuggling(add, look)

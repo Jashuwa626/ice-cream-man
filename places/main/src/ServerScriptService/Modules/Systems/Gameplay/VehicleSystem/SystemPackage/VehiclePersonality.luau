@@ -63,6 +63,21 @@ const PERSONALITIES: { [string]: Personality } = {
 			Hurt = { "Just a scratch.", "Felt a bug." },
 		},
 	},
+	-- The officer who has never let anybody off with a warning.
+	PoliceCar = {
+		SnoreSeconds = 2.4,
+		SnoreSpeed = 0.54,
+		ZColor = Color3.fromRGB(176, 204, 255),
+		BlinkSeconds = 4.2,
+		TalkShare = 0.45,
+		SleepsWithOneEye = true,
+		Lines = {
+			Wake = { "Who called for backup?", "I was resting my eyes." },
+			Greet = { "License and sprinkles, please.", "Keep it under two scoops." },
+			Knockout = { "Pull over!", "You're under a rest!" },
+			Hurt = { "That's going in my report!", "Officer down a tire!" },
+		},
+	},
 	-- The drill sergeant.
 	SundaeTank = {
 		SnoreSeconds = 2.2,
