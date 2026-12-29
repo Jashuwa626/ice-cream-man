@@ -1,6 +1,6 @@
 # Boss voice lines to record
 
-122 lines for 6 bosses, 48 of them starred.
+127 lines for 6 bosses, 48 of them starred.
 
 ## How to record
 
@@ -41,6 +41,7 @@
 | `minty-18` | Down in front! | floor slam |
 | `minty-19` | Take my chips and GO HOME! | falling cones |
 | `minty-20` | Heads up! Or don't. See if I care! | falling cones |
+| `minty-21` | That Golden Scoop is older than you! | while fighting |
 
 ## Captain Sherbetti
 
@@ -70,6 +71,7 @@
 | `captain-18` | Scoops for everybody! | spray attack |
 | `captain-19` | Feel the FREEZE, landlubbers! | beam |
 | `captain-20` | Chill out! That be an order! | beam |
+| `captain-21` | Keep yer paws off me golden booty! | while fighting |
 
 ## Count Neapolini
 
@@ -99,6 +101,7 @@
 | `count-18` | Do hold still. It is neater. | beam |
 | `count-19` | I only use a very small spoon. | falling cones |
 | `count-20` | You will want to move. Too late. | falling cones |
+| `count-21` | A heist? In MY castle? Adorable. | while fighting |
 
 ## Caramelo Gainz
 
@@ -128,6 +131,7 @@
 | `caramelo-18` | One more rep! | floor slam |
 | `caramelo-19` | Hair flip! Feel the BURN! | spray attack |
 | `caramelo-20` | Free samples, bro! They're HOT! | spray attack |
+| `caramelo-21` | I bench the Golden Scoop, bro! | while fighting |
 
 ## Blueberrini Boohoo
 
@@ -157,6 +161,7 @@
 | `boohoo-18` | It only rains on people I know. | beam |
 | `boohoo-19` | Sorry about the floor. | floor slam |
 | `boohoo-20` | Everything cracks in the end. | floor slam |
+| `boohoo-21` | The Golden Scoop is all I have left. | while fighting |
 
 ## King Sundaelini
 

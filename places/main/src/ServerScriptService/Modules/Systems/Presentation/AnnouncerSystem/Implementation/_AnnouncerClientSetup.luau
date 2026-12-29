@@ -11,13 +11,24 @@ const LINES: { [number]: string? } = {
 	[30] = "Match starting in thirty seconds!",
 	[10] = "Ten seconds! Here we go!",
 }
-const TOP_LINE = "Somebody made it to the top!"
+const TOP_LINE = "The runners broke into the castle!"
+-- Why everybody is here, said as the intro flies up to the castle.
+const RUNNER_MISSION = "Break into the castle, and steal the Golden Scoop!"
+const DRIVER_MISSION = "Guard the castle! Nobody takes the Golden Scoop!"
+const MISSION_DELAY = 4.6
 const FIRST_BEEP = 5
 
 local Module = {}
 
 local lastPhase: unknown = nil
 local lastSecond = -1
+
+local function sayMission()
+	if ReplicatedStorage.RoundState:GetAttribute("Phase") == "Intro" then
+		local isDriver = Players.LocalPlayer:GetAttribute("Side") == "Driver"
+		AnnouncerClientService:Say(if isDriver then DRIVER_MISSION else RUNNER_MISSION)
+	end
+end
 
 local function onSecond(second: number)
 	local line = LINES[second]
@@ -36,6 +47,7 @@ local function update()
 		local hasStarted = lastPhase == "Countdown" and phase == "Intro"
 		if hasStarted and Players.LocalPlayer:GetAttribute("Activity") == "Round" then
 			AnnouncerClientService:BeepGo()
+			task.delay(MISSION_DELAY, sayMission)
 		end
 		lastPhase = phase
 		lastSecond = -1
@@ -56,6 +68,8 @@ function Module:Start()
 		LINES[10] :: string,
 		LINES[30] :: string,
 		TOP_LINE,
+		RUNNER_MISSION,
+		DRIVER_MISSION,
 	})
 	local state = ReplicatedStorage.RoundState
 	state:GetAttributeChangedSignal("HuntLeader"):Connect(function()

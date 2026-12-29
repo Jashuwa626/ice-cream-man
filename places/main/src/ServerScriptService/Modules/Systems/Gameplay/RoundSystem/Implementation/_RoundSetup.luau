@@ -794,7 +794,11 @@ function Module:Init()
 	end)
 	RunnerServerService:OnDowned(onDowned)
 	VehicleServerService:SetSeatKeeper(holdDriver)
-	BossFight.watch(retireDriver)
+	BossFight.watch(function()
+		retireDriver()
+		-- Only the prize is left to take, and it lands where the golden orb was.
+		PickupServerService:Clear()
+	end)
 	HeldSpots.watch()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		timesDriven[player] = nil
