@@ -66,10 +66,16 @@ Module.StripeGap = 1.6 -- until the lanes between them
 Module.StripeSeconds = 0.35
 Module.StripeDamage = 22
 
--- A runner lands a rocket about every four seconds. So a full team wins in half a
--- minute, and one who fights alone while the others climb still has time.
-const BASE_HEALTH = 6
-const HEALTH_PER_RUNNER = 4
+-- A player lands a rocket about every four seconds, so any number of them wins in
+-- about half a minute. Bots on the team add little, so they count for nothing.
+const BASE_HEALTH = 9
+const HEALTH_PER_PLAYER = 8
+Module.BotShare = 0.2 -- of what a player's hit takes
+
+-- How hard and how often a boss hits, against one player and against many.
+const LEAST_PRESSURE = 0.8
+const PRESSURE_PER_PLAYER = 0.08
+const MOST_PRESSURE = 1.2
 const FIGHT_SECONDS = 90
 
 const CRACK_SPREAD = math.rad(150) -- the fan a slam makes, facing the crest
@@ -78,11 +84,19 @@ const NARROWEST_FAN = 0.85
 const WIDEST_FAN = 1.1
 
 --[[
-	Returns how much health a boss gets against a number of runners, in rockets. The
-	challenge of its map makes it tougher or weaker.
+	Returns how much health a boss gets against a number of real players, in rockets.
+	The challenge of its map makes it tougher or weaker.
 ]]
-function Module.getHealth(runners: number, challenge: number): number
-	return (BASE_HEALTH + HEALTH_PER_RUNNER * runners) * challenge
+function Module.getHealth(players: number, challenge: number): number
+	return (BASE_HEALTH + HEALTH_PER_PLAYER * players) * challenge
+end
+
+--[[
+	Returns the share of its usual harm a boss does against a number of real players.
+	It rests longer by as much as it goes easy on them.
+]]
+function Module.getPressure(players: number): number
+	return math.min(LEAST_PRESSURE + PRESSURE_PER_PLAYER * math.max(players - 1, 0), MOST_PRESSURE)
 end
 
 --[[
@@ -119,11 +133,11 @@ function Module.getCrackAngles(count: number, aim: number): { number }
 end
 
 --[[
-	Returns how much each hit counts. It grows as runners go down, so the last one
+	Returns how much each hit counts. It grows as players go down, so the last one
 	standing still has a chance.
 ]]
 function Module.getDamageShare(startedWith: number, alive: number): number
-	return Module.getHealth(startedWith, 1) / Module.getHealth(math.clamp(alive, 1, startedWith), 1)
+	return Module.getHealth(startedWith, 1) / Module.getHealth(math.clamp(alive, 0, startedWith), 1)
 end
 
 --[[

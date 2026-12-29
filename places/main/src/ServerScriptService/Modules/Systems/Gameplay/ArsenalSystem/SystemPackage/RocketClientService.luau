@@ -3,7 +3,6 @@
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 
-const RocketAim = require("./RocketAim")
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 
 -- What the server says about one in the air, or one that just stuck.
@@ -11,7 +10,6 @@ type Flight = {
 	Origin: Vector3,
 	Velocity: Vector3,
 	IsGolden: boolean?,
-	Target: BasePart?,
 	Look: string?,
 	Roll: number?,
 	IsStuck: boolean?,
@@ -35,7 +33,6 @@ type Rocket = {
 	Velocity: Vector3,
 	StartedAt: number,
 	SincePuff: number,
-	Target: BasePart?,
 }
 
 const LONGEST_SECONDS = 7
@@ -119,7 +116,6 @@ local function onRocket(id: number, flight: Flight?)
 		Velocity = flight.Velocity,
 		StartedAt = os.clock(),
 		SincePuff = 0,
-		Target = flight.Target,
 	}
 	if look then
 		return
@@ -166,13 +162,7 @@ local function update(deltaTime: number)
 			remove(id)
 			continue
 		end
-		local target = rocket.Target
 		if not rocket.Stuck then
-			-- The same turn the server gives it.
-			if target and target.Parent then
-				rocket.Velocity =
-					RocketAim.steer(rocket.Velocity, rocket.Position, target.Position, deltaTime)
-			end
 			rocket.Position += rocket.Velocity * deltaTime
 			rocket.SincePuff += deltaTime
 		end

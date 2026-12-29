@@ -10,6 +10,7 @@ const RocketAim = require(
 )
 
 const TICK = 1 / 60
+const SPEED = 150
 
 local function createTarget(position: Vector3): BasePart
 	local part = Instance.new("Part")
@@ -17,45 +18,46 @@ local function createTarget(position: Vector3): BasePart
 	return part
 end
 
--- How close a rocket gets to something that drives across in front of it.
-local function getMiss(targetVelocity: Vector3, hasLock: boolean): number
+-- How close a straight shot gets to something that drives across in front of it.
+local function getMiss(direction: Vector3, targetVelocity: Vector3): number
 	local position = Vector3.zero
-	local velocity = Vector3.new(0, 0, -135)
 	local target = Vector3.new(0, 0, -150)
 	local nearest = math.huge
 	for _ = 1, 180 do
 		target += targetVelocity * TICK
-		if hasLock then
-			velocity = RocketAim.steer(velocity, position, target, TICK)
-		end
-		position += velocity * TICK
+		position += direction * SPEED * TICK
 		nearest = math.min(nearest, (target - position).Magnitude)
 	end
 	return nearest
 end
 
 describe("RocketAim", function()
-	it("locks on to the target nearest to the middle of the view", function()
+	it("helps aim at the target nearest to the middle of the cone", function()
 		local near = createTarget(Vector3.new(5, 0, -100))
-		local far = createTarget(Vector3.new(40, 0, -100))
+		local far = createTarget(Vector3.new(15, 0, -100))
 
-		local chosen = RocketAim.choose(Vector3.zero, -Vector3.zAxis, { far, near }, math.rad(42))
+		local chosen = RocketAim.choose(Vector3.zero, -Vector3.zAxis, { far, near }, math.rad(14))
 
 		expect(chosen).toBe(near)
 	end)
 
-	it("locks on to nothing outside the angle or behind the player", function()
-		local aside = createTarget(Vector3.new(100, 0, -60))
+	it("leaves the aim alone when nothing is inside the cone", function()
+		local aside = createTarget(Vector3.new(40, 0, -100))
 		local behind = createTarget(Vector3.new(0, 0, 100))
 
 		local chosen =
-			RocketAim.choose(Vector3.zero, -Vector3.zAxis, { aside, behind }, math.rad(42))
+			RocketAim.choose(Vector3.zero, -Vector3.zAxis, { aside, behind }, math.rad(14))
 
 		expect(chosen).toBeNil()
 	end)
 
-	it("follows a truck that a straight rocket would miss", function()
-		expect(getMiss(Vector3.new(30, 0, 0), false)).toBeGreaterThan(12)
-		expect(getMiss(Vector3.new(30, 0, 0), true)).toBeLessThan(5)
+	it("leads a truck that a shot straight at it would miss", function()
+		local velocity = Vector3.new(30, 0, 0)
+		local goal = Vector3.new(0, 0, -150)
+
+		local direction = RocketAim.lead(Vector3.zero, goal, velocity, SPEED)
+
+		expect(getMiss(-Vector3.zAxis, velocity)).toBeGreaterThan(12)
+		expect(getMiss(direction, velocity)).toBeLessThan(5)
 	end)
 end)

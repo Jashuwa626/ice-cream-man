@@ -273,12 +273,13 @@ local function step()
 	if not field or getStage() ~= "Fighting" then
 		return
 	end
+	local pressure = BossRules.getPressure(startedWith)
 	for index = #attacks, 1, -1 do
 		local attack = attacks[index]
 		for _, victim in field.GetVictims() do
 			if BossRules.isHit(attack, victim.Position, from, now) then
 				victim.Hurt(
-					math.round(getDamage(attack.Kind) * field.Challenge),
+					math.round(getDamage(attack.Kind) * field.Challenge * pressure),
 					getSource(attack, victim.Position, now)
 				)
 			end
@@ -301,19 +302,19 @@ local function step()
 		nextAttackAt = now + math.min(busy, 3.4) + random:NextNumber(gap.Min, gap.Max)
 		if turn % #field.Moves == 0 then
 			-- It takes a break, which is everybody's chance.
-			nextAttackAt = now + busy + BossRules.RestSeconds / field.Challenge
+			nextAttackAt = now + busy + BossRules.RestSeconds / field.Challenge / pressure
 			ReplicatedStorage.RoundState:SetAttribute("BossRestsAt", now + busy)
 		end
 	end
 end
 
 --[[
-	Starts the scene that shows a boss, with health for this many runners. It only
+	Starts the scene that shows a boss, as tough as this many real players need. It only
 	attacks after Fight.
 ]]
-function Module:Wake(newArena: Arena, name: string, runners: number)
+function Module:Wake(newArena: Arena, name: string, players: number)
 	Module:Clear()
-	startedWith = math.max(runners, 1)
+	startedWith = players
 	local startingHealth = BossRules.getHealth(startedWith, newArena.Challenge)
 	arena = newArena
 	health = startingHealth
@@ -352,7 +353,7 @@ function Module:Fight()
 		end
 	end
 	if widest then
-		-- Rockets lock on to this.
+		-- Thumbs get help aiming at this.
 		widest:AddTag("RocketTarget")
 	end
 	nextAttackAt = workspace:GetServerTimeNow() + FIRST_ATTACK_SECONDS
@@ -380,11 +381,11 @@ end
 	Takes health off, counted in rockets, and brings the boss down when none is left.
 	Returns whether it could be hurt.
 ]]
-function Module:Hit(rockets: number, runnersAlive: number): boolean
+function Module:Hit(rockets: number, playersAlive: number): boolean
 	if getStage() ~= "Fighting" then
 		return false
 	end
-	health = math.max(health - rockets * BossRules.getDamageShare(startedWith, runnersAlive), 0)
+	health = math.max(health - rockets * BossRules.getDamageShare(startedWith, playersAlive), 0)
 	ReplicatedStorage.RoundState:SetAttribute("BossHealth", health)
 	if health > 0 then
 		return true

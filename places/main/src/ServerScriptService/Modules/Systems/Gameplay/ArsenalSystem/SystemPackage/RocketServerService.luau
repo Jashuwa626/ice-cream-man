@@ -3,8 +3,6 @@
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 
-const RocketAim = require("./RocketAim")
-
 -- How wide a blast reaches, and what it takes off a boss, in rockets, and off a truck.
 export type Power = { Radius: number, BossDamage: number, TruckDamage: number }
 
@@ -22,7 +20,6 @@ export type FireOptions = {
 	Power: Power,
 	IsGolden: boolean,
 	ByPlayer: Player?,
-	Target: BasePart?, -- what it turns toward
 	Look: string?, -- nil looks like a rocket
 	Roll: number?, -- degrees the look leans
 	FuseSeconds: number?, -- sticks first, and goes off after this long
@@ -133,11 +130,6 @@ local function step(deltaTime: number)
 			end
 			continue
 		end
-		local target = rocket.Options.Target
-		if target and target.Parent then
-			rocket.Velocity =
-				RocketAim.steer(rocket.Velocity, rocket.Position, target.Position, deltaTime)
-		end
 		local offset = rocket.Velocity * deltaTime
 		local wall = Module:Raycast(rocket.Position, offset)
 		local targetDistance, hitTarget = getTargetDistance(rocket, offset)
@@ -176,7 +168,7 @@ function Module:Raycast(origin: Vector3, offset: Vector3): RaycastResult?
 end
 
 --[[
-	Fires a rocket, which turns toward its target if it has one.
+	Fires a rocket, which flies straight on.
 ]]
 function Module:Fire(options: FireOptions)
 	nextId += 1
@@ -191,7 +183,6 @@ function Module:Fire(options: FireOptions)
 		Origin = options.Origin,
 		Velocity = options.Velocity,
 		IsGolden = options.IsGolden,
-		Target = options.Target,
 		Look = options.Look,
 		Roll = options.Roll,
 	})

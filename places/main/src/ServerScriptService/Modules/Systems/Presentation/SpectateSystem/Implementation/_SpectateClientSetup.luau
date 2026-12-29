@@ -10,11 +10,14 @@ const SpectateClientService = require("../SystemPackage/SpectateClientService")
 
 type Target = SpectateClientService.Target
 
+const WRECK_SECONDS = 1.8 -- a driver sees their truck blow up first
+
 const player = Players.LocalPlayer
 
 local Module = {}
 
 local isAtScreen = false
+local wreckedAt: number? = nil
 local controls: any = nil
 
 local function getTargets(): { Target }
@@ -72,13 +75,25 @@ local function setControls(isEnabled: boolean)
 	end
 end
 
+-- A driver between two trucks looks on until the new one is there.
+local function isBetweenTrucks(activity: unknown): boolean
+	local returnsAt = ReplicatedStorage.RoundState:GetAttribute("DriverReturnsAt")
+	if activity ~= "Round" or player:GetAttribute("Side") ~= "Driver" or returnsAt == nil then
+		wreckedAt = nil
+		return false
+	end
+	local since = wreckedAt or os.clock()
+	wreckedAt = since
+	return os.clock() - since > WRECK_SECONDS
+end
+
 local function update()
 	local activity = player:GetAttribute("Activity")
 	local isOut = activity == "Watching"
 	if isAtScreen and (activity == "Round" or isOut or not isGameOn()) then
 		isAtScreen = false
 	end
-	local shouldWatch = isAtScreen or isOut
+	local shouldWatch = isAtScreen or isOut or isBetweenTrucks(activity)
 	if shouldWatch == SpectateClientService:IsWatching() then
 		return
 	end

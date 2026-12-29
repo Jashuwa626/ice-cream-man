@@ -114,6 +114,14 @@ local function isBehindWall(runner: Runner, chassis: Part): boolean
 	return workspace:Raycast(from, nearest - from, getSolidParams()) ~= nil
 end
 
+-- Once for each roll that a truck would have hit.
+local function celebrateDodge(runner: Runner)
+	if runner.RollingUntil > workspace:GetServerTimeNow() then
+		runner.RollingUntil = 0
+		ReplicatedStorage.Remotes.Effect:FireAllClients("Dodge", runner.Root.Position)
+	end
+end
+
 local function strikeRunner(runner: Runner, chassis: Part, topSpeed: number, slack: number)
 	local recentVelocity = getRecentVelocity(chassis)
 	local impact: ImpactRules.Impact = {
@@ -123,15 +131,15 @@ local function strikeRunner(runner: Runner, chassis: Part, topSpeed: number, sla
 		TopSpeed = topSpeed,
 		IsDriven = not VehicleServerService:IsDisabled() and not VehicleServerService:IsDriverOut(),
 	}
-	if
-		not ImpactRules.isTouching(impact, slack)
-		or isProtected(runner, impact)
-		or isBehindWall(runner, chassis)
-	then
+	if not ImpactRules.isTouching(impact, slack) or isBehindWall(runner, chassis) then
 		return
 	end
 	local damage = ImpactRules.getDamage(impact) * runner.Training.Harm
 	if damage < MIN_DAMAGE then
+		return
+	end
+	if isProtected(runner, impact) then
+		celebrateDodge(runner)
 		return
 	end
 	runner.LastHitAt = os.clock()

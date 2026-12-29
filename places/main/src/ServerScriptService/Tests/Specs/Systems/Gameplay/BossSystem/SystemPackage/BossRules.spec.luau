@@ -56,6 +56,20 @@ describe("BossRules", function()
 		expect(BossRules.isHit(attack, beside, second, second + TICK)).toBe(true)
 	end)
 
+	it("gets tougher with each real player, and gives the last one standing a chance", function()
+		local alone = BossRules.getHealth(1, 1)
+		local team = BossRules.getHealth(4, 1)
+
+		expect(team).toBeGreaterThan(alone * 2)
+		expect(BossRules.getPressure(4)).toBeGreaterThan(BossRules.getPressure(1))
+		expect(team / BossRules.getDamageShare(4, 1)).toBeCloseTo(alone)
+	end)
+
+	it("can be beaten by bots once every player is down", function()
+		expect(BossRules.getDamageShare(1, 0)).toBeGreaterThan(1)
+		expect(BossRules.getDamageShare(0, 0)).toBe(1)
+	end)
+
 	it("cracks the floor the same way on both sides, wherever it aims", function()
 		local uneven = {}
 		for _, count in { 5, 6 } do

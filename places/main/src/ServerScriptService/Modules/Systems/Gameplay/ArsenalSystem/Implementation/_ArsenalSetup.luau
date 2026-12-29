@@ -5,7 +5,6 @@ const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const PickupServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/PickupSystem/SystemPackage/PickupServerService"
 )
-const RocketAim = require("../SystemPackage/RocketAim")
 const RocketServerService = require("../SystemPackage/RocketServerService")
 const RunnerServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/RunnerServerService"
@@ -47,8 +46,6 @@ local function fire(runner: Runner, direction: Vector3)
 		Velocity = direction * (if isGolden then GOLDEN_ROCKET_SPEED else ROCKET_SPEED),
 		IsGolden = isGolden,
 		ByPlayer = runner.Player,
-		-- Bots miss as much as they are meant to, so only a player's rockets follow a target.
-		Target = if runner.Player then RocketAim.findTarget(origin, direction) else nil,
 		Power = {
 			Radius = if isGolden then GOLDEN_BLAST_RADIUS else BLAST_RADIUS,
 			BossDamage = if isGolden then GOLDEN_BOSS_DAMAGE else BOSS_DAMAGE,

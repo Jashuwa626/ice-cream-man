@@ -3,11 +3,12 @@
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- Shorter than the client's wait, so a late packet never eats a fair roll.
-const COOLDOWN_SECONDS = 11.6
+const COOLDOWN_SECONDS = 9.6
 
 local Module = {}
 
 local canRoll: ((player: Player) -> boolean)? = nil
+local rolledHandlers: { (player: Player) -> () } = {}
 local lastRollAt: { [Player]: number? } = setmetatable({}, { __mode = "k" }) :: any
 
 --[[
@@ -15,6 +16,13 @@ local lastRollAt: { [Player]: number? } = setmetatable({}, { __mode = "k" }) :: 
 ]]
 function Module:SetRule(rule: (player: Player) -> boolean)
 	canRoll = rule
+end
+
+--[[
+	Calls a handler with each player whose roll counts.
+]]
+function Module:OnRolled(handler: (player: Player) -> ())
+	table.insert(rolledHandlers, handler)
 end
 
 function Module:Init()
@@ -32,6 +40,9 @@ function Module:Init()
 			return
 		end
 		lastRollAt[player] = now
+		for _, handler in rolledHandlers do
+			handler(player)
+		end
 		ReplicatedStorage.Remotes.Roll:FireAllClients(character)
 	end)
 end
