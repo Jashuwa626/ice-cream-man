@@ -12,7 +12,9 @@ const PAPER = Color3.fromRGB(255, 246, 228)
 const INK = Color3.fromRGB(46, 28, 38)
 const FONT = Enum.Font.FredokaOne
 const TEXT_SIZE = 17
-const PADDING = Vector2.new(12, 7)
+const SMALL_TEXT_SIZE = 14
+const SMALL_PARENT = 520 -- a phone's width of health bar
+const PADDING = Vector2.new(10, 6)
 const LETTERS_PER_SECOND = 34
 const POP_SECONDS = 0.18
 const TIMER_ROOM = 48 -- each side of the middle, where the timer is
@@ -58,7 +60,6 @@ function Module.build(parent: Frame): SpeechBubble
 	text.Size = UDim2.new(1, -PADDING.X * 2, 1, -PADDING.Y * 2)
 	text.Text = ""
 	text.TextColor3 = INK
-	text.TextSize = TEXT_SIZE
 	text.TextWrapped = true
 	text.TextXAlignment = Enum.TextXAlignment.Left
 	text.ZIndex = 2
@@ -78,10 +79,12 @@ function Module.show(bubble: SpeechBubble, line: string?, age: number): boolean
 		return false
 	end
 	local parent = bubble.Frame.Parent :: Frame
+	local size = if parent.AbsoluteSize.X < SMALL_PARENT then SMALL_TEXT_SIZE else TEXT_SIZE
 	local room = Vector2.new(parent.AbsoluteSize.X / 2 - TIMER_ROOM - PADDING.X * 2, math.huge)
-	local bounds = TextService:GetTextSize(line, TEXT_SIZE, FONT, room)
+	local bounds = TextService:GetTextSize(line, size, FONT, room)
 	bubble.Frame.Size = UDim2.fromOffset(bounds.X + PADDING.X * 2 + 2, bounds.Y + PADDING.Y * 2)
 	bubble.Text.Text = line
+	bubble.Text.TextSize = size
 	local letters = math.floor(math.max(age, 0) * LETTERS_PER_SECOND)
 	bubble.Text.MaxVisibleGraphemes = letters
 	local share = math.clamp(age / POP_SECONDS, 0, 1)
