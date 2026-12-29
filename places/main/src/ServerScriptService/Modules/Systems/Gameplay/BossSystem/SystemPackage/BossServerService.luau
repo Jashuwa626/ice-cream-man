@@ -34,15 +34,15 @@ const FIRST_ATTACK_SECONDS = 1.6
 const CALM_GAP = NumberRange.new(1.1, 1.7) -- between two attacks
 const ANGRY_GAP = NumberRange.new(0.5, 0.9)
 const ANGRY_SHARE = 0.5
-const MOST_CONES = 6
-const ANGRY_MOST_CONES = 9
+const MOST_CONES = 9
+const ANGRY_MOST_CONES = 13
 const FLAT = Vector3.new(1, 0, 1)
 const EDGE = 9 -- studs from the walls that cones keep
 -- Cones aim at where a runner will be, a little.
 const LEAD_SECONDS = 0.5
-const DROPS = 26
-const ANGRY_DROPS = 38
-const LANES = 6
+const DROPS = 38
+const ANGRY_DROPS = 54
+const LANES = 8
 
 const CRACKS = 5
 const ANGRY_CRACKS = 6

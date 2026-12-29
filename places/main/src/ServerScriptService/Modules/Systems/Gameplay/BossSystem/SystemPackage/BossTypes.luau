@@ -75,7 +75,18 @@ export type Look = {
 	Moves: { Move }, -- in order, with a rest after the last one
 }
 
+-- How the voice itself sounds.
+export type Speaker = {
+	VoiceId: string, -- of Roblox's text to speech
+	Pitch: number, -- in semitones
+	Bass: number, -- in decibels
+	Room: number, -- seconds that an echo lasts
+}
+
 export type Voice = {
+	Speaker: Speaker,
+	Laugh: string,
+	Yell: string, -- as it is blasted off its throne
 	Opening: string,
 	Taunts: { string },
 	Attacks: {
@@ -86,7 +97,7 @@ export type Voice = {
 		Stripes: { string }?,
 	},
 	Hurts: { string }, -- as it falls past three quarters, half, and a quarter
-	Defeat: string,
+	Defeat: string, -- after it lands, once it gives up
 }
 
 return {}

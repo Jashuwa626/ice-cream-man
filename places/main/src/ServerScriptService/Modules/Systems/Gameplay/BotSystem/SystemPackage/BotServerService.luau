@@ -664,7 +664,7 @@ local function fightBoss(bot: Bot, stage: string)
 	if now > bot.WeavesUntil then
 		bot.WeavesUntil = now + random:NextNumber(1.2, 2.6)
 		-- Each think rolls again, so this is how fast they notice, too.
-		local reach = Vector3.new(random:NextNumber(-58, 58), 0, random:NextNumber(-40, 40))
+		local reach = Vector3.new(random:NextNumber(-78, 78), 0, random:NextNumber(-52, 52))
 		bot.Path = { HillLayout.GoalPosition + reach }
 	end
 	local escape = botWorld.GetEscape(position)

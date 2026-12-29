@@ -22,7 +22,7 @@ local Module = {}
 -- How far the ground reaches, just inside its edges.
 Module.HalfWidth = 217
 Module.NearZ = 262
-Module.FarZ = CREST.Z - 257
+Module.FarZ = CREST.Z - HillLayout.CastleDepth - 13
 
 -- How far a spot is outside a box on the ground.
 local function getDistance(x: number, z: number, halfWidth: number, from: number, to: number)

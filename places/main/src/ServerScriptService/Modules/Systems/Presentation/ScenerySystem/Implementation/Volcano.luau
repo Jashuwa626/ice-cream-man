@@ -20,7 +20,7 @@ type Group = SceneryClientService.Group
 type Ring = { Reach: number, Height: number }
 
 const FOOT = HillLayout.CrestPosition.Y - 14
-const CENTER = Vector3.new(0, FOOT, HillLayout.CrestPosition.Z - 424)
+const CENTER = Vector3.new(0, FOOT, HillLayout.CrestPosition.Z - 468)
 const SIDES = 20
 -- Gentle at the foot and steep at the lip, the way ash piles up.
 const RINGS: { Ring } = {

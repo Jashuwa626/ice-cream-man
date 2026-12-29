@@ -286,39 +286,41 @@ Module.VolcanoIsland = VOLCANO_ISLAND
 Module.SundaeIsland = SUNDAE_ISLAND
 
 -- The arena in front of the castle, inside its walls.
-Module.SummitWidth = 160
-Module.SummitDepth = 150
+Module.SummitWidth = 208
+Module.SummitDepth = 194
 -- The ice cream runs along both sides of the arena, and wide between it and the
 -- castle, where the boss has its throne.
 Module.MoatWidth = 14
 Module.MoatDepth = 44
 Module.MoatLevel = -3
 -- What scenery keeps clear of: the moat, and the castle behind it.
-Module.CastleHalfWidth = 98
-Module.CastleDepth = 244
+Module.CastleHalfWidth = 122
+Module.CastleDepth = 288
 Module.CrestPosition = HILL_CFRAME * Vector3.new(0, 0, -Module.RampLength)
-Module.GoalPosition = Module.CrestPosition - Vector3.zAxis * 78
+Module.GoalPosition = Module.CrestPosition - Vector3.zAxis * 100
 -- Where the launchers wait. The first one is in the middle.
 Module.LauncherPosition = Module.CrestPosition - Vector3.zAxis * 30
 Module.LauncherSpots = {
 	Module.LauncherPosition,
-	Module.LauncherPosition - Vector3.xAxis * 34,
-	Module.LauncherPosition + Vector3.xAxis * 34,
+	Module.LauncherPosition - Vector3.xAxis * 42,
+	Module.LauncherPosition + Vector3.xAxis * 42,
 }
 -- The Golden Scoop waits on the tallest tower until the boss is beaten.
-Module.ScoopPerch = Module.CrestPosition + Vector3.new(0, 116, -222)
+Module.ScoopPerch = Module.CrestPosition + Vector3.new(0, 116, -266)
 -- Where the boss waits for somebody to fight, and the foot of its throne.
-Module.BossMiddle = Module.CrestPosition - Vector3.zAxis * 98
+Module.BossMiddle = Module.CrestPosition - Vector3.zAxis * 138
 Module.ThronePosition = Module.CrestPosition + Vector3.new(0, 8, -Module.SummitDepth - 20)
 -- Halfway up a boss on its throne.
 Module.BossPosition = Module.ThronePosition + Vector3.yAxis * 32
 -- Studs from the middle of the arena to the pillars runners take cover behind, and
 -- from the crest.
 Module.PillarSpots = {
-	Vector3.new(-46, 0, -56),
-	Vector3.new(46, 0, -56),
-	Vector3.new(-38, 0, -114),
-	Vector3.new(38, 0, -114),
+	Vector3.new(-62, 0, -62),
+	Vector3.new(62, 0, -62),
+	Vector3.new(-76, 0, -112),
+	Vector3.new(76, 0, -112),
+	Vector3.new(-48, 0, -152),
+	Vector3.new(48, 0, -152),
 }
 Module.VehicleSpawn = HILL_CFRAME
 	* CFrame.new(0, 5, -(Module.RampLength - 26))

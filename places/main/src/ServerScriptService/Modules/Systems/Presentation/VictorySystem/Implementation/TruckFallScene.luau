@@ -4,6 +4,9 @@ const BossManners = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/BossSystem/SystemPackage/BossManners"
 )
 const BossPuppet = require("./BossPuppet")
+const BossVoiceClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/BossSystem/SystemPackage/BossVoiceClientService"
+)
 const BurstClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/EffectsSystem/SystemPackage/BurstClientService"
 )
@@ -153,7 +156,7 @@ function Module.build(stage: EndingTypes.Stage): EndingTypes.Scene
 			At = GIVE_UP_AT,
 			Run = function()
 				stage.Shake(0.3)
-				playSound("BossGrowl", bossSpot)
+				BossVoiceClientService:SayMoment("Defeat", bossSpot)
 			end,
 		},
 	}

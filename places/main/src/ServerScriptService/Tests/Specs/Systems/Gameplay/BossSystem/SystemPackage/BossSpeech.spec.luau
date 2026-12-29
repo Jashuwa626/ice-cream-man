@@ -11,6 +11,9 @@ const BossTypes =
 	require("@game/ServerScriptService/Modules/Systems/Gameplay/BossSystem/SystemPackage/BossTypes")
 
 const VOICE: BossTypes.Voice = {
+	Speaker = { VoiceId = "1", Pitch = 0, Bass = 0, Room = 1 },
+	Laugh = "Laugh",
+	Yell = "Yell",
 	Opening = "Opening",
 	Taunts = { "Taunt 1", "Taunt 2" },
 	Attacks = { Cones = { "Cones" }, Slam = { "Slam" }, Beam = { "Beam" } },
@@ -40,7 +43,7 @@ describe("BossSpeech", function()
 		expect(say(getLine, 1, 1)).toBe("Opening")
 		expect(say(getLine, 6, 1)).toBe("Taunt 1")
 		expect(say(getLine, 13.5, 1)).toBe("Taunt 2")
-		expect(say(getLine, 14, 0, "Falling")).toBe("Defeat")
+		expect(say(getLine, 14, 0, "Falling")).toBe("Yell")
 	end)
 
 	it("complains once as its health passes each mark", function()

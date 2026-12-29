@@ -38,10 +38,10 @@ const PACK_SECONDS = 18
 const MOST_PACKS = 2
 -- Studs across, and studs from the crest: in the open between the pillars.
 const PACK_SPOTS = {
-	Vector2.new(-60, -85),
-	Vector2.new(60, -85),
-	Vector2.new(-22, -58),
-	Vector2.new(22, -58),
+	Vector2.new(-86, -84),
+	Vector2.new(86, -84),
+	Vector2.new(-28, -66),
+	Vector2.new(28, -66),
 }
 const VICTORY_SHIELD_SECONDS = 60
 -- A truck this near knocks a fallen cone over.

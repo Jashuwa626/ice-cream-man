@@ -38,7 +38,7 @@ function Module.new(voice: BossTypes.Voice): (Fight) -> Line?
 	local seenAttack: BossTypes.Attack? = nil
 	return function(fight: Fight): Line?
 		if fight.Stage == "Falling" then
-			return { Text = voice.Defeat, StartsAt = fight.StageAt }
+			return { Text = voice.Yell, StartsAt = fight.StageAt }
 		elseif fight.Stage ~= "Fighting" then
 			return nil
 		end
