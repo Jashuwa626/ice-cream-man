@@ -93,6 +93,8 @@ function Module.start(mapId: string)
 		return
 	end
 	version += 1
+	local boss = BossCatalog.get(mapId)
+	local isSculpted = ReplicatedStorage:FindFirstChild("BossModels") ~= nil
 	local startVersion = version
 	table.clear(hurtAt)
 	shieldEverybody(BossRules.RiseSeconds + SAFE_AFTER_RISE)
@@ -104,9 +106,10 @@ function Module.start(mapId: string)
 		Center = HillLayout.CrestPosition - Vector3.zAxis * HillLayout.SummitDepth / 2,
 		HalfWidth = HillLayout.SummitWidth / 2,
 		HalfDepth = HillLayout.SummitDepth / 2,
+		Body = if isSculpted then boss.Rig.Body else nil,
 		GetVictims = getVictims,
 		CanStand = canStand,
-	}, BossCatalog.get(mapId).Name, #RunnerServerService:GetAlive())
+	}, boss.Name, #RunnerServerService:GetAlive())
 	task.delay(BossRules.RiseSeconds, function()
 		if startVersion ~= version then
 			return

@@ -1,6 +1,7 @@
 --!strict
 
 const BossModelBuilder = require("./BossModelBuilder")
+const BossSculpture = require("./BossSculpture")
 const BossTypes = require("./BossTypes")
 const ModelPicture = require("@game/ServerScriptService/Modules/Utilities/ModelPicture")
 
@@ -152,7 +153,7 @@ function Module.setBoss(bar: BossBar, look: BossTypes.Look)
 	if old then
 		old:Destroy()
 	end
-	local model = BossModelBuilder.build(look, true).Model
+	local model = (BossSculpture.build(look, true) or BossModelBuilder.build(look, true)).Model
 	local picture = ModelPicture.add(model, Vector3.new(-0.3, 0.02, -1), 0.8, bar.Portrait)
 	picture.Size = UDim2.fromScale(1, 1)
 end

@@ -10,7 +10,11 @@ const BossBarView = require("../SystemPackage/BossBarView")
 const BossCatalog = require("./BossCatalog")
 const BossModelBuilder = require("../SystemPackage/BossModelBuilder")
 const BossPose = require("../SystemPackage/BossPose")
+const BossSculpture = require("../SystemPackage/BossSculpture")
+const BossSpeech = require("../SystemPackage/BossSpeech")
+const BossSpeechView = require("../SystemPackage/BossSpeechView")
 const BossTypes = require("../SystemPackage/BossTypes")
+const BossVoiceCatalog = require("./BossVoiceCatalog")
 const BurnTitleClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/IntroSystem/SystemPackage/BurnTitleClientService"
 )
@@ -51,7 +55,10 @@ local Module = {}
 local player = Players.LocalPlayer
 local boss: BossModelBuilder.Boss? = nil
 local look: BossTypes.Look? = nil
+local isSculpted = false
 local lastAttack: BossTypes.Attack? = nil
+local getLine: ((BossSpeech.Fight) -> BossSpeech.Line?)? = nil
+local isTalking = false
 local heading = 0
 local hurtAt = 0
 local trailShare = 1
@@ -82,6 +89,8 @@ local function removeBoss()
 	end
 	boss = nil
 	lastAttack = nil
+	getLine = nil
+	isTalking = false
 	BossAttackEffects.clear()
 end
 
@@ -93,6 +102,7 @@ end
 local function getShots(): { Shot }
 	local crest = HillLayout.CrestPosition
 	local foot = HillLayout.BossPosition
+	local face = if look and isSculpted then look.Rig.Jaw.Y else 46
 	return {
 		-- Low over the castle floor, as something stirs in the moat.
 		{
@@ -105,8 +115,14 @@ local function getShots(): { Shot }
 		{
 			Seconds = 2.7,
 			FieldOfView = 58,
-			From = { Eye = foot + Vector3.new(34, 34, 76), Target = foot + Vector3.new(0, 46, 0) },
-			To = { Eye = foot + Vector3.new(14, 38, 54), Target = foot + Vector3.new(0, 52, 0) },
+			From = {
+				Eye = foot + Vector3.new(34, face - 12, 76),
+				Target = foot + Vector3.new(0, face, 0),
+			},
+			To = {
+				Eye = foot + Vector3.new(14, face - 8, 54),
+				Target = foot + Vector3.new(0, face + 6, 0),
+			},
 		},
 		-- Back to the gate, for how big it is.
 		{
@@ -144,7 +160,10 @@ local function onStageChanged(bar: BossBarView.BossBar)
 	if not boss then
 		local newLook = BossCatalog.get(getMapId())
 		look = newLook
-		local newBoss = BossModelBuilder.build(newLook)
+		getLine = BossSpeech.new(BossVoiceCatalog.get(getMapId()))
+		local sculpted = BossSculpture.build(newLook)
+		isSculpted = sculpted ~= nil
+		local newBoss = sculpted or BossModelBuilder.build(newLook)
 		newBoss.Model.Parent = workspace
 		boss = newBoss
 		heading = 0
@@ -216,14 +235,16 @@ local function updateBoss(deltaTime: number)
 		growlAt = os.clock() + random:NextNumber(GROWL_GAP.Min, GROWL_GAP.Max)
 		playSound("BossGrowl", HillLayout.BossPosition + Vector3.yAxis * 50)
 	end
-	local pose = BossPose.get({
+	local moment: BossPose.Moment = {
 		Stage = stage :: BossTypes.Stage,
 		Age = age,
 		Now = now,
 		Attack = lastAttack,
 		Heading = heading,
 		HurtShare = math.clamp(1 - (os.clock() - hurtAt) / HURT_SECONDS, 0, 1),
-	})
+		IsTalking = isTalking,
+	}
+	local pose = if isSculpted then BossSculpture.getPose(look, moment) else BossPose.get(moment)
 	local root = CFrame.new(HillLayout.BossPosition) * CFrame.Angles(0, math.pi, 0)
 	local parts: { BasePart } = table.create(#boss.Pieces)
 	local cframes: { CFrame } = table.create(#boss.Pieces)
@@ -252,6 +273,34 @@ local function updateBar(bar: BossBarView.BossBar, deltaTime: number)
 	BossBarView.setHealth(bar, share, trailShare)
 end
 
+local function updateSpeech(bubble: BossSpeechView.SpeechBubble)
+	local state = ReplicatedStorage.RoundState
+	local stage = state:GetAttribute("BossStage")
+	local stageAt = state:GetAttribute("BossStageAt")
+	local health = state:GetAttribute("BossHealth")
+	local most = state:GetAttribute("BossMaxHealth")
+	if
+		not getLine
+		or typeof(stage) ~= "string"
+		or typeof(stageAt) ~= "number"
+		or typeof(health) ~= "number"
+		or typeof(most) ~= "number"
+	then
+		isTalking = BossSpeechView.show(bubble, nil, 0)
+		return
+	end
+	local now = workspace:GetServerTimeNow()
+	local line = getLine({
+		Stage = stage :: BossTypes.Stage,
+		StageAt = stageAt,
+		Now = now,
+		HealthShare = health / most,
+		Attack = lastAttack,
+	})
+	isTalking =
+		BossSpeechView.show(bubble, line and line.Text, if line then now - line.StartsAt else 0)
+end
+
 -- Only moves the camera, because turning it would throw off a runner's aim.
 local function updateShake(deltaTime: number)
 	shakeAmount *= math.exp(-SHAKE_FADE * deltaTime)
@@ -268,6 +317,7 @@ function Module:Start()
 	task.spawn(function()
 		local bar = BossBarView.build(player:WaitForChild("PlayerGui"))
 		bar.Gui.Enabled = true
+		local bubble = BossSpeechView.build(bar.Gui:FindFirstChild("Holder") :: Frame)
 		BossAttackEffects.setShake(shake)
 		state:GetAttributeChangedSignal("BossStage"):Connect(function()
 			onStageChanged(bar)
@@ -294,6 +344,7 @@ function Module:Start()
 			updateBoss(deltaTime)
 			BossAttackEffects.update(workspace:GetServerTimeNow())
 			updateBar(bar, deltaTime)
+			updateSpeech(bubble)
 		end)
 		RunService:BindToRenderStep("BossShake", Enum.RenderPriority.Camera.Value + 8, updateShake)
 	end)
