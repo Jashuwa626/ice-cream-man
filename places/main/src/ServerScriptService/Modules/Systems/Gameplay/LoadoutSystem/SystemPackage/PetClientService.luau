@@ -34,17 +34,30 @@ type Follower = {
 	PetId: string,
 	Pet: Pet,
 	Position: Vector3,
+	Velocity: Vector3,
 	Heading: Vector3,
+	Lean: Vector3, -- radians: forward, unused, to its left
+	WalkShare: number,
+	NapShare: number,
+	TrickAt: number, -- when it starts its next one
 	Stride: number,
 	Mood: Mood,
-	MoodSince: number,
 	StillSince: number,
 	SpeaksAt: number,
 	Phase: number, -- keeps pets from moving in step
 }
 
 const FOLLOW_OFFSET = Vector3.new(3.6, -3, 3)
-const FOLLOW_RESPONSE = 5
+-- A spring, so a pet eases into a run and coasts to a stop.
+const FOLLOW_STIFFNESS = 60
+const FOLLOW_DAMPING = 13
+const LEAN_RESPONSE = 7
+const RUN_LEAN = 0.011 -- radians for each stud per second
+const MOST_LEAN = 0.32
+const SHARE_RESPONSE = 6
+const TRICK_SECONDS = 0.8
+const TRICK_HEIGHT = 2.2
+const TRICK_GAP = NumberRange.new(7, 16)
 const TURN_RESPONSE = 8
 -- Past this the pet jumps to its owner, as after a trip to the map.
 const LOST_DISTANCE = 60
@@ -256,7 +269,6 @@ local function updateMood(follower: Follower, root: BasePart)
 	if mood ~= follower.Mood then
 		local wasNapping = follower.Mood == "Nap"
 		follower.Mood = mood :: Mood
-		follower.MoodSince = now
 		if wasNapping and mood ~= "Scared" then
 			speak(follower.PetId, follower.Position, mood, true)
 		end
@@ -276,6 +288,24 @@ local function updateMood(follower: Follower, root: BasePart)
 					else random:NextNumber(QUIETEST_SECONDS, LOUDEST_SECONDS)
 			)
 	end
+end
+
+-- A crouch, a spin in the air, and a landing.
+local function getTrick(follower: Follower, isAwake: boolean): CFrame
+	local now = os.clock()
+	local share = (now - follower.TrickAt) / TRICK_SECONDS
+	if share > 1 or not isAwake then
+		if share > 0 then
+			follower.TrickAt = now + random:NextNumber(TRICK_GAP.Min, TRICK_GAP.Max)
+		end
+		return CFrame.identity
+	elseif share < 0 then
+		return CFrame.identity
+	end
+	local flight = math.clamp((share - 0.15) / 0.7, 0, 1)
+	local eased = flight * flight * (3 - 2 * flight)
+	local height = 4 * flight * (1 - flight) * TRICK_HEIGHT
+	return CFrame.new(0, height, 0) * CFrame.Angles(0, eased * math.pi * 2, 0)
 end
 
 local function updateFollower(
@@ -311,10 +341,14 @@ local function updateFollower(
 			PetId = petId :: string,
 			Pet = pet,
 			Position = spot,
+			Velocity = Vector3.zero,
 			Heading = root.CFrame.LookVector,
+			Lean = Vector3.zero,
+			WalkShare = 0,
+			NapShare = 0,
+			TrickAt = os.clock() + random:NextNumber(TRICK_GAP.Min, TRICK_GAP.Max),
 			Stride = 0,
 			Mood = "Happy",
-			MoodSince = os.clock(),
 			StillSince = os.clock(),
 			SpeaksAt = os.clock() + random:NextNumber(3, QUIETEST_SECONDS),
 			Phase = random:NextNumber(0, 6),
@@ -328,14 +362,19 @@ local function updateFollower(
 	local offset = goal - current.Position
 	if offset.Magnitude > LOST_DISTANCE then
 		current.Position = goal
+		current.Velocity = Vector3.zero
 	else
-		current.Position += offset * (1 - math.exp(-FOLLOW_RESPONSE * deltaTime))
+		local step = math.min(deltaTime, 1 / 30)
+		current.Velocity += (offset * FOLLOW_STIFFNESS - current.Velocity * FOLLOW_DAMPING) * step
+		current.Position += current.Velocity * step
 	end
 	local speed = math.min(offset.Magnitude, 4)
 	local isNapping = current.Mood == "Nap"
 	local pace = if isNapping then 1.8 else 2.6 + speed * 2.4
 	current.Stride += deltaTime * pace
-	local napShare = if isNapping then math.min(os.clock() - current.MoodSince, 1) else 0
+	local settle = 1 - math.exp(-SHARE_RESPONSE * deltaTime)
+	current.NapShare += ((if isNapping then 1 else 0) - current.NapShare) * settle
+	current.WalkShare += (speed / 4 - current.WalkShare) * settle
 
 	local flat = offset * Vector3.new(1, 0, 1)
 	local facing = if flat.Magnitude > 0.7 then flat.Unit else root.CFrame.LookVector
@@ -344,18 +383,27 @@ local function updateFollower(
 		current.Heading = turned
 	end
 	local heading = current.Heading * Vector3.new(1, 0, 1)
+	local base = CFrame.lookAlong(
+		current.Position,
+		if heading.Magnitude > 0.05 then heading else -Vector3.zAxis
+	)
+	local drift = base:VectorToObjectSpace(current.Velocity) * RUN_LEAN
+	local lean = Vector3.new(
+		math.clamp(drift.Z, -MOST_LEAN, MOST_LEAN),
+		0,
+		math.clamp(-drift.X, -MOST_LEAN, MOST_LEAN)
+	)
+	current.Lean = current.Lean:Lerp(lean, 1 - math.exp(-LEAN_RESPONSE * deltaTime))
+	local isPlayful = current.Mood == "Happy" or current.Mood == "Curious"
 	pose(
 		current.Pet,
-		CFrame.lookAlong(
-			current.Position,
-			if heading.Magnitude > 0.05 then heading else -Vector3.zAxis
-		),
+		base * getTrick(current, isPlayful) * CFrame.Angles(current.Lean.X, 0, current.Lean.Z),
 		current.Stride,
 		parts,
 		cframes,
-		napShare,
+		current.NapShare,
 		if isNapping then 1 else getBlink(current.PetId, current.Phase),
-		speed / 4
+		current.WalkShare
 	)
 end
 
