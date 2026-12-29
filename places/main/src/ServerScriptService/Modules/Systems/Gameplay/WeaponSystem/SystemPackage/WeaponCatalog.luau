@@ -62,7 +62,7 @@ local function getStorm(): { Shot }
 	local shots: { Shot } = {}
 	for index = 0, 5 do
 		local look = if index % 2 == 0 then "FireSlash" else "IceSlash"
-		local shot = crescent(0.38 + index * 0.1, look, index * 60 + 15, 0.36, 7)
+		local shot = crescent(0.38 + index * 0.1, look, index * 60 + 15, 0.43, 8)
 		shot.Yaw = (index - 2.5) * 1.6
 		shot.Speed = 175
 		table.insert(shots, shot)
@@ -78,8 +78,8 @@ local function getCyclone(): { Shot }
 			Look = "SoulBlade",
 			Speed = 150,
 			Radius = 8,
-			BossDamage = 0.32,
-			TruckDamage = 6,
+			BossDamage = 0.38,
+			TruckDamage = 7,
 			Yaw = math.sin(index * 2) * 7,
 			Side = math.sin(index * 2) * -3,
 			Roll = index * 50,
@@ -96,8 +96,8 @@ local function getRain(): { Shot }
 			Look = "ThunderArrow",
 			Speed = 190,
 			Radius = 9,
-			BossDamage = 0.25,
-			TruckDamage = 5,
+			BossDamage = 0.3,
+			TruckDamage = 6,
 			IsRain = true,
 		})
 	end
@@ -105,7 +105,7 @@ local function getRain(): { Shot }
 end
 
 -- Rockets take 1 off the boss every 2.4 seconds, and 34 off the truck. A weapon costs a
--- lot, so it does about 1.8 times that when every attack hits.
+-- lot, so it does about 2.2 times that when every attack hits.
 const WEAPONS: { Weapon } = {
 	{
 		Id = "EmberFrost",
@@ -123,12 +123,12 @@ const WEAPONS: { Weapon } = {
 				Variants = {
 					{
 						Clip = "KatanaRight",
-						Shots = { crescent(0.15, "FireSlash", -38, 0.2, 9) },
+						Shots = { crescent(0.15, "FireSlash", -38, 0.24, 10) },
 					},
-					{ Clip = "KatanaLeft", Shots = { crescent(0.15, "IceSlash", 38, 0.2, 9) } },
+					{ Clip = "KatanaLeft", Shots = { crescent(0.15, "IceSlash", 38, 0.24, 10) } },
 					{
 						Clip = "KatanaRise",
-						Shots = { crescent(0.17, "FireSlash", 88, 0.2, 9) },
+						Shots = { crescent(0.17, "FireSlash", 88, 0.24, 10) },
 					},
 				},
 			},
@@ -144,8 +144,8 @@ const WEAPONS: { Weapon } = {
 								Look = "TwinSlash",
 								Speed = 125,
 								Radius = 14,
-								BossDamage = 1,
-								TruckDamage = 26,
+								BossDamage = 1.2,
+								TruckDamage = 30,
 							},
 						},
 					},
@@ -180,8 +180,8 @@ const WEAPONS: { Weapon } = {
 								Look = "ChainBlade",
 								Speed = 165,
 								Radius = 8,
-								BossDamage = 0.26,
-								TruckDamage = 11,
+								BossDamage = 0.31,
+								TruckDamage = 13,
 								Side = 1,
 							},
 						},
@@ -194,8 +194,8 @@ const WEAPONS: { Weapon } = {
 								Look = "ChainBlade",
 								Speed = 165,
 								Radius = 8,
-								BossDamage = 0.26,
-								TruckDamage = 11,
+								BossDamage = 0.31,
+								TruckDamage = 13,
 								Side = -1,
 							},
 						},
@@ -214,8 +214,8 @@ const WEAPONS: { Weapon } = {
 								Look = "SoulSkull",
 								Speed = 105,
 								Radius = 16,
-								BossDamage = 1.1,
-								TruckDamage = 28,
+								BossDamage = 1.32,
+								TruckDamage = 32,
 							},
 						},
 					},
@@ -234,8 +234,8 @@ const WEAPONS: { Weapon } = {
 		Title = "Charge bow",
 		HeavyName = "Triple shot",
 		UltimateName = "Arrow rain",
-		RightColor = Color3.fromRGB(255, 150, 40),
-		LeftColor = Color3.fromRGB(255, 196, 70),
+		RightColor = Color3.fromRGB(44, 120, 255),
+		LeftColor = Color3.fromRGB(120, 205, 255),
 		Draws = true,
 		Attacks = {
 			Basic = {
@@ -250,8 +250,8 @@ const WEAPONS: { Weapon } = {
 								Look = "ThunderArrow",
 								Speed = 260,
 								Radius = 10,
-								BossDamage = 0.55,
-								TruckDamage = 24,
+								BossDamage = 0.66,
+								TruckDamage = 28,
 								FuseSeconds = 0.6,
 							},
 						},
@@ -270,8 +270,8 @@ const WEAPONS: { Weapon } = {
 								Look = "ThunderArrow",
 								Speed = 220,
 								Radius = 9,
-								BossDamage = 0.34,
-								TruckDamage = 10,
+								BossDamage = 0.41,
+								TruckDamage = 12,
 								Yaw = 2.5,
 							},
 							{
@@ -279,8 +279,8 @@ const WEAPONS: { Weapon } = {
 								Look = "ThunderArrow",
 								Speed = 220,
 								Radius = 9,
-								BossDamage = 0.34,
-								TruckDamage = 10,
+								BossDamage = 0.41,
+								TruckDamage = 12,
 								Yaw = 0,
 							},
 							{
@@ -288,8 +288,8 @@ const WEAPONS: { Weapon } = {
 								Look = "ThunderArrow",
 								Speed = 220,
 								Radius = 9,
-								BossDamage = 0.34,
-								TruckDamage = 10,
+								BossDamage = 0.41,
+								TruckDamage = 12,
 								Yaw = -2.5,
 							},
 						},

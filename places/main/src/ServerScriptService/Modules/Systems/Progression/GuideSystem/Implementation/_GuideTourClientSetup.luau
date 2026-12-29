@@ -1,7 +1,6 @@
 --!strict
 
 const CollectionService = game:GetService("CollectionService")
-const GroupService = game:GetService("GroupService")
 const MarketplaceService = game:GetService("MarketplaceService")
 const Players = game:GetService("Players")
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +8,9 @@ const RunService = game:GetService("RunService")
 
 const FreeBoxRules = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/MysteryBoxSystem/SystemPackage/FreeBoxRules"
+)
+const GroupGiftClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Social/GroupGiftSystem/SystemPackage/GroupGiftClientService"
 )
 const GroupGiftRules = require(
 	"@game/ServerScriptService/Modules/Systems/Social/GroupGiftSystem/SystemPackage/GroupGiftRules"
@@ -92,25 +94,6 @@ end
 local function isPanelOpen(name: string): () -> boolean
 	return function()
 		return ModalPanel.isOpen(name)
-	end
-end
-
-local function joinGroupAsync()
-	-- Throws when Roblox can't answer or show the window right now.
-	local hasAnswer, status = pcall(function()
-		if player:IsInGroupAsync(GroupGiftRules.GroupId) then
-			return Enum.GroupMembershipStatus.AlreadyMember
-		end
-		return GroupService:PromptJoinAsync(GroupGiftRules.GroupId)
-	end)
-	if
-		hasAnswer
-		and (
-			status == Enum.GroupMembershipStatus.Joined
-			or status == Enum.GroupMembershipStatus.AlreadyMember
-		)
-	then
-		ReplicatedStorage.Remotes.GroupGift:FireServer()
 	end
 end
 
@@ -203,7 +186,9 @@ const STEPS: { Step } = {
 		Text = `Join our group for {GroupGiftRules.Coins} coins, a pet, and a mystery box!`,
 		NextText = "Join",
 		DeclineText = "Not now",
-		ActAsync = joinGroupAsync,
+		ActAsync = function()
+			GroupGiftClientService:JoinAsync()
+		end,
 		IsNeeded = function()
 			return player:GetAttribute("Mark_" .. GroupGiftRules.Mark) == nil
 		end,

@@ -64,6 +64,10 @@ local Module = {}
 Module.Tiers = TIERS
 -- In coins. About four wins, and a win gives a box anyway.
 Module.Price = 4000
+-- What the tag shows, so keep it the same as the product's price.
+Module.Robux = 80
+-- The developer product for one box, nil until it exists.
+Module.ProductId = nil :: number?
 
 function Module.getTier(rarity: string): Tier
 	for _, tier in TIERS do

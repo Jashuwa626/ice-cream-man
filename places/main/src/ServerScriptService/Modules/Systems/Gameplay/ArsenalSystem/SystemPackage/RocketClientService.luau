@@ -22,6 +22,10 @@ export type Look = {
 	Root: BasePart,
 	SpinSpeed: number?, -- radians a second around the way it flies
 	FlipSpeed: number?, -- and end over end
+	Sway: number?, -- radians it rocks to each side
+	-- Runs every frame. Seconds start over once it sticks.
+	Animate: ((seconds: number, isStuck: boolean) -> ())?,
+	Launch: ((frame: CFrame) -> ())?,
 }
 
 type Rocket = {
@@ -37,6 +41,7 @@ type Rocket = {
 
 const LONGEST_SECONDS = 7
 const PUFF_SECONDS = 0.035
+const SWAY_SPEED = 13
 const RED = Color3.fromRGB(226, 72, 62)
 const WHITE = Color3.fromRGB(250, 240, 220)
 const GOLD = Color3.fromRGB(255, 205, 84)
@@ -105,8 +110,13 @@ local function onRocket(id: number, flight: Flight?)
 	local build = flight.Look and lookBuilders[flight.Look]
 	local look = if build then build() else nil
 	if look then
-		look.Root.CFrame = CFrame.lookAlong(flight.Origin, flight.Velocity)
+		local frame = CFrame.lookAlong(flight.Origin, flight.Velocity)
+		-- Its welds only hold in the world, so out here every part has to move.
+		look.Model:PivotTo(frame)
 		look.Model.Parent = workspace
+		if look.Launch then
+			look.Launch(frame)
+		end
 	end
 	rockets[id] = {
 		Parts = if look then {} else buildRocket(flight.IsGolden == true),
@@ -139,9 +149,13 @@ local function place(rocket: Rocket)
 	if look then
 		local spin = if stuck then 0 else seconds * (look.SpinSpeed or 0)
 		local flip = if stuck then 0 else seconds * (look.FlipSpeed or 0)
+		local sway = if stuck then 0 else math.sin(seconds * SWAY_SPEED) * (look.Sway or 0)
 		look.Root.CFrame = frame
-			* CFrame.Angles(0, 0, rocket.Roll + spin)
+			* CFrame.Angles(0, 0, rocket.Roll + spin + sway)
 			* CFrame.Angles(flip, 0, 0)
+		if look.Animate then
+			look.Animate(seconds, stuck ~= nil)
+		end
 		return
 	end
 	frame *= CFrame.Angles(0, 0, seconds * 9)

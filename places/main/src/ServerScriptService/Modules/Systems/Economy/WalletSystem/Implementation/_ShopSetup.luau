@@ -4,9 +4,6 @@ const Players = game:GetService("Players")
 const PolicyService = game:GetService("PolicyService")
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-const BoxRules = require(
-	"@game/ServerScriptService/Modules/Systems/Economy/MysteryBoxSystem/SystemPackage/BoxRules"
-)
 const FreeBoxRules = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/MysteryBoxSystem/SystemPackage/FreeBoxRules"
 )
@@ -49,19 +46,6 @@ local function checkPolicyAsync(player: Player)
 	end
 end
 
-local function buyBox(player: Player)
-	if player:GetAttribute("CanBuyBoxes") ~= true then
-		WalletServerService:Tell(player, "Win a game to get a box!")
-		return
-	end
-	local result: WalletServerService.BuyResult = WalletServerService:Spend(player, BoxRules.Price)
-	if result == "Bought" then
-		MysteryBoxServerService:Award(player)
-	else
-		ShopServerService:Refuse(player, result, BoxRules.Price)
-	end
-end
-
 local function takeFreeBox(player: Player)
 	-- Before the save arrives, nobody knows when the last one was.
 	if not WalletServerService:IsLoaded(player) then
@@ -82,7 +66,7 @@ local function onShopAction(player: Player, action: unknown, id: unknown)
 		return
 	end
 	if action == "BuyBox" then
-		buyBox(player)
+		MysteryBoxServerService:Buy(player)
 	elseif action == "FreeBox" then
 		takeFreeBox(player)
 	elseif action == "OpenBox" then

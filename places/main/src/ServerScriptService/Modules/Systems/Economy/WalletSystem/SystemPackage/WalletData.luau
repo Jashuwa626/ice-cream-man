@@ -50,10 +50,10 @@ function Module.merge(
 end
 
 --[[
-	Adds the coins of a purchase and remembers its receipt. Returns false and
+	Adds the coins and boxes of a purchase and remembers its receipt. Returns false and
 	changes nothing for a receipt that was paid out before.
 ]]
-function Module.applyReceipt(data: Saved, receiptId: string, coins: number): boolean
+function Module.applyReceipt(data: Saved, receiptId: string, coins: number, boxes: number?): boolean
 	local receipts = data.Receipts or {}
 	if table.find(receipts, receiptId) then
 		return false
@@ -64,6 +64,7 @@ function Module.applyReceipt(data: Saved, receiptId: string, coins: number): boo
 	end
 	data.Receipts = receipts
 	data.Coins = (data.Coins or 0) + coins
+	data.Boxes = (data.Boxes or 0) + (boxes or 0)
 	return true
 end
 

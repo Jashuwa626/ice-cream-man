@@ -38,46 +38,33 @@ const SHOWCASE_SHIRT = Color3.fromRGB(84, 112, 128)
 const SHOWCASE_PANTS = Color3.fromRGB(54, 58, 70)
 const STAND_TOP = 1.8
 
-type StandItem = {
-	Id: string,
-	Kind: string,
-	Name: string,
-	Price: WalletTypes.Price?,
-	Reach: number,
-}
-
 local Module = {}
 
--- The prompts carry their final words on the client, which knows what its
--- player owns.
-local function addShop(stand: BasePart, item: StandItem)
+local function addShop(
+	stand: BasePart,
+	item: {
+		Id: string,
+		Kind: string,
+		Name: string,
+		Price: WalletTypes.Price?,
+		Reach: number,
+	}
+)
 	local price = item.Price
-	stand:SetAttribute("ItemId", item.Id)
-	stand:SetAttribute("Kind", item.Kind)
-	local prompt = HubBuilder.addPrompt(stand, item.Name, "Pick", item.Reach, function(player)
-		ShopServerService:BuyWithCoins(player, item.Id)
-	end)
-	prompt.Name = "MainPrompt"
-	-- The shop panel at the bottom of the screen draws these.
-	prompt.Style = Enum.ProximityPromptStyle.Custom
-	if price then
-		stand:SetAttribute("Coins", price.Coins)
-		stand:SetAttribute("Robux", price.Robux)
-		local paid = HubBuilder.addPrompt(
-			stand,
-			item.Name,
-			`Buy for {utf8.char(0xE002)}{price.Robux}`,
-			item.Reach,
-			function(player)
-				ShopServerService:BuyWithRobux(player, item.Id)
-			end
-		)
-		paid.Name = "RobuxPrompt"
-		paid.KeyboardKeyCode = Enum.KeyCode.R
-		paid.GamepadKeyCode = Enum.KeyCode.ButtonY
-		paid.Style = Enum.ProximityPromptStyle.Custom
-	end
-	stand:AddTag("ShopStand")
+	HubBuilder.addShop(stand, {
+		Id = item.Id,
+		Kind = item.Kind,
+		Name = item.Name,
+		Coins = price and price.Coins,
+		Robux = price and price.Robux,
+		Reach = item.Reach,
+		OnMain = function(player)
+			ShopServerService:BuyWithCoins(player, item.Id)
+		end,
+		OnRobux = function(player)
+			ShopServerService:BuyWithRobux(player, item.Id)
+		end,
+	})
 end
 
 local function addTruckStand(vehicle: VehicleCatalog.Vehicle, position: Vector3, folder: Folder)

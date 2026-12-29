@@ -6,6 +6,7 @@ const RunService = game:GetService("RunService")
 const StarterGui = game:GetService("StarterGui")
 const UserInputService = game:GetService("UserInputService")
 
+const HoseClientService = require("./HoseClientService")
 const HoseRules = require("./HoseRules")
 const TruckOrbit = require("./TruckOrbit")
 const TruckSongCatalog = require("./TruckSongCatalog")
@@ -227,26 +228,20 @@ local function getMouseSpot(chassis: BasePart): Vector3?
 	return ray.Origin + ray.Direction * ((chassis.Position - ray.Origin):Dot(up) / slope)
 end
 
--- Without a mouse the gun turns itself to the nearest runner it can reach, or to
--- where the driver is looking.
-local function getOwnYaw(chassis: BasePart): number
+-- Without a mouse the gun turns itself to the nearest runner ahead.
+local function getNearestRunnerYaw(chassis: BasePart): number
 	local nearest = HoseRules.Range
-	local camera = workspace.CurrentCamera
-	local yaw = if camera
-		then HoseRules.getYawTo(
-			chassis.CFrame,
-			chassis.CFrame * HoseRules.Pivot + camera.CFrame.LookVector * nearest
-		)
-		else 0
+	local yaw = 0
 	for _, character in workspace:GetChildren() do
 		local root = character:FindFirstChild("HumanoidRootPart")
 		if not character:GetAttribute("IsRunner") or not root or not root:IsA("BasePart") then
 			continue
 		end
 		local distance = (root.Position - chassis.Position).Magnitude
-		if distance < nearest then
+		local turn = HoseRules.getYawTo(chassis.CFrame, root.Position)
+		if distance < nearest and math.abs(turn) < HoseRules.MostYaw then
 			nearest = distance
-			yaw = HoseRules.getYawTo(chassis.CFrame, root.Position)
+			yaw = turn
 		end
 	end
 	return yaw
@@ -255,19 +250,20 @@ end
 local function updateHose()
 	local _, chassis = getTruck()
 	local water = drivenModel and drivenModel:GetAttribute("Water")
-	if
-		next(hoseHolds) == nil
-		or not chassis
-		or typeof(water) ~= "number"
-		or water <= 0
-		or os.clock() - hoseSentAt < HOSE_SEND_SECONDS
-	then
+	if not chassis or typeof(water) ~= "number" or water <= 0 then
+		HoseClientService:SetOwnYaw(nil)
+		return
+	end
+	local hasMouse = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+	local spot = if hasMouse then getMouseSpot(chassis) else nil
+	local yaw = HoseRules.readYaw(
+		if spot then HoseRules.getYawTo(chassis.CFrame, spot) else getNearestRunnerYaw(chassis)
+	)
+	HoseClientService:SetOwnYaw(yaw)
+	if next(hoseHolds) == nil or os.clock() - hoseSentAt < HOSE_SEND_SECONDS then
 		return
 	end
 	hoseSentAt = os.clock()
-	local hasMouse = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
-	local spot = if hasMouse then getMouseSpot(chassis) else nil
-	local yaw = if spot then HoseRules.getYawTo(chassis.CFrame, spot) else getOwnYaw(chassis)
 	ReplicatedStorage.Remotes.HoseSpray:FireServer(yaw)
 end
 

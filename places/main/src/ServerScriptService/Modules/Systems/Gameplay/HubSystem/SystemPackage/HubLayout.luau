@@ -65,6 +65,7 @@ Module.GuideStand = CENTER + Vector3.new(-20, 0, 42)
 -- One on each side of the ring, clear of the walk to it and of the boards behind.
 Module.WheelStand = CFrame.lookAlong(CENTER + Vector3.new(-31, 0, 7), Vector3.new(31, 0, 40))
 Module.BigButton = CENTER + Vector3.new(31, 0, 7)
+Module.BoxStand = CENTER + Vector3.new(29, 0, -16)
 
 --[[
 	Whether a position is inside the glowing ring.

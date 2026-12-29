@@ -12,6 +12,8 @@ const FLIGHTS_PER_SECOND = 1.7
 const SPLASHES_PER_SECOND = 3
 const TURN_RESPONSE = 14
 const WALL_CHECKS = 5
+-- A column stands along its own X axis.
+const UPRIGHT = CFrame.Angles(0, 0, math.rad(90))
 const COLORS = {
 	Color3.fromRGB(86, 176, 232),
 	Color3.fromRGB(142, 208, 246),
@@ -25,6 +27,8 @@ local drops: { Part } = {}
 local splashes: { Part } = {}
 local sound: Sound? = nil
 local yaw = 0
+local ownYaw: number? = nil
+local marker: Part? = nil
 
 local function getTruck(): (Model?, BasePart?)
 	local model = workspace:FindFirstChild("Truck")
@@ -44,9 +48,8 @@ local function turnGun(deltaTime: number)
 		return
 	end
 	local aim = model:GetAttribute("HoseYaw")
-	local goal = if typeof(aim) == "number" then aim else 0
-	-- The short way round, also across the back.
-	yaw += HoseRules.wrap(goal - yaw) * (1 - math.exp(-TURN_RESPONSE * deltaTime))
+	local goal = ownYaw or (if typeof(aim) == "number" then aim else 0)
+	yaw += (goal - yaw) * (1 - math.exp(-TURN_RESPONSE * deltaTime))
 	joint.Transform = CFrame.Angles(0, yaw, 0)
 end
 
@@ -116,6 +119,27 @@ local function drawJet(chassis: CFrame)
 	end
 end
 
+-- Shows the driver where the water lands, before and while they spray.
+local function drawMarker(chassis: BasePart?)
+	if not chassis or not ownYaw then
+		if marker then
+			marker.Parent = nil
+		end
+		return
+	end
+	local disc = marker
+		or Shapes.column("HoseMarker", 7, 0.12, CFrame.identity, COLORS[2], {
+			Material = Enum.Material.Neon,
+			Transparency = 0.55,
+		})
+	marker = disc
+	disc.CastShadow = false
+	local frame = chassis.CFrame
+	local landing = HoseRules.getPoint(frame, yaw, getReach(frame))
+	disc.CFrame = CFrame.new(landing) * frame.Rotation * CFrame.new(0, 0.3, 0) * UPRIGHT
+	disc.Parent = workspace
+end
+
 local function playWater(chassis: BasePart, isSpraying: boolean)
 	if not isSpraying then
 		if sound then
@@ -136,12 +160,21 @@ local function update()
 	if chassis then
 		playWater(chassis, isSpraying)
 	end
+	drawMarker(chassis)
 	if isSpraying and chassis then
 		getFolder().Parent = workspace
 		drawJet(chassis.CFrame)
 	elseif folder then
 		folder.Parent = nil
 	end
+end
+
+--[[
+	Turns the gun of this player's own truck right away, and marks where its water
+	lands. Nil goes back to what the server says.
+]]
+function Module:SetOwnYaw(newYaw: number?)
+	ownYaw = newYaw
 end
 
 function Module:Init()

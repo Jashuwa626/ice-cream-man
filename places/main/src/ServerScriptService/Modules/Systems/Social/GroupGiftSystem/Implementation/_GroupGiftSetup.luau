@@ -56,7 +56,7 @@ local function onClaimed(player: Player)
 	if hasAnswer and isMember then
 		give(player)
 	else
-		WalletServerService:Tell(player, "Rejoin and talk to Swirly for your gift!")
+		WalletServerService:Tell(player, "Rejoin, then open Rewards for your gift!")
 	end
 end
 
