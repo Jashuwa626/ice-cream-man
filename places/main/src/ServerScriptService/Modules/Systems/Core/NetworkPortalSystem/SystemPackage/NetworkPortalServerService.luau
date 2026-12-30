@@ -1,7 +1,7 @@
 --!strict
 
 --[[
-	A portal back to OPN Hub, for whoever walks into it.
+	The way back to OPN Hub: a portal for whoever walks into it, or straight there.
 ]]
 
 const Players = game:GetService("Players")
@@ -17,8 +17,11 @@ const TITLE_COLOR = Color3.fromRGB(255, 214, 64)
 const STEP_BACK = CFrame.new(0, 0, -9)
 const STUDIO_TRIP_SECONDS = 2
 
--- The portal each player went into, for sending them back out.
+-- Whoever is on the way.
+local travellers: { [Player]: boolean? } = {}
+-- The portal each of them went into, if any, for sending them back out.
 local portalParts: { [Player]: BasePart? } = {}
+local hubPlaceId: number? = nil
 
 local function addPart(
 	model: Model,
@@ -104,12 +107,13 @@ local function build(ground: CFrame): (Model, BasePart)
 end
 
 local function onTripFailed(player: Player)
-	local portalPart = portalParts[player]
-	if not portalPart then
+	if not travellers[player] then
 		return
 	end
+	local portalPart = portalParts[player]
+	travellers[player] = nil
 	portalParts[player] = nil
-	if player.Character then
+	if portalPart and player.Character then
 		player.Character:PivotTo(portalPart.CFrame * STEP_BACK)
 	end
 	local failures = player:GetAttribute(NetworkPortalRules.FailuresAttribute)
@@ -140,21 +144,33 @@ end
 local Module = {}
 
 --[[
+	Takes a player to the hub from wherever they are.
+]]
+function Module:SendToHub(player: Player)
+	assert(hubPlaceId, "Place a portal first, which says which hub to go to")
+	if travellers[player] then
+		return
+	end
+	travellers[player] = true
+	player:SetAttribute(NetworkPortalRules.LeavingAttribute, true)
+	task.spawn(travelAsync, player, hubPlaceId)
+end
+
+--[[
 	Stands a portal on the ground at a frame, facing the way the frame looks. The
 	game's own live universe id says which of the two hubs it leads to.
 ]]
 function Module:Place(ground: CFrame, productionUniverseId: number): Model
-	local placeId = NetworkPortalRules.getHubPlaceId(game.GameId, productionUniverseId)
+	hubPlaceId = NetworkPortalRules.getHubPlaceId(game.GameId, productionUniverseId)
 	local model, portal = build(ground)
 	portal.Touched:Connect(function(hit)
 		local character = hit:FindFirstAncestorOfClass("Model")
 		local player = if character then Players:GetPlayerFromCharacter(character) else nil
-		if not player or portalParts[player] then
+		if not player or travellers[player] then
 			return
 		end
 		portalParts[player] = portal
-		player:SetAttribute(NetworkPortalRules.LeavingAttribute, true)
-		travelAsync(player, placeId)
+		Module:SendToHub(player)
 	end)
 	model.Parent = workspace
 	return model
@@ -162,12 +178,13 @@ end
 
 function Module:Init()
 	TeleportService.TeleportInitFailed:Connect(function(player, result, message)
-		if portalParts[player] then
+		if travellers[player] then
 			warn(`{player.Name}'s trip to the hub failed ({result.Name}): {message}`)
 			onTripFailed(player)
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
+		travellers[player] = nil
 		portalParts[player] = nil
 	end)
 end

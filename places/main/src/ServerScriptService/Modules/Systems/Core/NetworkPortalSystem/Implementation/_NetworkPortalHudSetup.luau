@@ -12,7 +12,7 @@ const NetworkPortalRules = require("../SystemPackage/NetworkPortalRules")
 
 const COVER_COLOR = Color3.fromRGB(24, 16, 48)
 const FADE = TweenInfo.new(0.4)
-const FAILED_TEXT = "That portal is stuck. Try it again."
+const FAILED_TEXT = "Couldn't get to the hub. Try again."
 const NOTE_SECONDS = 3
 
 local function createLabel(parent: Instance, position: UDim2): TextLabel

@@ -189,6 +189,11 @@ jobs:
           lune run tools/ci/publish staging
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+      - name: Tell players in old servers
+        if: steps.head.outputs.current == 'true'
+        run: bash tools/ci/restart-servers.sh staging
+        env:
+          HUB_API_KEY: ${{ secrets.HUB_API_KEY }}
       # Also when the publish failed: the old version is still up then.
       - name: Open the portal in OPN Hub
         if: always() && steps.head.outputs.current == 'true'

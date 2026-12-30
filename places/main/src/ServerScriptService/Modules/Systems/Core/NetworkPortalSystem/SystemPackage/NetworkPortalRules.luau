@@ -14,6 +14,10 @@ local Module = {}
 Module.LeavingAttribute = "IsLeavingForHub"
 -- On a player: how many trips have failed, so each one can be told.
 Module.FailuresAttribute = "FailedHubTrips"
+-- On a player: true while they are asked to leave a server that is out of date.
+Module.UpdateAttribute = "HasUpdateNotice"
+-- In ReplicatedStorage: what a player fires to say yes to that.
+Module.AcceptUpdateRemote = "AcceptUpdate"
 
 --[[
 	The live game leads to the live hub, and any other copy to the staging one.
