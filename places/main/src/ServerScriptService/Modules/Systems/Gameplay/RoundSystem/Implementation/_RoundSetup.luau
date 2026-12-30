@@ -50,6 +50,9 @@ const RunnersBox = require("./RunnersBox")
 const RunnerServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/RunnerServerService"
 )
+const SkipServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Presentation/SkipSystem/SystemPackage/SkipServerService"
+)
 const VehicleCatalog = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleCatalog"
 )
@@ -537,8 +540,12 @@ local function playRoundAsync(players: { Player })
 
 	RunnerServerService:SetPlayersFrozen(true)
 	local introSeconds = if #getVeterans(players) == 0 then SHORT_INTRO_SECONDS else INTRO_SECONDS
+	SkipServerService:Begin()
 	RoundServerService:SetPhase("Intro", introSeconds)
-	task.wait(introSeconds)
+	SkipServerService:WaitAsync(introSeconds, function()
+		return players
+	end)
+	SkipServerService:End()
 	RunnerServerService:SetPlayersFrozen(false)
 	RoundServerService:SetPhase("GetReady", GET_READY_SECONDS)
 	task.wait(GET_READY_SECONDS)

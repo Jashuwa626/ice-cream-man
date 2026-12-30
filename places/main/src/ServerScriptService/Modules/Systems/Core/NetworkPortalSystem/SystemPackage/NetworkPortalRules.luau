@@ -1,0 +1,27 @@
+--!strict
+
+--[[
+	The way back to OPN Hub, where every game of the network has its portal. The
+	hub's own list of games is in its repo, opn-hub.
+]]
+
+const STAGING_HUB_PLACE_ID = 81577799480736
+const PRODUCTION_HUB_PLACE_ID = 73666847236551
+
+local Module = {}
+
+-- On a player: true while they leave for the hub.
+Module.LeavingAttribute = "IsLeavingForHub"
+-- On a player: how many trips have failed, so each one can be told.
+Module.FailuresAttribute = "FailedHubTrips"
+
+--[[
+	The live game leads to the live hub, and any other copy to the staging one.
+]]
+function Module.getHubPlaceId(universeId: number, productionUniverseId: number): number
+	return if universeId == productionUniverseId
+		then PRODUCTION_HUB_PLACE_ID
+		else STAGING_HUB_PLACE_ID
+end
+
+return Module

@@ -16,6 +16,9 @@ const ShotClientService = require("../SystemPackage/ShotClientService")
 const SettingsClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/SettingsSystem/SystemPackage/SettingsClientService"
 )
+const SkipClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Presentation/SkipSystem/SystemPackage/SkipClientService"
+)
 
 type Shot = ShotClientService.Shot
 
@@ -98,8 +101,14 @@ local function playAsync()
 	local isStill = GuiService.ReducedMotionEnabled or SettingsClientService:Get().HasCalmCamera
 	local mapName = ReplicatedStorage.RoundState:GetAttribute("MapName")
 	SceneClientService:SetGuisShown(false)
+	local isSkipped = false
+	SkipClientService:Show(function()
+		isSkipped = true
+		BurnTitleClientService:Hide()
+		ShotClientService:Stop()
+	end)
 	task.delay(TITLE_DELAY, function()
-		if typeof(mapName) == "string" then
+		if not isSkipped and typeof(mapName) == "string" then
 			BurnTitleClientService:ShowAsync(mapName, titleSeconds, isStill)
 		end
 	end)
@@ -111,10 +120,9 @@ end
 function Module:Start()
 	local state = ReplicatedStorage.RoundState
 	state:GetAttributeChangedSignal("Phase"):Connect(function()
-		if
-			state:GetAttribute("Phase") == "Intro"
-			and player:GetAttribute("Activity") == "Round"
-		then
+		if state:GetAttribute("Phase") ~= "Intro" then
+			SkipClientService:Hide()
+		elseif player:GetAttribute("Activity") == "Round" then
 			playAsync()
 		end
 	end)
