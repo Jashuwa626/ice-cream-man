@@ -36,6 +36,8 @@ const FIRE = ColorSequence.new({
 
 local Module = {}
 
+local shown: ScreenGui? = nil
+
 local random = Random.new()
 
 local function addKey(keys: { NumberSequenceKeypoint }, time: number, value: number)
@@ -187,6 +189,7 @@ end
 function Module:ShowAsync(text: string, seconds: number, isPlain: boolean)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "BurnTitle"
+	shown = gui
 	gui.IgnoreGuiInset = true
 	gui.DisplayOrder = 20
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
@@ -234,6 +237,16 @@ function Module:ShowAsync(text: string, seconds: number, isPlain: boolean)
 	task.wait(seconds)
 	connection:Disconnect()
 	gui:Destroy()
+end
+
+--[[
+	Takes the title down early, such as when the opening is skipped.
+]]
+function Module:Hide()
+	if shown then
+		shown:Destroy()
+		shown = nil
+	end
 end
 
 return Module

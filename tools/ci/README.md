@@ -82,6 +82,22 @@ Last, add a branch ruleset for `main` in the repo's settings that requires the `
 status checks. Changes then reach `main`, and with it staging, only through a passing pull request.
 GitHub offers rulesets on public repos, and on private repos with GitHub Pro, Team, or Enterprise Cloud.
 
+### 4. The portal in OPN Hub (optional)
+
+While a publish job runs, `hub-status.sh` locks this game's portal in OPN Hub and shows how long
+it will take, going by the last publishes. It needs the `HUB_API_KEY` secret, which opn-hub's
+`tools/set-hub-key.ps1` stores in every game's repo. Without it the publish works the same and the
+portal stays open.
+
+### 5. Telling players about an update (optional)
+
+After a publish, `restart-servers.sh` asks Roblox to close the servers that still run the old
+version within 60 minutes. Roblox sends nobody new there and tells each server. No new match starts
+there, a running match ends as usual, and whoever is in the lobby gets a message whose OK button
+leads to OPN Hub (`NetworkPortalSystem`). It uses `HUB_API_KEY` too, which needs **universe** Write
+on this game's staging and production experiences. The same message shows after **Restart servers**
+with a delay in the Creator Hub, which is the way to do it after publishing by hand from Studio.
+
 ## Publishing endpoint
 
 Both publish and the test upload use the Place Publishing API,

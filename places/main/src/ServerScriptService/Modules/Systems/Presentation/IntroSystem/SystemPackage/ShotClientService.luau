@@ -46,7 +46,9 @@ function Module:PlayAsync(shots: { Shot }, isStill: boolean)
 			break
 		end
 	end)
-	task.wait(total)
+	while playVersion == version and os.clock() - startedAt < total do
+		task.wait()
+	end
 	if playVersion == version then
 		Module:Stop()
 	end

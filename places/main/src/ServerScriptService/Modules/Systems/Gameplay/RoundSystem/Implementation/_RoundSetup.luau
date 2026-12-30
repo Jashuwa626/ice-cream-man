@@ -50,6 +50,12 @@ const RunnersBox = require("./RunnersBox")
 const RunnerServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/RunnerServerService"
 )
+const SkipServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Presentation/SkipSystem/SystemPackage/SkipServerService"
+)
+const UpdateNoticeServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Core/NetworkPortalSystem/SystemPackage/UpdateNoticeServerService"
+)
 const VehicleCatalog = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleCatalog"
 )
@@ -409,6 +415,11 @@ end
 
 -- Lets anybody who steps into the ring mid-round play at once, in a bot's
 -- place when there is one.
+-- Nobody starts another game in a server that is out of date.
+local function getQueued(): { Player }
+	return if UpdateNoticeServerService:IsPending() then {} else HubServerService:GetQueued()
+end
+
 local function admitLateJoiners()
 	RunnersBox.update()
 	HeldSpots.update()
@@ -416,9 +427,10 @@ local function admitLateJoiners()
 	local hasBot = BotServerService:CanTakeOver()
 	ReplicatedStorage.RoundState:SetAttribute(
 		"CanJoinLate",
-		QueueRules.canJoinLate(secondsIn, hasBot, false, false)
+		not UpdateNoticeServerService:IsPending()
+			and QueueRules.canJoinLate(secondsIn, hasBot, false, false)
 	)
-	for _, player in HubServerService:GetQueued() do
+	for _, player in getQueued() do
 		local canJoin = QueueRules.canJoinLate(
 			secondsIn,
 			BotServerService:CanTakeOver(),
@@ -537,8 +549,12 @@ local function playRoundAsync(players: { Player })
 
 	RunnerServerService:SetPlayersFrozen(true)
 	local introSeconds = if #getVeterans(players) == 0 then SHORT_INTRO_SECONDS else INTRO_SECONDS
+	SkipServerService:Begin()
 	RoundServerService:SetPhase("Intro", introSeconds)
-	task.wait(introSeconds)
+	SkipServerService:WaitAsync(introSeconds, function()
+		return players
+	end)
+	SkipServerService:End()
 	RunnerServerService:SetPlayersFrozen(false)
 	RoundServerService:SetPhase("GetReady", GET_READY_SECONDS)
 	task.wait(GET_READY_SECONDS)
@@ -629,13 +645,13 @@ local function gatherPlayersAsync(): { Player }
 	while true do
 		RoundServerService:SetPhase("Waiting")
 		fitMapToPlayers()
-		while #HubServerService:GetQueued() == 0 do
+		while #getQueued() == 0 do
 			fitMapToPlayers()
 			task.wait(TICK_SECONDS)
 		end
 		local endsAt = math.huge
-		while #HubServerService:GetQueued() > 0 do
-			local queued = HubServerService:GetQueued()
+		while #getQueued() > 0 do
+			local queued = getQueued()
 			local longest = QueueRules.getCountdown(
 				#queued,
 				#HubServerService:GetInHub(),
@@ -645,7 +661,7 @@ local function gatherPlayersAsync(): { Player }
 				endsAt = os.clock() + longest
 				RoundServerService:SetPhase("Countdown", longest)
 			elseif os.clock() >= endsAt then
-				return HubServerService:GetQueued()
+				return getQueued()
 			end
 			task.wait(TICK_SECONDS)
 		end
