@@ -137,6 +137,10 @@ jobs:
     if: github.event_name == 'push' && needs.places.outputs.staging == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Reading past runs gives the hub its estimate.
+    permissions:
+      contents: read
+      actions: read
     concurrency:
       group: publish-staging
       cancel-in-progress: false
@@ -158,6 +162,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Lock the portal in OPN Hub
+        if: steps.head.outputs.current == 'true'
+        run: bash tools/ci/hub-status.sh staging start
+        env:
+          HUB_API_KEY: ${{ secrets.HUB_API_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - if: steps.head.outputs.current == 'true'
         uses: CompeyDev/setup-rokit@1d9390883f7ebce19d48f5b8d006e11d387c92ab # v0.2.1
         with:
@@ -179,3 +189,9 @@ jobs:
           lune run tools/ci/publish staging
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+      # Also when the publish failed: the old version is still up then.
+      - name: Open the portal in OPN Hub
+        if: always() && steps.head.outputs.current == 'true'
+        run: bash tools/ci/hub-status.sh staging done
+        env:
+          HUB_API_KEY: ${{ secrets.HUB_API_KEY }}

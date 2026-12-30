@@ -82,6 +82,13 @@ Last, add a branch ruleset for `main` in the repo's settings that requires the `
 status checks. Changes then reach `main`, and with it staging, only through a passing pull request.
 GitHub offers rulesets on public repos, and on private repos with GitHub Pro, Team, or Enterprise Cloud.
 
+### 4. The portal in OPN Hub (optional)
+
+While a publish job runs, `hub-status.sh` locks this game's portal in OPN Hub and shows how long
+it will take, going by the last publishes. It needs the `HUB_API_KEY` secret, which opn-hub's
+`tools/set-hub-key.ps1` stores in every game's repo. Without it the publish works the same and the
+portal stays open.
+
 ## Publishing endpoint
 
 Both publish and the test upload use the Place Publishing API,

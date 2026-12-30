@@ -41,6 +41,10 @@ jobs:
     if: ${{ !github.event.release.prerelease && needs.places.outputs.production == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Reading past runs gives the hub its estimate.
+    permissions:
+      contents: read
+      actions: read
     concurrency:
       group: publish-production
       cancel-in-progress: false
@@ -56,6 +60,11 @@ jobs:
             echo "The release's commit isn't on main, so it isn't published."
             exit 1
           fi
+      - name: Lock the portal in OPN Hub
+        run: bash tools/ci/hub-status.sh production start
+        env:
+          HUB_API_KEY: ${{ secrets.HUB_API_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: CompeyDev/setup-rokit@1d9390883f7ebce19d48f5b8d006e11d387c92ab # v0.2.1
         with:
           version: ${{ env.ROKIT_VERSION }}
@@ -73,3 +82,9 @@ jobs:
           lune run tools/ci/publish production
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+      # Also when the publish failed: the old version is still up then.
+      - name: Open the portal in OPN Hub
+        if: always()
+        run: bash tools/ci/hub-status.sh production done
+        env:
+          HUB_API_KEY: ${{ secrets.HUB_API_KEY }}
