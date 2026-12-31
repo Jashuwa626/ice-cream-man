@@ -16,6 +16,9 @@ Module.LeavingAttribute = "IsLeavingForHub"
 Module.FailuresAttribute = "FailedHubTrips"
 -- On a player: true while they are asked to leave a server that is out of date.
 Module.UpdateAttribute = "HasUpdateNotice"
+-- On a player: the server time at which they leave without having said yes. Missing once
+-- that was tried, so a trip that fails is not tried over and over.
+Module.UpdateLeavesAtAttribute = "UpdateLeavesAt"
 -- In ReplicatedStorage: what a player fires to say yes to that.
 Module.AcceptUpdateRemote = "AcceptUpdate"
 
