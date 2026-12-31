@@ -19,6 +19,7 @@ const WHITE = Color3.new(1, 1, 1)
 const CARD_SIZE = Vector2.new(560, 330)
 -- How much of a small screen the card may fill.
 const SCREEN_SHARE = 0.86
+const COUNT_SECONDS = 0.1
 const POP = TweenInfo.new(0.25, Enum.EasingStyle.Back)
 
 local function round(parent: GuiObject, radius: number)
@@ -35,7 +36,13 @@ local function outline(parent: GuiObject, color: Color3)
 	stroke.Parent = parent
 end
 
-local function addText(card: Frame, text: string, top: number, size: Vector2, color: Color3)
+local function addText(
+	card: Frame,
+	text: string,
+	top: number,
+	size: Vector2,
+	color: Color3
+): TextLabel
 	local label = Instance.new("TextLabel")
 	label.AnchorPoint = Vector2.new(0.5, 0)
 	label.Position = UDim2.new(0.5, 0, 0, top)
@@ -47,6 +54,7 @@ local function addText(card: Frame, text: string, top: number, size: Vector2, co
 	label.TextScaled = true
 	label.TextWrapped = true
 	label.Parent = card
+	return label
 end
 
 local function addButton(card: Frame): TextButton
@@ -68,7 +76,7 @@ local function addButton(card: Frame): TextButton
 	return button
 end
 
-local function build(): (ScreenGui, UIScale, TextButton)
+local function build(): (ScreenGui, UIScale, TextButton, TextLabel)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "UpdateNotice"
 	-- Over everything but the trip screen of the portal.
@@ -98,14 +106,16 @@ local function build(): (ScreenGui, UIScale, TextButton)
 	card.Parent = shade
 
 	addText(card, "Update available!", 28, Vector2.new(480, 62), GOLD)
-	addText(
-		card,
-		"Press OK to go to the OPN Hub, then hop back in.",
-		104,
-		Vector2.new(460, 84),
-		WHITE
-	)
-	return gui, scale, addButton(card)
+	local detail = addText(card, "", 104, Vector2.new(460, 84), WHITE)
+	return gui, scale, addButton(card), detail
+end
+
+local function getDetail(leavesAt: unknown): string
+	if typeof(leavesAt) ~= "number" then
+		return "Press OK to go to the OPN Hub, then hop back in."
+	end
+	local seconds = math.max(math.ceil(leavesAt - workspace:GetServerTimeNow()), 0)
+	return `Going to the OPN Hub in {seconds}. Hop back in from there!`
 end
 
 local function getScale(): number
@@ -115,10 +125,14 @@ end
 
 local function runAsync()
 	local player = Players.LocalPlayer
-	local gui, scale, button = build()
+	local gui, scale, button, detail = build()
 	gui.Parent = player:WaitForChild("PlayerGui")
 	local remote =
 		ReplicatedStorage:WaitForChild(NetworkPortalRules.AcceptUpdateRemote) :: RemoteEvent
+
+	local function showDetail()
+		detail.Text = getDetail(player:GetAttribute(NetworkPortalRules.UpdateLeavesAtAttribute))
+	end
 
 	local function update()
 		local isShown = player:GetAttribute(NetworkPortalRules.UpdateAttribute) == true
@@ -128,6 +142,7 @@ local function runAsync()
 		end
 		gui.Enabled = isShown
 		if isShown then
+			showDetail()
 			scale.Scale = getScale() * 0.8
 			TweenService:Create(scale, POP, { Scale = getScale() }):Play()
 			if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
@@ -147,6 +162,12 @@ local function runAsync()
 	player:GetAttributeChangedSignal(NetworkPortalRules.UpdateAttribute):Connect(update)
 	player:GetAttributeChangedSignal(NetworkPortalRules.LeavingAttribute):Connect(update)
 	update()
+	while true do
+		task.wait(COUNT_SECONDS)
+		if gui.Enabled then
+			showDetail()
+		end
+	end
 end
 
 local Module = {}
