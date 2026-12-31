@@ -194,9 +194,9 @@ jobs:
         run: bash tools/ci/restart-servers.sh staging
         env:
           HUB_API_KEY: ${{ secrets.HUB_API_KEY }}
-      # Also when the publish failed: the old version is still up then.
+      # Also when the publish failed: the old version is still up then, so it opens at once.
       - name: Open the portal in OPN Hub
         if: always() && steps.head.outputs.current == 'true'
-        run: bash tools/ci/hub-status.sh staging done
+        run: bash tools/ci/hub-status.sh staging ${{ job.status == 'success' && 'done' || 'failed' }}
         env:
           HUB_API_KEY: ${{ secrets.HUB_API_KEY }}
