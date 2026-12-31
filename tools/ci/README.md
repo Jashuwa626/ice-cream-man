@@ -89,6 +89,10 @@ it will take, going by the last publishes. It needs the `HUB_API_KEY` secret, wh
 `tools/set-hub-key.ps1` stores in every game's repo. Without it the publish works the same and the
 portal stays open.
 
+After a publish the portal stays locked for another 40 seconds (`ARRIVAL_SECONDS`), because players
+are only told about an update once it is out and need a moment to reach the hub. After a failed
+publish it opens at once.
+
 ### 5. Telling players about an update (optional)
 
 After a publish, `restart-servers.sh` asks Roblox to close the servers that still run the old
