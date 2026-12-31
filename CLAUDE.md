@@ -69,6 +69,12 @@ each place's project with a relative `$path` (`"../../shared/..."`). Add that fo
 VS Code's luau-lsp types one place at a time, set by `luau-lsp.sourcemap.generatorCommand` in
 `.vscode/settings.json`. Change its place folder to work on another place.
 
+## Every change goes through GitHub
+
+Whoever changes the game, in code or in Studio, puts it on a branch and opens a pull request that
+closes its issue. Save things built in Studio as files first. `main` always matches staging: never
+publish a place by hand from Studio, since the next merge would overwrite it.
+
 ## CI
 
 `.github/workflows` runs the checks above for every place and every place's specs (through Open
