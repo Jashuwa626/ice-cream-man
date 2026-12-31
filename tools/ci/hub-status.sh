@@ -12,9 +12,8 @@ set -uo pipefail
 # This game's portal id, in the hub's PortalCatalog.
 GAME_ID="IceCreamMan"
 DEFAULT_SECONDS=60
-# Players only hear about an update once it is out, and then have to read that and
-# travel to the hub. The portal stays locked this much longer, so they see why.
-ARRIVAL_SECONDS=40
+# The portal stays locked this much longer after a publish.
+EXTRA_SECONDS=5
 # The hub forgets an update by itself after this long, in case "done" never comes.
 MAXIMUM_SECONDS=900
 
@@ -71,14 +70,14 @@ now=$(date +%s)
 # Lets "done" keep the start, so the bar in the hub doesn't jump back.
 started_file="${RUNNER_TEMP:-/tmp}/hub-update-started"
 if [ "$action" = "start" ]; then
-	seconds=$(($(estimate) + ARRIVAL_SECONDS))
+	seconds=$(($(estimate) + EXTRA_SECONDS))
 	echo "$now" > "$started_file"
 	status=$(lock "$now" "$((now + seconds))" "$MAXIMUM_SECONDS")
 	message="The hub locks the portal for about $seconds seconds."
 elif [ "$action" = "done" ]; then
 	started=$(cat "$started_file" 2>/dev/null || echo "$now")
-	status=$(lock "$started" "$((now + ARRIVAL_SECONDS))" "$ARRIVAL_SECONDS")
-	message="The hub opens the portal in $ARRIVAL_SECONDS seconds."
+	status=$(lock "$started" "$((now + EXTRA_SECONDS))" "$EXTRA_SECONDS")
+	message="The hub opens the portal in $EXTRA_SECONDS seconds."
 else
 	status=$(send --request DELETE "$url")
 	message="The hub opens the portal again."
