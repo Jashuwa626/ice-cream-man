@@ -30,15 +30,23 @@ if [ -z "$universe" ]; then
 	echo "places.json has no $environment universe yet, so there is nothing to restart."
 	exit 0
 fi
+# Only this endpoint makes servers fire ServerRestartScheduled. The older
+# universes/<id>:restartServers closed them without telling them.
+body=$(jq -c --arg environment "$environment" --argjson minutes "$MINUTES" '{
+	bleedOffDurationMinutes: $minutes,
+	places: ([.places[][$environment] | values | {(tostring): {excludeCurrentVersion: true}}] | add)
+}' places.json)
+answer=$(mktemp)
 # The key goes in through a pipe, where no process list shows it.
 status=$(printf 'header = "x-api-key: %s"\n' "$(printf '%s' "$HUB_API_KEY" | tr -d '[:space:]')" |
-	curl --config - --silent --show-error --output /dev/null --write-out '%{http_code}' \
+	curl --config - --silent --show-error --output "$answer" --write-out '%{http_code}' \
 		--retry 3 --max-time 20 --request POST \
-		"https://apis.roblox.com/cloud/v2/universes/$universe:restartServers" \
+		"https://apis.roblox.com/server-management/v1/universes/$universe/restarts" \
 		--header "content-type: application/json" \
-		--data "{\"closeAllVersions\":false,\"bleedOffServers\":true,\"bleedOffDurationMinutes\":$MINUTES}")
+		--data "$body")
+impact=$(jq -r '"\(.instancesImpacted) old servers, \(.playersImpacted) players"' "$answer" 2>/dev/null)
 case "$status" in
-	2*) echo "Players in old servers are told about the update. Those servers close within $MINUTES minutes." ;;
-	*) echo "::warning::Roblox didn't restart the old servers (HTTP $status), so their players aren't told." ;;
+	2*) echo "Players in old servers are told about the update ($impact). Those servers close within $MINUTES minutes." ;;
+	*) echo "::warning::Roblox didn't restart the old servers (HTTP $status: $(head -c 300 "$answer" | tr '\n' ' ')), so their players aren't told." ;;
 esac
 exit 0
