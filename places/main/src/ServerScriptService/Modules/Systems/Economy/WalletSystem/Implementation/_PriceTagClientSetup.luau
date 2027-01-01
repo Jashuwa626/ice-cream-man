@@ -92,7 +92,7 @@ function Module:Start()
 		task.defer(refresh, stand)
 	end)
 	player.AttributeChanged:Connect(function(name: string)
-		if name == "Coins" or name == "Activity" then
+		if name == "OpnCoins" or name == "Activity" then
 			return
 		end
 		for _, stand in CollectionService:GetTagged(STAND_TAG) do

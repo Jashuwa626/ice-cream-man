@@ -2,7 +2,7 @@
 
 const LoadoutCatalog = require("../SystemPackage/LoadoutCatalog")
 
-type Kind = "Pet" | "Gadget" | "Weapon"
+type Kind = "Gadget" | "Weapon"
 
 local Module = {}
 

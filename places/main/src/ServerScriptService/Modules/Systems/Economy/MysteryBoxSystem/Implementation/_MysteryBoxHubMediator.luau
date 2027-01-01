@@ -20,12 +20,12 @@ const FLOAT_HEIGHT = 2.6
 local Module = {}
 
 -- Opens a box right here, and buys one first for whoever has none.
-local function onMain(player: Player)
+local function onMainAsync(player: Player)
 	if player:GetAttribute("IsOpeningBox") then
 		return
 	end
 	local hasBox = (player:GetAttribute("Boxes") or 0) > 0
-	if hasBox or MysteryBoxServerService:Buy(player) then
+	if hasBox or MysteryBoxServerService:BuyAsync(player) then
 		MysteryBoxServerService:Open(player)
 	end
 end
@@ -50,7 +50,7 @@ function Module:Start()
 		Coins = BoxRules.Price,
 		Robux = BoxRules.Robux,
 		Reach = 11,
-		OnMain = onMain,
+		OnMain = onMainAsync,
 		OnRobux = onRobux,
 	})
 	HubBuilder.addLabel(stand, "Mystery box", "What's inside?", 9.5, true)

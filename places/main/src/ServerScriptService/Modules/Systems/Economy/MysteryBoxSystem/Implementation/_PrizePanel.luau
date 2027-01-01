@@ -17,7 +17,7 @@ const formatNumber = require("@game/ServerScriptService/Modules/Utilities/format
 
 -- Low and wide, so the prize in the player's hand shows above it.
 const PANEL_SIZE = Vector2.new(600, 172)
-const PANEL_COLOR = Color3.fromRGB(52, 36, 48)
+const PANEL_COLOR = Color3.fromRGB(34, 26, 52)
 const GOLD = Color3.fromRGB(255, 205, 84)
 const MINT = Color3.fromRGB(146, 219, 205)
 const LILAC = Color3.fromRGB(200, 176, 250)
@@ -33,7 +33,7 @@ local function addButton(row: Frame, text: string, color: Color3, order: number)
 	button.Name = text
 	button.Text = text
 	button.LayoutOrder = order
-	button.Font = Enum.Font.FredokaOne
+	button.Font = Enum.Font.PermanentMarker
 	button.TextSize = 18
 	button.TextColor3 = PANEL_COLOR
 	button.BackgroundColor3 = color
@@ -101,7 +101,13 @@ function Module.open(prize: LoadoutCatalog.Item, duplicateCoins: number)
 	local picture = ItemCard.addPicture(prize, glow)
 	picture.Size = UDim2.fromScale(1, 1)
 
-	local function addLine(text: string, size: number, y: number, height: number, tint: Color3?)
+	local function addLine(
+		text: string,
+		size: number,
+		y: number,
+		height: number,
+		tint: Color3?
+	): TextLabel
 		local label = ItemCard.addText(
 			panel,
 			text,
@@ -111,9 +117,10 @@ function Module.open(prize: LoadoutCatalog.Item, duplicateCoins: number)
 			tint
 		)
 		label.TextXAlignment = Enum.TextXAlignment.Left
+		return label
 	end
 	addLine(`{tostring(prize.Rarity)}!`, 18, 12, 22, color)
-	addLine(prize.Name, 28, 32, 34)
+	addLine(prize.Name, 28, 32, 34).Font = Enum.Font.PermanentMarker
 	addLine(
 		if duplicateCoins > 0
 			then `You had it already, so +{formatNumber(duplicateCoins)} coins!`

@@ -1,7 +1,15 @@
 --!strict
 
+const OpnPetCatalog =
+	require("@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/OpnPetCatalog")
+const OpnShare =
+	require("@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/OpnShare")
+
 export type Saved = {
+	-- Coins from before OPN Coins. Nothing adds to them anymore.
 	Coins: number?,
+	-- This game's share of the player's OPN Coins and pets, which other games read.
+	Opn: OpnShare.Share?,
 	Owned: { [string]: boolean? }?,
 	Receipts: { string }?,
 	-- Numbers that only grow, such as the Unix time something last happened.
@@ -9,10 +17,24 @@ export type Saved = {
 	Boxes: number?, -- mystery boxes nobody opened yet
 	-- What was equipped last, by slot. A slot left empty on purpose holds "".
 	Loadout: { [string]: string? }?,
+	LastChange: string?, -- the id of the last change that was saved
+}
+
+-- What happened to a player since the last save, all of it saved together.
+export type Change = {
+	Id: string,
+	Coins: number, -- earned minus spent
+	Boxes: number, -- got minus opened
+	Owned: { [string]: boolean? },
+	Marks: { [string]: number? },
+	Loadout: { [string]: string? }?, -- nil while nobody knows what was there
+	Share: OpnShare.Share, -- only its pets count, since Coins has the coins
 }
 
 -- Roblox only sends a receipt again until it is accepted, so old ones can go.
 const MOST_RECEIPTS = 60
+-- What one coin from before OPN Coins is worth now.
+const OLD_COIN_RATE = 0.1
 
 local Module = {}
 
@@ -24,29 +46,61 @@ function Module.read(value: unknown): Saved
 end
 
 --[[
-	Adds what a player earned, spent, and got since the last save. An item that
-	was saved once is never taken away, and a mark only grows.
+	Returns the share of a save. One from before OPN Coins gets its old coins, its pets
+	and the pet that came along last, so this comes out the same until it is saved.
 ]]
-function Module.merge(
-	data: Saved,
-	coins: number,
-	owned: { [string]: boolean? },
-	marks: { [string]: number? }?,
-	boxes: number?
-)
-	data.Coins = math.max((data.Coins or 0) + coins, 0)
-	local allOwned: { [string]: boolean? } = data.Owned or {}
-	for id in owned do
-		allOwned[id] = true
+function Module.getShare(data: Saved): OpnShare.Share
+	local share = OpnShare.read(data.Opn)
+	if not OpnShare.addOldCoins(share, data.Coins or 0, OLD_COIN_RATE) then
+		return share
 	end
-	data.Owned = allOwned
-	local newMarks: { [string]: number? } = marks or {}
-	local allMarks: { [string]: number? } = data.Marks or {}
-	for id, time in newMarks do
-		allMarks[id] = math.max(allMarks[id] or 0, time :: number)
+	local owned: { [string]: boolean? } = data.Owned or {}
+	for _, pet in OpnPetCatalog.Pets do
+		if owned[pet.Id] then
+			OpnShare.addPet(share, pet.Id)
+		end
 	end
-	data.Marks = allMarks
-	data.Boxes = math.max((data.Boxes or 0) + (boxes or 0), 0)
+	local pet = (data.Loadout or {} :: { [string]: string? }).PetId
+	if pet and not share.Pet then
+		-- Any pet chosen since in another game goes first.
+		OpnShare.choosePet(share, pet, {}, 0)
+	end
+	return share
+end
+
+--[[
+	Adds a change to a save. An item that was saved once is never taken away, and a mark
+	only grows. Returns false and changes nothing for a change that is in there already,
+	because the answer to a save can get lost.
+]]
+function Module.merge(data: Saved, change: Change): boolean
+	if data.LastChange == change.Id then
+		return false
+	end
+	data.LastChange = change.Id
+	local share = Module.getShare(data)
+	share.Net += change.Coins
+	for _, petId in change.Share.Pets do
+		OpnShare.addPet(share, petId)
+	end
+	if (change.Share.PetAt or -1) > (share.PetAt or -1) then
+		share.Pet = change.Share.Pet
+		share.PetAt = change.Share.PetAt
+	end
+	data.Opn = share
+	local owned: { [string]: boolean? } = data.Owned or {}
+	for id in change.Owned do
+		owned[id] = true
+	end
+	data.Owned = owned
+	local marks: { [string]: number? } = data.Marks or {}
+	for id, time in change.Marks do
+		marks[id] = math.max(marks[id] or 0, time :: number)
+	end
+	data.Marks = marks
+	data.Boxes = math.max((data.Boxes or 0) + change.Boxes, 0)
+	data.Loadout = change.Loadout or data.Loadout
+	return true
 end
 
 --[[
@@ -63,7 +117,9 @@ function Module.applyReceipt(data: Saved, receiptId: string, coins: number, boxe
 		table.remove(receipts, 1)
 	end
 	data.Receipts = receipts
-	data.Coins = (data.Coins or 0) + coins
+	local share = Module.getShare(data)
+	OpnShare.earn(share, coins)
+	data.Opn = share
 	data.Boxes = (data.Boxes or 0) + (boxes or 0)
 	return true
 end

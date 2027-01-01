@@ -75,6 +75,19 @@ Whoever changes the game, in code or in Studio, puts it on a branch and opens a 
 closes its issue. Save things built in Studio as files first. `main` always matches staging: never
 publish a place by hand from Studio, since the next merge would overwrite it.
 
+## Shared with the other OPN games
+
+`Systems/Core/OpnSystem/SystemPackage` is a copy from the OPN Hub repo: coins, pets, shop screens,
+prices, and the purchase sound. Never edit it here. Change it in the hub and copy it again.
+
+- **Coins and pets:** `WalletData` keeps this game's share of a player's OPN Coins and pets in
+  `Opn`, which the other games read. Trucks, gear, weapons, boxes, and levels stay in this game.
+- **Spending:** `WalletServerService:PrepareToSpendAsync`, then `Buy` or `Spend`, then `Cheer` for
+  the purchase sound.
+- **Showing the balance:** use `getBalance`, never an attribute of your own.
+- **Pets** are only for looks. They never change speed, falls, coins, or what anybody sees.
+- **Screens:** build shops from `ShopParts`, and open other panels with `ModalPanel`.
+
 ## CI
 
 `.github/workflows` runs the checks above for every place and every place's specs (through Open

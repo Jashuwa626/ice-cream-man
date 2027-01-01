@@ -16,9 +16,6 @@
       "BossModels": {
         "$path": { "optional": "assets/BossModels.rbxm" }
       },
-      "PetModels": {
-        "$path": { "optional": "assets/PetModels.rbxm" }
-      },
       "ToyModels": {
         "$path": { "optional": "assets/ToyModels.rbxm" }
       },
@@ -47,6 +44,7 @@
         "Roll": { "$className": "RemoteEvent" },
         "Equip": { "$className": "RemoteEvent" },
         "Shop": { "$className": "RemoteEvent" },
+        "Purchase": { "$className": "RemoteEvent" },
         "Settings": { "$className": "RemoteEvent" },
         "Wheel": { "$className": "RemoteEvent" },
         "Guide": { "$className": "RemoteEvent" },
@@ -68,6 +66,12 @@
       },
       "Leaderboards": {
         "$className": "Configuration"
+      }
+    },
+    "HttpService": {
+      "$className": "HttpService",
+      "$properties": {
+        "HttpEnabled": true
       }
     },
     "ServerScriptService": {

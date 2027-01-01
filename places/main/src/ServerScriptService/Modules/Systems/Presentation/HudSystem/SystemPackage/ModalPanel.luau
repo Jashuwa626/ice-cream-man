@@ -6,24 +6,26 @@ const TweenService = game:GetService("TweenService")
 const UserInputService = game:GetService("UserInputService")
 
 const HudView = require("./HudView")
+const ShopParts =
+	require("@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/ShopParts")
 
-const PANEL_COLOR = Color3.fromRGB(52, 36, 48)
+-- The colors and lettering of ShopParts, so every panel looks like the shop.
+const PANEL_COLOR = Color3.fromRGB(34, 26, 52)
 const GOLD = Color3.fromRGB(255, 205, 84)
-const PINK = Color3.fromRGB(255, 160, 185)
-const EDGE_COLOR = Color3.fromRGB(236, 206, 214)
+const CLOSE_COLOR = Color3.fromRGB(255, 120, 140)
 const MARGIN = 24
 -- A low screen gets a lower panel rather than a tiny one.
 const LEAST_HEIGHT = 250
 const LOW_MARGIN = 8
 const LEAST_SCALE = 0.4
 const MOST_SCALE = 1.6
-const SHADE = Color3.fromRGB(24, 14, 26)
+const SHADE = Color3.fromRGB(16, 10, 28)
 const SHADE_TRANSPARENCY = 0.55
 const OPEN_INFO = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 -- How far below its place a panel slides in from, as a share of the screen.
 const OPEN_DROP = 0.05
 
-type Open = { Name: string, Gui: ScreenGui }
+type Open = { Name: string, Close: () -> () }
 
 local Module = {}
 
@@ -36,9 +38,10 @@ local function addCorner(parent: GuiObject, radius: number)
 end
 
 function Module.close()
-	if current then
-		current.Gui:Destroy()
-		current = nil
+	local open = current
+	current = nil
+	if open then
+		open.Close()
 	end
 end
 
@@ -49,7 +52,7 @@ function Module.isOpen(name: string?): boolean
 	return current ~= nil and (name == nil or current.Name == name)
 end
 
-local function fitToScreen(gui: ScreenGui, panel: Frame, size: Vector2)
+local function fitToScreen(gui: ScreenGui, panel: Frame, size: Vector2, isWhole: boolean)
 	local scale = Instance.new("UIScale")
 	scale.Parent = panel
 	local function refresh()
@@ -57,7 +60,9 @@ local function fitToScreen(gui: ScreenGui, panel: Frame, size: Vector2)
 		local across = space.X / (size.X + MARGIN)
 		local fit = math.min(across, space.Y / (size.Y + MARGIN))
 		local height = size.Y
-		if fit < 1 and across > fit then
+		if isWhole then
+			fit = math.min(across, (space.Y - LOW_MARGIN) / size.Y)
+		elseif fit < 1 and across > fit then
 			local lowest = (space.Y - LOW_MARGIN) / LEAST_HEIGHT
 			fit = math.min(across, 1, lowest)
 			height = math.min((space.Y - LOW_MARGIN) / fit, size.Y)
@@ -91,9 +96,15 @@ end
 --[[
 	Opens a panel in the middle of the screen in place of any other one, and
 	returns it. It closes with its X, a tap beside it, or B on a gamepad. On a low screen it is
-	shorter than asked, so whatever is inside should scroll or stretch.
+	shorter than asked, so whatever is inside should scroll or stretch. What can do
+	neither asks for IsWhole, which makes all of it smaller instead.
 ]]
-function Module.open(name: string, title: string, size: Vector2): Frame
+function Module.open(
+	name: string,
+	title: string,
+	size: Vector2,
+	options: { IsWhole: boolean? }?
+): Frame
 	-- Going from one panel to another only changes what is inside.
 	local isFirst = current == nil
 	Module.close()
@@ -114,7 +125,7 @@ function Module.open(name: string, title: string, size: Vector2): Frame
 	panel.BorderSizePixel = 0
 	addCorner(panel, 20)
 	local edge = Instance.new("UIStroke")
-	edge.Color = EDGE_COLOR
+	edge.Color = GOLD
 	edge.Thickness = 3
 	edge.Parent = panel
 	panel.Parent = gui
@@ -122,7 +133,7 @@ function Module.open(name: string, title: string, size: Vector2): Frame
 	local heading = Instance.new("TextLabel")
 	heading.Name = "Title"
 	heading.BackgroundTransparency = 1
-	heading.Font = Enum.Font.FredokaOne
+	heading.Font = Enum.Font.PermanentMarker
 	heading.Text = title
 	heading.TextSize = 28
 	heading.TextColor3 = GOLD
@@ -134,16 +145,16 @@ function Module.open(name: string, title: string, size: Vector2): Frame
 	local exit = Instance.new("TextButton")
 	exit.Name = "Close"
 	exit.Text = "X"
-	exit.Font = Enum.Font.FredokaOne
+	exit.Font = Enum.Font.PermanentMarker
 	exit.TextSize = 24
 	exit.TextColor3 = PANEL_COLOR
-	exit.BackgroundColor3 = PINK
+	exit.BackgroundColor3 = CLOSE_COLOR
 	exit.BorderSizePixel = 0
 	exit.AnchorPoint = Vector2.new(1, 0)
 	exit.Position = UDim2.new(1, -12, 0, 8)
 	exit.Size = UDim2.fromOffset(52, 46)
 	addCorner(exit, 12)
-	HudView.addRim(exit, PINK, 12)
+	HudView.addRim(exit, CLOSE_COLOR, 12)
 	exit.Activated:Connect(Module.close)
 	exit.Parent = panel
 
@@ -155,7 +166,7 @@ function Module.open(name: string, title: string, size: Vector2): Frame
 	gui.Destroying:Connect(function()
 		connection:Disconnect()
 	end)
-	fitToScreen(gui, panel, size)
+	fitToScreen(gui, panel, size, options ~= nil and options.IsWhole == true)
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	if isFirst and not GuiService.ReducedMotionEnabled then
 		panel.Position = UDim2.fromScale(0.5, 0.5 + OPEN_DROP)
@@ -167,8 +178,30 @@ function Module.open(name: string, title: string, size: Vector2): Frame
 	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 		GuiService.SelectedObject = exit
 	end
-	current = { Name = name, Gui = gui }
+	current = {
+		Name = name,
+		Close = function()
+			gui:Destroy()
+		end,
+	}
 	return panel
+end
+
+--[[
+	Opens a shop screen of the OPN kind in place of any other panel.
+]]
+function Module.openShop(name: string, title: string): ShopParts.Screen
+	Module.close()
+	local open: Open
+	local screen = ShopParts.open(title, function()
+		if current == open then
+			current = nil
+		end
+	end)
+	screen.Gui.Name = name
+	open = { Name = name, Close = screen.Close }
+	current = open
+	return screen
 end
 
 return Module

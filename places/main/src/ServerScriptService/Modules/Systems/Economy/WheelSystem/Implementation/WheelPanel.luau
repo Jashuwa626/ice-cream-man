@@ -26,7 +26,7 @@ const BULB_REACH = 146
 const BULB_SIZE = 11
 const CHASE_SPEED = 3 -- lights per second, and faster while it spins
 const SPIN_CHASE_SPEED = 14
-const PLUM = Color3.fromRGB(52, 36, 48)
+const PLUM = Color3.fromRGB(34, 26, 52)
 const CREAM = Color3.fromRGB(255, 250, 240)
 const GOLD = Color3.fromRGB(255, 205, 84)
 const GREEN = Color3.fromRGB(150, 240, 150)
@@ -249,10 +249,11 @@ end
 	Opens the wheel and returns its panel.
 ]]
 function Module.open(): Frame
-	local panel = ModalPanel.open("Wheel", "Lucky wheel", PANEL_SIZE)
+	local panel = ModalPanel.open("Wheel", "Lucky wheel", PANEL_SIZE, { IsWhole = true })
 	local wheel = buildWheel(panel)
 	local result = addText(panel, 32, 84, 76)
 	result.Name = "Result"
+	result.Font = Enum.Font.PermanentMarker
 	result.TextColor3 = GOLD
 	result.Text = "Free coins!"
 	local spin = HudView.createButton({
@@ -262,7 +263,8 @@ function Module.open(): Frame
 		Color = GOLD,
 	}, panel)
 	spin.Position = UDim2.fromOffset(358, 172)
-	spin.TextSize = 28
+	spin.Font = Enum.Font.PermanentMarker
+	spin.TextSize = 30
 	spin.Visible = true
 	local hint = addText(panel, 17, 262, 50)
 	hint.Name = "Hint"

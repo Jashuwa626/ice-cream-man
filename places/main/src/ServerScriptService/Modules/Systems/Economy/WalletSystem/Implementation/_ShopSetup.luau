@@ -4,6 +4,9 @@ const Players = game:GetService("Players")
 const PolicyService = game:GetService("PolicyService")
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+const BoxRules = require(
+	"@game/ServerScriptService/Modules/Systems/Economy/MysteryBoxSystem/SystemPackage/BoxRules"
+)
 const FreeBoxRules = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/MysteryBoxSystem/SystemPackage/FreeBoxRules"
 )
@@ -60,13 +63,21 @@ local function takeFreeBox(player: Player)
 	WalletServerService:Save(player)
 end
 
+local function payBox(player: Player)
+	if player:GetAttribute("CanBuyBoxes") == true then
+		ShopServerService:BuyProduct(player, BoxRules.ProductId)
+	end
+end
+
 local function onShopAction(player: Player, action: unknown, id: unknown)
 	local activity = player:GetAttribute("Activity")
 	if activity ~= "Hub" and activity ~= "Queued" then
 		return
 	end
 	if action == "BuyBox" then
-		MysteryBoxServerService:Buy(player)
+		MysteryBoxServerService:BuyAsync(player)
+	elseif action == "PayBox" then
+		payBox(player)
 	elseif action == "FreeBox" then
 		takeFreeBox(player)
 	elseif action == "OpenBox" then
@@ -74,7 +85,7 @@ local function onShopAction(player: Player, action: unknown, id: unknown)
 	elseif typeof(id) ~= "string" then
 		return
 	elseif action == "Coins" then
-		ShopServerService:BuyWithCoins(player, id)
+		ShopServerService:BuyWithCoinsAsync(player, id)
 	elseif action == "Robux" then
 		ShopServerService:BuyWithRobux(player, id)
 	elseif action == "Pack" then
@@ -105,6 +116,8 @@ local function registerItems()
 				if item.Kind == "Move" then
 					-- A move is always on once it is owned.
 					WalletServerService:Tell(player, item.Perk)
+				elseif item.Kind == "Pet" then
+					WalletServerService:TogglePet(player, item.Id)
 				else
 					LoadoutServerService:Toggle(player, item)
 				end

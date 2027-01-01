@@ -28,7 +28,10 @@ end
 	Raises an item one level, if it has the games and its owner has the coins.
 	Ownership is the caller's to check.
 ]]
-function Module:LevelUp(player: Player, itemId: string): boolean
+function Module:LevelUpAsync(player: Player, itemId: string): boolean
+	if not WalletServerService:PrepareToSpendAsync(player) then
+		return false
+	end
 	local gamesMark, levelMark = ItemLevelRules.getMarkNames(itemId)
 	local level = Module:GetLevel(player, itemId)
 	local step = ItemLevelRules.getNextStep(level)
@@ -41,6 +44,7 @@ function Module:LevelUp(player: Player, itemId: string): boolean
 	end
 	WalletServerService:SetMark(player, levelMark, level)
 	WalletServerService:Save(player)
+	WalletServerService:Cheer(player)
 	return true
 end
 

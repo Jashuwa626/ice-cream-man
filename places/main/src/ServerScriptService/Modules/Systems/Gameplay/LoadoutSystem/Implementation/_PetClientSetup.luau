@@ -7,8 +7,11 @@ const HubLayout =
 const BurstClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/EffectsSystem/SystemPackage/BurstClientService"
 )
-const PetClientService = require("../SystemPackage/PetClientService")
-const PetTemperament = require("../SystemPackage/PetTemperament")
+const PetClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/PetClientService"
+)
+const PetTemperament =
+	require("@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/PetTemperament")
 const playSound = require("@game/ServerScriptService/Modules/Utilities/playSound")
 
 -- Each pet sounds like what it is. One with two sounds picks between them.
@@ -38,10 +41,23 @@ const SLEEPY = Color3.fromRGB(190, 220, 255)
 const LINE_HEIGHT = 4.2
 const SPOKEN = Color3.fromRGB(255, 250, 240)
 const ALARMED = Color3.fromRGB(255, 214, 90)
+-- How close and how fast the truck has to be to scare a pet.
+const SCARE_RANGE = 60
+const SCARE_SPEED = 25
 
 local Module = {}
 
+local function isTruckComing(root: BasePart): boolean
+	local truck = workspace:FindFirstChild("Truck")
+	local chassis = truck and truck:FindFirstChild("Chassis")
+	return chassis ~= nil
+		and chassis:IsA("BasePart")
+		and (chassis.Position - root.Position).Magnitude < SCARE_RANGE
+		and chassis.AssemblyLinearVelocity.Magnitude > SCARE_SPEED
+end
+
 function Module:Start()
+	PetClientService:SetScare(isTruckComing)
 	PetClientService:OnVoice(function(event)
 		local above = event.Position + Vector3.yAxis * 2
 		if event.Mood == "Nap" then

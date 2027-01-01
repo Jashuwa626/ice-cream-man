@@ -47,11 +47,6 @@ local function onChildAdded(child: Instance)
 	end
 end
 
-local function isVanished(character: Instance): boolean
-	local vanishedUntil = character:GetAttribute("VanishedUntil")
-	return typeof(vanishedUntil) == "number" and vanishedUntil > workspace:GetServerTimeNow()
-end
-
 local function getActors(): { Instance }
 	local actors: { Instance } = {}
 	for _, child in workspace:GetChildren() do
@@ -59,7 +54,7 @@ local function getActors(): { Instance }
 			continue
 		end
 		local isCharacter = child:IsA("Model") and child:FindFirstChildOfClass("Humanoid") ~= nil
-		if ACTORS[child.Name] or isCharacter and not isVanished(child) then
+		if ACTORS[child.Name] or isCharacter then
 			table.insert(actors, child)
 		elseif child.Name == "Parade" then
 			for _, marcher in child:GetChildren() do

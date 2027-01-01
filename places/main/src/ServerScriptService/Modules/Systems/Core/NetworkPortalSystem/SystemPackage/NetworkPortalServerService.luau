@@ -106,6 +106,9 @@ local function build(ground: CFrame): (Model, BasePart)
 	return model, portal
 end
 
+-- What has to be done before a player goes, such as saving.
+local prepareAsync: ((player: Player) -> ())? = nil
+
 local function onTripFailed(player: Player)
 	if not travellers[player] then
 		return
@@ -125,6 +128,9 @@ local function onTripFailed(player: Player)
 end
 
 local function travelAsync(player: Player, placeId: number)
+	if prepareAsync then
+		prepareAsync(player)
+	end
 	if RunService:IsStudio() then
 		-- Studio can't teleport, so a test shows the trip and comes back.
 		task.wait(STUDIO_TRIP_SECONDS)
@@ -142,6 +148,13 @@ local function travelAsync(player: Player, placeId: number)
 end
 
 local Module = {}
+
+--[[
+	Sets what runs before every trip. The trip waits for it.
+]]
+function Module:SetBeforeTrip(newPrepareAsync: (player: Player) -> ())
+	prepareAsync = newPrepareAsync
+end
 
 --[[
 	Takes a player to the hub from wherever they are.

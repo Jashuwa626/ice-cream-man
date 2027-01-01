@@ -12,23 +12,23 @@ const StartingLoadout = require(
 type Case = { name: string, savedId: string?, id: string? }
 
 const CASES: { Case } = {
-	{ name = "a new player", savedId = nil, id = "Sprinkles" },
-	{ name = "somebody with a pet they own", savedId = "Boingo", id = "Boingo" },
-	{ name = "somebody whose pet is not theirs", savedId = "Toasty", id = "Sprinkles" },
+	{ name = "a new player", savedId = nil, id = "FizzZapper" },
+	{ name = "somebody with a gadget they own", savedId = "Squeakinator", id = "Squeakinator" },
+	{ name = "somebody whose gadget is not theirs", savedId = "PlungerBlaster", id = "FizzZapper" },
 	{
-		name = "somebody with a gadget where the pet goes",
-		savedId = "FizzZapper",
-		id = "Sprinkles",
+		name = "somebody with a weapon where the gadget goes",
+		savedId = "ThunderBow",
+		id = "FizzZapper",
 	},
-	{ name = "somebody who wants no pet", savedId = "", id = nil },
+	{ name = "somebody who wants no gadget", savedId = "", id = nil },
 }
 
 describe("StartingLoadout", function()
-	it.each(CASES)("picks the pet of $name", function(case: any)
-		local pet = StartingLoadout.pick("Pet", case.savedId, function(id)
-			return id == "Boingo"
+	it.each(CASES)("picks the gadget of $name", function(case: any)
+		local gadget = StartingLoadout.pick("Gadget", case.savedId, function(id)
+			return id == "Squeakinator" or id == "ThunderBow"
 		end)
 
-		expect(if pet then pet.Id else nil).toBe(case.id)
+		expect(if gadget then gadget.Id else nil).toBe(case.id)
 	end)
 end)

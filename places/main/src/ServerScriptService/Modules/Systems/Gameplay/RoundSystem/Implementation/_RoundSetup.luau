@@ -98,9 +98,9 @@ const KNOCKOUT_VIEW_SECONDS = 3.4
 -- A returning runner looks around before the truck can hurt them again.
 const RETURN_SAFE_SECONDS = 3
 const LEFT_CHECK_SECONDS = 1
--- What a player has on, which a new connection starts without.
+-- What a player has on, which a new connection starts without. Their pet comes with
+-- their save.
 const WORN_ATTRIBUTES = {
-	"PetId",
 	"GadgetId",
 	"MoveId",
 	"SuitId",

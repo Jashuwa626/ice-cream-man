@@ -1,5 +1,7 @@
 --!strict
 
+const Players = game:GetService("Players")
+
 const BoxPrizes = require("./BoxPrizes")
 const BoxRules = require("../SystemPackage/BoxRules")
 const LoadoutCatalog = require(
@@ -7,7 +9,7 @@ const LoadoutCatalog = require(
 )
 const ModelPicture = require("@game/ServerScriptService/Modules/Utilities/ModelPicture")
 const PetModelBuilder = require(
-	"@game/ServerScriptService/Modules/Systems/Gameplay/LoadoutSystem/SystemPackage/PetModelBuilder"
+	"@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/PetModelBuilder"
 )
 const SuitBuilder = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/LoadoutSystem/SystemPackage/SuitBuilder"
@@ -22,13 +24,68 @@ const WeaponModelBuilder = require(
 type Item = LoadoutCatalog.Item
 
 const FREE_COLOR = Color3.fromRGB(226, 214, 200)
-const CARD_COLOR = Color3.fromRGB(70, 52, 72)
 const CREAM = Color3.fromRGB(255, 250, 240)
 const VIEW_DIRECTION = Vector3.new(-0.45, 0.32, -1).Unit
+const SUIT_ARM_SPREAD = 0.9 -- studs
+const SUIT_ARM_LEAN = math.rad(35)
 
 local Module = {}
 
-local function buildModel(item: Item): Model?
+-- Joints do not move in a view, so the arms go beside the big belly by hand.
+local function spreadArms(character: Model, torso: BasePart)
+	for _, side in { "Left", "Right" } do
+		local out = if side == "Left" then -1 else 1
+		local upper = character:FindFirstChild(side .. "UpperArm")
+		if not upper or not upper:IsA("BasePart") then
+			continue
+		end
+		local shoulder = torso.CFrame:PointToObjectSpace(upper.Position)
+			+ Vector3.yAxis * upper.Size.Y / 2
+		local move = torso.CFrame
+			* CFrame.new(shoulder + Vector3.xAxis * out * SUIT_ARM_SPREAD)
+			* CFrame.Angles(0, 0, out * SUIT_ARM_LEAN)
+			* CFrame.new(-shoulder)
+			* torso.CFrame:Inverse()
+		for _, name in { "UpperArm", "LowerArm", "Hand" } do
+			local limb = character:FindFirstChild(side .. name)
+			if limb and limb:IsA("BasePart") then
+				limb.CFrame = move * limb.CFrame
+			end
+		end
+	end
+end
+
+-- The player's own character in the suit, or a plain figure while there is none.
+local function buildSuit(): Model
+	local character = Players.LocalPlayer.Character
+	if not character or not character:FindFirstChild("UpperTorso") then
+		return SuitBuilder.buildDisplay()
+	end
+	character.Archivable = true
+	local copy = character:Clone()
+	-- Only the player, without the pet, tools and toys they have with them.
+	for _, child in copy:GetChildren() do
+		if child:IsA("Model") or child:IsA("Folder") or child:IsA("Tool") then
+			child:Destroy()
+		end
+	end
+	for _, descendant in copy:GetDescendants() do
+		if descendant:IsA("LuaSourceContainer") or descendant:IsA("Sound") then
+			descendant:Destroy()
+		end
+	end
+	local torso = copy:FindFirstChild("UpperTorso")
+	if torso and torso:IsA("BasePart") then
+		spreadArms(copy, torso)
+	end
+	SuitBuilder.wear(copy)
+	return copy
+end
+
+--[[
+	Builds an item to show in a view, or nil for one that has not loaded yet.
+]]
+function Module.buildModel(item: Item): Model?
 	if item.Kind == "Pet" then
 		local pet = PetModelBuilder.build(item.Id)
 		if not pet then
@@ -41,7 +98,7 @@ local function buildModel(item: Item): Model?
 	elseif item.Kind == "Gadget" then
 		return ToyBuilder.buildDisplay(item.Id)
 	elseif item.Kind == "Suit" then
-		return SuitBuilder.buildDisplay()
+		return buildSuit()
 	elseif item.Kind == "Weapon" then
 		return WeaponModelBuilder.buildDisplay(item.Id)
 	end
@@ -130,7 +187,7 @@ end
 	Draws an item in 3D. Returns the view for the caller to place.
 ]]
 function Module.addPicture(item: Item, parent: Instance): ViewportFrame
-	local model = buildModel(item)
+	local model = Module.buildModel(item)
 	if not model then
 		local empty = Instance.new("ViewportFrame")
 		empty.Name = "Picture"
@@ -141,40 +198,6 @@ function Module.addPicture(item: Item, parent: Instance): ViewportFrame
 	-- Displays of gadgets lie along Z, and look best from the side.
 	local direction = if item.Kind == "Gadget" then ToyBuilder.BestView else VIEW_DIRECTION
 	return ModelPicture.add(model, direction, 1.08, parent)
-end
-
---[[
-	Builds a card with a picture, a name, and a stripe in the rarity's color.
-]]
-function Module.build(item: Item, line: string, parent: Instance): TextButton
-	local color = Module.getColor(item)
-	local card = Instance.new("TextButton")
-	card.Name = item.Id
-	card.Text = ""
-	card.AutoButtonColor = true
-	card.BorderSizePixel = 0
-	card.BackgroundColor3 = CARD_COLOR:Lerp(color, 0.28)
-	card.ClipsDescendants = true
-	Module.addCorner(card, 12)
-	local stripe = Instance.new("Frame")
-	stripe.Name = "Stripe"
-	stripe.BorderSizePixel = 0
-	stripe.BackgroundColor3 = color
-	stripe.Size = UDim2.new(1, 0, 0, 6)
-	stripe.Position = UDim2.new(0, 0, 1, -6)
-	stripe.Parent = card
-	local picture = Module.addPicture(item, card)
-	picture.Size = UDim2.new(1, -8, 1, -56)
-	picture.Position = UDim2.fromOffset(4, 4)
-	local name =
-		Module.addText(card, item.Name, 16, UDim2.new(0, 4, 1, -52), UDim2.new(1, -8, 0, 20))
-	name.TextTruncate = Enum.TextTruncate.AtEnd
-	name.TextWrapped = false
-	local detail =
-		Module.addText(card, line, 14, UDim2.new(0, 4, 1, -30), UDim2.new(1, -8, 0, 20), color)
-	detail.Name = "Detail"
-	card.Parent = parent
-	return card
 end
 
 return Module

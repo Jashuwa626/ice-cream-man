@@ -15,10 +15,10 @@ type Quest = QuestRules.Quest
 
 const PANEL_SIZE = Vector2.new(560, 400)
 const ROW_HEIGHT = 74
-const ROW_COLOR = Color3.fromRGB(78, 58, 76)
-const TRACK_COLOR = Color3.fromRGB(44, 30, 42)
+const ROW_COLOR = Color3.fromRGB(56, 44, 82)
+const TRACK_COLOR = Color3.fromRGB(22, 17, 36)
 const CREAM = Color3.fromRGB(255, 250, 240)
-const PLUM = Color3.fromRGB(52, 36, 48)
+const PLUM = Color3.fromRGB(34, 26, 52)
 const GOLD = Color3.fromRGB(255, 205, 84)
 const MINT = Color3.fromRGB(146, 219, 205)
 const GREEN = Color3.fromRGB(150, 240, 150)

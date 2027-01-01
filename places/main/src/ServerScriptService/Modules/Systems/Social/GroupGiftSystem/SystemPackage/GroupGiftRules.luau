@@ -5,7 +5,7 @@ local Module = {}
 Module.GroupId = 15933965
 -- What the mark holds is when the gift was taken, so nobody gets it twice.
 Module.Mark = "GroupGift"
-Module.Coins = 500
+Module.Coins = 50
 -- The gift has the first of these the player does not have yet.
 Module.Pets = { "Scoopy", "Oatie", "Smudge", "Sudsy" }
 

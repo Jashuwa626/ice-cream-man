@@ -108,7 +108,6 @@ type Hud = {
 	Fire: TextButton,
 	RunnerUltimate: TextButton,
 	DriverUltimate: TextButton,
-	Vanish: TextButton,
 	Water: Frame,
 	WaterNeedle: Frame,
 	News: TextLabel,
@@ -224,7 +223,6 @@ local function build(): Hud
 		Fire = createSideButton("Fire", "", GOLD, 6),
 		RunnerUltimate = createSideButton("RunnerUltimate", "", PINK, 3),
 		DriverUltimate = createSideButton("DriverUltimate", "", PINK, 1),
-		Vanish = createSideButton("Vanish", "", MINT, 4),
 		Water = water,
 		WaterNeedle = waterNeedle,
 		News = news,
@@ -343,9 +341,6 @@ local function connect(hud: Hud)
 	end)
 	hud.RunnerUltimate.Activated:Connect(function()
 		RunnerClientService:Act("Ultimate")
-	end)
-	hud.Vanish.Activated:Connect(function()
-		RunnerClientService:Act("Vanish")
 	end)
 	hud.WeaponHeavy.Activated:Connect(function()
 		RunnerClientService:Act("WeaponHeavy")
@@ -594,21 +589,6 @@ local function showCooldown(button: TextButton, name: string, source: Instance, 
 	button.BackgroundTransparency = if wait > 0 then 0.5 else 0
 end
 
-local function updateVanish(hud: Hud, character: Model?, isLive: boolean)
-	local canVanish = isLive and character ~= nil and character:GetAttribute("VanishReadyAt") ~= nil
-	hud.Vanish.Visible = canVanish
-	if not character or not canVanish then
-		return
-	end
-	local hiddenSeconds = getSecondsLeft(character, "VanishedUntil")
-	if hiddenSeconds > 0 then
-		hud.Vanish.Text = `Hidden!\n{hiddenSeconds}`
-		hud.Vanish.BackgroundTransparency = 0
-	else
-		showCooldown(hud.Vanish, "Vanish", character, { Attribute = "VanishReadyAt", Key = "C" })
-	end
-end
-
 local function updateUltimate(
 	button: TextButton,
 	skill: SkillCatalog.Skill?,
@@ -799,7 +779,6 @@ local function update(hud: Hud, deltaTime: number)
 	local ultimate = if isRunner and phase == "Live" then getUltimate("Runner") else nil
 	updateUltimate(hud.RunnerUltimate, ultimate, character, "V")
 	updateWeapon(hud, if isRunner then character else nil)
-	updateVanish(hud, character, isRunner and phase == "Live")
 	updateRoll(hud, isRunner or isInTown)
 
 	hud.Status.Visible = isPlaying

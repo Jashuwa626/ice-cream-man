@@ -1,7 +1,6 @@
 --!strict
 
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
-const RunService = game:GetService("RunService")
 
 const HillFooting = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillFooting"
@@ -19,13 +18,6 @@ const RunnerServerService = require(
 const ToyBuilder = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/ToyBuilder"
 )
-const VehicleServerService = require(
-	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleServerService"
-)
-const WalletServerService = require(
-	"@game/ServerScriptService/Modules/Systems/Economy/WalletSystem/SystemPackage/WalletServerService"
-)
-
 type Runner = RunnerServerService.Runner
 
 const GRAPPLE_SHOTS = 3
@@ -40,15 +32,6 @@ const FAINTEST = 0.5 -- a wall more see-through than this looks like thin air
 const GRAPPLE_COOLDOWN = 1.2
 const SQUEAKINATOR_HITS = 2
 const ZAPPER_SHOTS = 2
-
-const VANISH_PET = "BooBubble"
-const VANISH_SECONDS = 5
-const VANISH_COOLDOWN = 20
--- Studs between a runner and the truck's body where hiding stops working.
-const SPOTTED_RANGE = 20
--- How close and how fast the truck has to come before a bot vanishes.
-const BOT_VANISH_RANGE = 48
-const BOT_VANISH_APPROACH_SPEED = 25
 
 local Module = {}
 
@@ -103,62 +86,8 @@ local function grapple(player: Player, point: unknown, isStuck: unknown)
 	ReplicatedStorage.Remotes.RunnerGrapple:FireAllClients(runner.Character, target, landing)
 end
 
-local function isSpotted(runner: Runner, chassis: Part): boolean
-	local position = runner.Root.Position
-	return (chassis:GetClosestPointOnSurface(position) - position).Magnitude <= SPOTTED_RANGE
-end
-
-local function vanish(runner: Runner)
-	local pet = LoadoutServerService:GetPet(runner.Player or runner.Character)
-	local now = workspace:GetServerTimeNow()
-	if
-		not pet
-		or pet.Id ~= VANISH_PET
-		or now < runner.VanishReadyAt
-		or runner.Root.Anchored
-		or ReplicatedStorage.RoundState:GetAttribute("Phase") ~= "Live"
-	then
-		return
-	end
-	local chassis = VehicleServerService:GetChassis()
-	if chassis and isSpotted(runner, chassis) then
-		-- It would end at once, so it does not use up the wait.
-		if runner.Player then
-			WalletServerService:Tell(runner.Player, "The truck is too close to hide!")
-		end
-		return
-	end
-	RunnerServerService:SetVanishReadyAt(runner, now + VANISH_COOLDOWN)
-	runner.Character:SetAttribute("VanishedUntil", now + VANISH_SECONDS)
-	ReplicatedStorage.Remotes.Effect:FireAllClients("Vanish", runner.Root.Position)
-end
-
-local function revealNearTruck(runner: Runner, chassis: Part)
-	local vanishedUntil = runner.Character:GetAttribute("VanishedUntil")
-	local now = workspace:GetServerTimeNow()
-	if typeof(vanishedUntil) == "number" and vanishedUntil > now and isSpotted(runner, chassis) then
-		runner.Character:SetAttribute("VanishedUntil", now)
-		ReplicatedStorage.Remotes.Effect:FireAllClients("Vanish", runner.Root.Position)
-	end
-end
-
-local function vanishBotNearTruck(bot: Runner, chassis: BasePart)
-	local offset = bot.Root.Position - chassis.Position
-	local approach = chassis.AssemblyLinearVelocity:Dot(offset.Unit)
-	if offset.Magnitude <= BOT_VANISH_RANGE and approach >= BOT_VANISH_APPROACH_SPEED then
-		vanish(bot)
-	end
-end
-
 local function equip(runner: Runner)
 	local player = runner.Player
-	local pet = LoadoutServerService:GetPet(player or runner.Character)
-	if pet then
-		RunnerServerService:SetPerks(runner, pet.SpeedShare or 1, pet.StunShare or 1)
-		if pet.Id == VANISH_PET then
-			RunnerServerService:SetVanishReadyAt(runner, runner.VanishReadyAt)
-		end
-	end
 	if not player then
 		return
 	end
@@ -186,19 +115,6 @@ function Module:Init()
 		lastGrappleAt[runner] = nil
 	end)
 	ReplicatedStorage.Remotes.GrappleShot.OnServerEvent:Connect(grapple)
-	RunnerServerService:RegisterAction("Vanish", vanish)
-	RunService.Heartbeat:Connect(function()
-		local chassis = VehicleServerService:GetChassis()
-		if not chassis then
-			return
-		end
-		for _, runner in RunnerServerService:GetAlive() do
-			revealNearTruck(runner, chassis)
-			if not runner.Player then
-				vanishBotNearTruck(runner, chassis)
-			end
-		end
-	end)
 end
 
 return Module

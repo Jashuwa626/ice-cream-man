@@ -6,13 +6,14 @@ export type Step = { Games: number, Coins: number }
 
 -- What it takes to get from each level to the next.
 const STEPS: { Step } = {
-	{ Games = 2, Coins = 300 },
-	{ Games = 5, Coins = 800 },
-	{ Games = 9, Coins = 1500 },
-	{ Games = 15, Coins = 2500 },
+	{ Games = 2, Coins = 30 },
+	{ Games = 5, Coins = 80 },
+	{ Games = 9, Coins = 150 },
+	{ Games = 15, Coins = 250 },
 }
 const COIN_SHARE = 0.05 -- more coins in a game for each level past the first
-const KINDS = { Pet = true, Gadget = true, Truck = true }
+-- Pets are only for looks, so they have no levels.
+const KINDS = { Gadget = true, Truck = true }
 
 local Module = {}
 

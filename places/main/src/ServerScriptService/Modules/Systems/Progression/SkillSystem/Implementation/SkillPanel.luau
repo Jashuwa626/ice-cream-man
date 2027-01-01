@@ -21,8 +21,8 @@ type Node = {
 }
 
 const PANEL_SIZE = Vector2.new(720, 400)
-const PANEL_COLOR = Color3.fromRGB(52, 36, 48)
-const CARD_COLOR = Color3.fromRGB(78, 58, 78)
+const PANEL_COLOR = Color3.fromRGB(34, 26, 52)
+const CARD_COLOR = Color3.fromRGB(56, 44, 82)
 const LOCKED_COLOR = Color3.fromRGB(92, 82, 96)
 const CREAM = Color3.fromRGB(255, 250, 240)
 const FAINT = Color3.fromRGB(212, 200, 212)
