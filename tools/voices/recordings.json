@@ -1,1 +1,99 @@
-{}
+{
+  "volcano": {
+    "id": "rbxassetid://131986078520252",
+    "lines": {
+      "volcano-opening": [
+        0.25,
+        4.176
+      ],
+      "volcano-signature": [
+        4.426,
+        7.653
+      ],
+      "volcano-hurt-1": [
+        7.903,
+        10.628
+      ],
+      "volcano-hurt-2": [
+        10.878,
+        13.418
+      ],
+      "volcano-hurt-3": [
+        13.668,
+        17.651
+      ],
+      "volcano-defeat": [
+        17.901,
+        21.767
+      ],
+      "volcano-laugh": [
+        22.017,
+        24.686
+      ],
+      "volcano-yell": [
+        24.936,
+        27.681
+      ],
+      "volcano-win": [
+        27.931,
+        31.61
+      ],
+      "volcano-down-1": [
+        31.86,
+        34.246
+      ],
+      "volcano-down-2": [
+        34.496,
+        37.263
+      ],
+      "volcano-cones-1": [
+        37.513,
+        41.393
+      ],
+      "volcano-cones-2": [
+        41.643,
+        43.736
+      ],
+      "volcano-slam-1": [
+        43.986,
+        46.742
+      ],
+      "volcano-slam-2": [
+        46.992,
+        49.236
+      ],
+      "volcano-spray-1": [
+        49.486,
+        52.343
+      ],
+      "volcano-spray-2": [
+        52.593,
+        54.422
+      ],
+      "volcano-taunt-1": [
+        54.672,
+        58.166
+      ],
+      "volcano-taunt-2": [
+        58.416,
+        62.001
+      ],
+      "volcano-taunt-3": [
+        62.251,
+        65.235
+      ],
+      "volcano-taunt-4": [
+        65.485,
+        68.879
+      ],
+      "volcano-taunt-5": [
+        69.129,
+        73.83
+      ],
+      "volcano-taunt-6": [
+        74.08,
+        77.745
+      ]
+    }
+  }
+}
