@@ -72,6 +72,8 @@ local actedHandlers: { (action: Action, direction: Vector3) -> () } = {}
 local lastRunner: Humanoid? = nil
 local holdHandlers: { [Action]: ((isHeld: boolean) -> ())? } = {}
 local heldAction: Action? = nil
+-- An attack that goes off when its button is let go, and aims until then.
+local aimedAction: Action? = nil
 local getAssistedAim: (action: Action, root: BasePart) -> Vector3? = function(_action, _root)
 	return nil
 end
@@ -146,6 +148,7 @@ local function updateItems()
 	local character = player.Character
 	if not character or not getRunnerHumanoid() then
 		selected = nil
+		aimedAction = nil
 		table.clear(lastCounts)
 		return
 	end
@@ -281,6 +284,44 @@ function Module:Act(action: Action)
 			handler(action, direction)
 		end
 	end
+end
+
+--[[
+	Returns the way the player aims on their own, without any help.
+]]
+function Module:GetOwnAim(): Vector3?
+	local camera = workspace.CurrentCamera
+	local humanoid = getRunnerHumanoid()
+	local root = humanoid and humanoid.RootPart
+	return if camera and root then getAim(root, camera) else nil
+end
+
+--[[
+	Aims an attack for as long as its button is held. ReleaseAim lets it go.
+]]
+function Module:HoldAim(action: Action)
+	if getRunnerHumanoid() then
+		aimedAction = action
+	end
+end
+
+function Module:CancelAim()
+	aimedAction = nil
+end
+
+function Module:ReleaseAim()
+	local action = aimedAction
+	aimedAction = nil
+	if action then
+		Module:Act(action :: Action)
+	end
+end
+
+--[[
+	Returns the action the player is aiming right now.
+]]
+function Module:GetAimedAction(): Action?
+	return aimedAction or Module:GetMainAction()
 end
 
 --[[

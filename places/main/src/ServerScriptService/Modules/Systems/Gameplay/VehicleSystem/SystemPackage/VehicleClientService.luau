@@ -8,6 +8,9 @@ const UserInputService = game:GetService("UserInputService")
 
 const HoseClientService = require("./HoseClientService")
 const HoseRules = require("./HoseRules")
+const TouchMoveClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Core/TouchMoveSystem/SystemPackage/TouchMoveClientService"
+)
 const TruckOrbit = require("./TruckOrbit")
 const TruckSongCatalog = require("./TruckSongCatalog")
 const VehicleCatalog = require("./VehicleCatalog")
@@ -62,6 +65,9 @@ end
 
 local function readInput(): VehicleDriveModel.DriveInput
 	local move = if controls then controls:GetMoveVector() :: Vector3 else Vector3.zero
+	if TouchMoveClientService:IsShown() then
+		move = TouchMoveClientService:GetMoveVector()
+	end
 	local throttle = -move.Z
 	local isDrifting = isDriftButtonHeld
 		or UserInputService:IsKeyDown(Enum.KeyCode.Space)

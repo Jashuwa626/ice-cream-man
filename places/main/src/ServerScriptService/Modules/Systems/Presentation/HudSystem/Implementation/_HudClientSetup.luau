@@ -6,9 +6,12 @@ const RunService = game:GetService("RunService")
 const StarterGui = game:GetService("StarterGui")
 const UserInputService = game:GetService("UserInputService")
 
+const ActionIcons = require("../SystemPackage/ActionIcons")
 const Hotbar = require("./_Hotbar")
 const HudView = require("../SystemPackage/HudView")
 const ModalPanel = require("../SystemPackage/ModalPanel")
+const RoundButton = require("../SystemPackage/RoundButton")
+const TouchButtons = require("./_TouchButtons")
 const VitalsView = require("../SystemPackage/VitalsView")
 const BossBarView = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/BossSystem/SystemPackage/BossBarView"
@@ -25,11 +28,20 @@ const RollClientService = require(
 const RunnerClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/RunnerClientService"
 )
+const RunnerItems = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/RunnerItems"
+)
 const KnockoutClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/KnockoutClientService"
 )
 const SkillCatalog = require(
 	"@game/ServerScriptService/Modules/Systems/Progression/SkillSystem/SystemPackage/SkillCatalog"
+)
+const SkillIcons = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/SkillSystem/Implementation/SkillIcons"
+)
+const TouchMoveClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Core/TouchMoveSystem/SystemPackage/TouchMoveClientService"
 )
 const VehicleClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleClientService"
@@ -41,6 +53,7 @@ const WeaponCatalog = require(
 const MINT = Color3.fromRGB(146, 219, 205)
 const PINK = Color3.fromRGB(255, 160, 185)
 const GOLD = Color3.fromRGB(255, 205, 84)
+const ORANGE = Color3.fromRGB(255, 166, 92)
 const GREEN = Color3.fromRGB(90, 230, 120)
 const RED = Color3.fromRGB(235, 80, 90)
 
@@ -101,7 +114,6 @@ type Hud = {
 	Bottom: Frame,
 	Attack: TextButton,
 	Roll: TextButton,
-	Drift: TextButton,
 	Honk: TextButton,
 	Quiet: TextButton,
 	Song: TextButton,
@@ -124,6 +136,119 @@ local function addTouchScale(target: GuiObject)
 	HudView.observeTouch(function(hasTouch)
 		scale.Scale = if hasTouch then TOUCH_SCALE else 1
 	end)
+end
+
+local function addTouchButtons(gui: ScreenGui)
+	TouchButtons.build(gui)
+	TouchButtons.add({
+		Name = "Attack",
+		Place = "Main",
+		Color = MINT,
+		Sound = "PadPop",
+		Press = function()
+			RunnerClientService:SetTriggerHeld(true)
+		end,
+		Release = function()
+			RunnerClientService:SetTriggerHeld(false)
+		end,
+	})
+	TouchButtons.add({
+		Name = "Jump",
+		Place = "Main",
+		Color = MINT,
+		Sound = "PadJump",
+		Press = function()
+			TouchMoveClientService:SetJumpHeld(true)
+		end,
+		Release = function()
+			TouchMoveClientService:SetJumpHeld(false)
+		end,
+	})
+	TouchButtons.add({
+		Name = "Roll",
+		Place = "Left",
+		Color = GOLD,
+		Sound = "PadRoll",
+		Press = function()
+			RollClientService:TryRoll()
+		end,
+	})
+	-- Both aim while the thumb is down.
+	for name, place in { WeaponHeavy = "Corner", WeaponUltimate = "Above" } do
+		TouchButtons.add({
+			Name = name :: string,
+			Place = place :: TouchButtons.Place,
+			Color = if name == "WeaponHeavy" then ORANGE else RED,
+			Sound = if name == "WeaponHeavy" then "PadClick" else "PadSuper",
+			Press = function()
+				RunnerClientService:HoldAim(name :: RunnerClientService.Action)
+			end,
+			Release = function()
+				RunnerClientService:ReleaseAim()
+			end,
+			Cancel = function()
+				RunnerClientService:CancelAim()
+			end,
+		})
+	end
+	TouchButtons.add({
+		Name = "RunnerUltimate",
+		Place = "FarCorner",
+		Color = PINK,
+		Sound = "PadSuper",
+		Press = function()
+			RunnerClientService:Act("Ultimate")
+		end,
+	})
+	TouchButtons.add({
+		Name = "Fire",
+		Place = "Main",
+		Color = GOLD,
+		Sound = "PadPop",
+		Press = function()
+			VehicleClientService:FireCannon()
+			VehicleClientService:SetHoseHeld("Touch", true)
+		end,
+		Release = function()
+			VehicleClientService:SetHoseHeld("Touch", false)
+		end,
+	})
+	local function setDrifting(isHeld: boolean)
+		VehicleClientService:SetDriftHeld(isHeld)
+	end
+	-- The biggest one in a truck that has nothing to fire.
+	for name, place in { DriftMain = "Main", Drift = "Left" } do
+		TouchButtons.add({
+			Name = name :: string,
+			Place = place :: TouchButtons.Place,
+			Color = MINT,
+			Sound = "PadSquish",
+			Press = function()
+				setDrifting(true)
+			end,
+			Release = function()
+				setDrifting(false)
+			end,
+		})
+	end
+	TouchButtons.add({
+		Name = "DriverUltimate",
+		Place = "Corner",
+		Color = PINK,
+		Sound = "PadSuper",
+		Press = function()
+			ReplicatedStorage.Remotes.DriverUltimate:FireServer()
+		end,
+	})
+	TouchButtons.add({
+		Name = "Honk",
+		Place = "Above",
+		Color = PINK,
+		Sound = "PadJump",
+		Press = function()
+			VehicleClientService:Honk()
+		end,
+	})
 end
 
 local function build(): Hud
@@ -216,7 +341,6 @@ local function build(): Hud
 		Bottom = bottom,
 		Attack = createSideButton("Attack", "", MINT, 6),
 		Roll = createSideButton("Roll", "", GOLD, 2),
-		Drift = createSideButton("Drift", "Drift", MINT, 1),
 		Honk = createSideButton("Honk", "Honk", PINK, 3),
 		Quiet = createSideButton("Quiet", "", MINT, 5),
 		Song = createSideButton("Song", "", GOLD, 4),
@@ -235,6 +359,7 @@ local function build(): Hud
 		hud.Quiet.Parent = if hasTouch then left else side
 		hud.Song.Parent = hud.Quiet.Parent
 	end)
+	addTouchButtons(gui)
 	gui.Parent = player:WaitForChild("PlayerGui")
 	return hud
 end
@@ -261,28 +386,8 @@ local function getClimbText(climb: number): string
 end
 
 local function connect(hud: Hud)
-	hud.Attack.InputBegan:Connect(function(input: InputObject)
-		if input.UserInputType == Enum.UserInputType.Touch then
-			RunnerClientService:SetTriggerHeld(true)
-		end
-	end)
-	hud.Attack.InputEnded:Connect(function(input: InputObject)
-		if input.UserInputType == Enum.UserInputType.Touch then
-			RunnerClientService:SetTriggerHeld(false)
-		end
-	end)
 	hud.Fire.Activated:Connect(function()
 		VehicleClientService:FireCannon()
-	end)
-	hud.Fire.InputBegan:Connect(function(input: InputObject)
-		if input.UserInputType == Enum.UserInputType.Touch then
-			VehicleClientService:SetHoseHeld("Touch", true)
-		end
-	end)
-	hud.Fire.InputEnded:Connect(function(input: InputObject)
-		if input.UserInputType == Enum.UserInputType.Touch then
-			VehicleClientService:SetHoseHeld("Touch", false)
-		end
 	end)
 	hud.Honk.Activated:Connect(function()
 		VehicleClientService:Honk()
@@ -350,16 +455,6 @@ local function connect(hud: Hud)
 	end)
 	hud.DriverUltimate.Activated:Connect(function()
 		ReplicatedStorage.Remotes.DriverUltimate:FireServer()
-	end)
-	hud.Drift.InputBegan:Connect(function(input: InputObject)
-		if input.UserInputType == Enum.UserInputType.Touch then
-			VehicleClientService:SetDriftHeld(true)
-		end
-	end)
-	hud.Drift.InputEnded:Connect(function(input: InputObject)
-		if input.UserInputType == Enum.UserInputType.Touch then
-			VehicleClientService:SetDriftHeld(false)
-		end
 	end)
 	hud.PlayNext.Activated:Connect(function()
 		ReplicatedStorage.Remotes.HubAction:FireServer("PlayNext")
@@ -659,11 +754,9 @@ local function updateWeapon(hud: Hud, character: Model?)
 	end
 end
 
--- Two buttons at most on a phone: drift, and whichever other one matters now.
 local function updateDriver(hud: Hud, isDriving: boolean, isLive: boolean)
 	local hasTouch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local truck = workspace:FindFirstChild("Truck")
-	hud.Drift.Visible = isDriving and hasTouch
 	local readyAt = truck and truck:GetAttribute("CannonReadyAt")
 	local hasCannon = isDriving and isLive and typeof(readyAt) == "number"
 	hud.Fire.Visible = hasCannon
@@ -691,8 +784,7 @@ local function updateDriver(hud: Hud, isDriving: boolean, isLive: boolean)
 	end
 	local ultimate = if isDriving and isLive then getUltimate("Driver") else nil
 	updateUltimate(hud.DriverUltimate, ultimate, truck, "Shift")
-	local isCrowded = hasCannon or hasHose or ultimate ~= nil
-	hud.Honk.Visible = isDriving and not (hasTouch and isCrowded)
+	hud.Honk.Visible = isDriving
 	hud.Honk.Text = if hasTouch then "Honk" else "Honk\n(H)"
 	local isQuiet = truck ~= nil and truck:GetAttribute("IsQuiet") == true
 	local quietText = if isQuiet then "Play music" else "Go quiet"
@@ -705,6 +797,144 @@ local function updateDriver(hud: Hud, isDriving: boolean, isLive: boolean)
 	if song then
 		hud.Song.Text = if hasTouch then `Song:\n{song.Name}` else `Song (Y)\n{song.Name}`
 	end
+end
+
+local function getWait(source: Instance, attribute: string): number
+	local readyAt = source:GetAttribute(attribute)
+	return if typeof(readyAt) == "number"
+		then math.max(readyAt - workspace:GetServerTimeNow(), 0)
+		else 0
+end
+
+-- What the main button says, and how far along whatever it charges is.
+local function getMainState(character: Model, action: string): RoundButton.State?
+	local now = workspace:GetServerTimeNow()
+	local function getCharge(attribute: string, seconds: number): number?
+		local since = character:GetAttribute(attribute)
+		return if typeof(since) == "number" then math.clamp((now - since) / seconds, 0, 1) else nil
+	end
+	local charge = getCharge("ChargingSince", RAY_CHARGE_SECONDS)
+	if action == "FireRocket" then
+		return { Word = "Rocket", Wait = getWait(character, "RocketReadyAt") }
+	elseif action == "WeaponBasic" then
+		return { Word = "Attack", Wait = 0 }
+	elseif action == "DrawBow" then
+		local draw = getCharge("DrawnSince", WeaponCatalog.DrawSeconds)
+		return { Word = if draw == 1 then "Let go!" else "Hold", Wait = 0, Charge = draw }
+	elseif action == "ChargeRay" then
+		return {
+			Word = if charge == 1 then "Let go!" else "Hold",
+			Wait = getWait(character, "RayReadyAt"),
+			Charge = charge,
+		}
+	elseif action == "Attack" then
+		return { Word = "Squeak", Wait = 0 }
+	elseif action == "Grapple" then
+		return { Word = "Grapple", Wait = 0 }
+	elseif action == "Banana" then
+		return { Word = "Throw", Wait = 0 }
+	end
+	return nil
+end
+
+local function addActionIcon(icon: ActionIcons.ActionIcon): (parent: Instance) -> GuiObject?
+	return function(parent)
+		return ActionIcons.add(icon, parent)
+	end
+end
+
+local function setAction(name: string, icon: ActionIcons.ActionIcon, state: RoundButton.State?)
+	TouchButtons.set(name, state, icon, addActionIcon(icon))
+end
+
+local function setSkill(
+	name: string,
+	isShown: boolean,
+	skill: SkillCatalog.Skill?,
+	source: Instance?
+)
+	if not isShown or not skill or not source then
+		TouchButtons.set(name, nil)
+		return
+	end
+	local state = {
+		Word = skill.ButtonName or skill.Name,
+		Wait = getWait(source, "UltimateReadyAt"),
+	}
+	TouchButtons.set(name, state, skill.Id, function(parent)
+		return SkillIcons.addIcon(skill.Id, parent)
+	end)
+end
+
+-- The buttons at the side say the same things on a computer, and decide what shows.
+local function updateTouchButtons(hud: Hud, character: Model?, isRunner: boolean, isInTown: boolean)
+	local hasTouch = TouchMoveClientService:IsShown()
+	hud.Side.Visible = not hasTouch
+	hud.Fight.Visible = not hasTouch
+	local function showIf(isShown: boolean, state: RoundButton.State): RoundButton.State?
+		return if hasTouch and isShown then state else nil
+	end
+
+	local held = RunnerClientService:GetItems()
+	local action = if isRunner then RunnerClientService:GetMainAction() else nil
+	local main = if hasTouch
+			and character
+			and action
+			and hud.Attack.Visible
+		then getMainState(character, action :: string)
+		else nil
+	local weaponId = player:GetAttribute("WeaponId")
+	TouchButtons.set("Attack", main, `{held}{weaponId}`, function(parent)
+		return if held then Hotbar.addPicture(held :: RunnerItems.ItemName, parent) else nil
+	end)
+	setAction("Jump", "Jump", showIf(isInTown, { Word = "Jump", Wait = 0 }))
+	local rollState = { Word = "Roll", Wait = RollClientService:GetWait() }
+	setAction("Roll", "Roll", showIf(hud.Roll.Visible, rollState))
+	local source: Instance = character or player
+	setAction(
+		"WeaponHeavy",
+		"Heavy",
+		showIf(
+			hud.WeaponHeavy.Visible,
+			{ Word = "Heavy", Wait = getWait(source, "WeaponHeavyReadyAt") }
+		)
+	)
+	setAction(
+		"WeaponUltimate",
+		"Super",
+		showIf(hud.WeaponUltimate.Visible, {
+			Word = "Super!",
+			Wait = getWait(source, "WeaponUltimateReadyAt"),
+			IsSpecial = true,
+		})
+	)
+	setSkill(
+		"RunnerUltimate",
+		hasTouch and hud.RunnerUltimate.Visible,
+		getUltimate("Runner"),
+		character
+	)
+
+	local truck = workspace:FindFirstChild("Truck")
+	local water = truck and truck:GetAttribute("Water")
+	local hasHose = typeof(water) == "number"
+	local fireState = {
+		Word = if hasHose then "Spray" else "Fire",
+		Wait = if truck and not hasHose then getWait(truck, "CannonReadyAt") else 0,
+		IsEmpty = typeof(water) == "number" and water <= 0,
+	}
+	local isDriving = VehicleClientService:IsDriving()
+	local hasFire = isDriving and hud.Fire.Visible
+	setAction("Fire", if hasHose then "Spray" else "Cannon", showIf(hasFire, fireState))
+	setAction("DriftMain", "Drift", showIf(isDriving and not hasFire, { Word = "Drift", Wait = 0 }))
+	setAction("Drift", "Drift", showIf(hasFire, { Word = "Drift", Wait = 0 }))
+	setAction("Honk", "Honk", showIf(isDriving, { Word = "Honk", Wait = 0 }))
+	setSkill(
+		"DriverUltimate",
+		hasTouch and hud.DriverUltimate.Visible,
+		getUltimate("Driver"),
+		truck
+	)
 end
 
 local function getScale(bar: Frame): number
@@ -791,6 +1021,7 @@ local function update(hud: Hud, deltaTime: number)
 
 	updateDriver(hud, isDriving, phase == "Live" and isPlaying)
 	updateChoices(hud, phase)
+	updateTouchButtons(hud, character, isRunner, isInTown)
 end
 
 function Module:Start()

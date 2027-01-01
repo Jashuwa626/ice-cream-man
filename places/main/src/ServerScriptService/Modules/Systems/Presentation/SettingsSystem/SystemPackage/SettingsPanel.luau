@@ -73,7 +73,7 @@ local function addList(panel: Frame): ScrollingFrame
 	list.BorderSizePixel = 0
 	list.Position = UDim2.fromOffset(16, 62)
 	list.Size = UDim2.new(1, -20, 1, -70)
-	list.CanvasSize = UDim2.fromOffset(0, 6 * ROW_STEP - 6)
+	list.CanvasSize = UDim2.fromOffset(0, 7 * ROW_STEP - 6)
 	list.ScrollBarThickness = 10
 	list.Parent = panel
 	return list
@@ -154,6 +154,9 @@ function Module.open()
 		end),
 		addSwitch(panel, "HasCalmCamera", "Calm camera", 6, function(settings)
 			return settings.HasCalmCamera
+		end),
+		addSwitch(panel, "HasBuzz", "Phone buzz", 7, function(settings)
+			return settings.HasBuzz
 		end),
 	}
 	if isObserving then

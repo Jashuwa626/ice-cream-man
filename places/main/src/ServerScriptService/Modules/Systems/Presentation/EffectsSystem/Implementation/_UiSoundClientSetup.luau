@@ -30,7 +30,8 @@ local function onDescendantAdded(descendant: Instance)
 	if not descendant:IsA("GuiButton") then
 		return
 	end
-	if not isBackdrop(descendant) then
+	local isRound = descendant.Parent ~= nil and descendant.Parent.Name == "TouchButtons"
+	if not isBackdrop(descendant) and not isRound then
 		PressFeelClientService:Watch(descendant)
 	end
 	descendant.Activated:Connect(function()

@@ -5,6 +5,7 @@ const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const PickupServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/PickupSystem/SystemPackage/PickupServerService"
 )
+const RocketRules = require("../SystemPackage/RocketRules")
 const RocketServerService = require("../SystemPackage/RocketServerService")
 const RunnerServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/RunnerServerService"
@@ -21,10 +22,6 @@ type Runner = RunnerServerService.Runner
 const POWER_SECONDS = 25
 
 const RELOAD_SECONDS = 2.4
-const ROCKET_SPEED = 135
-const GOLDEN_ROCKET_SPEED = 220
-const BLAST_RADIUS = 9
-const GOLDEN_BLAST_RADIUS = 14
 -- Golden rockets fly faster and blast wider, but hit no harder, so a truck always
 -- takes three rockets, or a fourth when it had time to mend.
 const DAMAGE = 34
@@ -40,14 +37,14 @@ local function fire(runner: Runner, direction: Vector3)
 	end
 	runner.LastAttackAt = os.clock()
 	local isGolden = RunnerServerService:IsPowered(runner)
-	local origin = runner.Root.Position + Vector3.yAxis * 2
+	local origin = runner.Root.Position + Vector3.yAxis * RocketRules.MuzzleHeight
 	RocketServerService:Fire({
-		Origin = origin + direction * 2,
-		Velocity = direction * (if isGolden then GOLDEN_ROCKET_SPEED else ROCKET_SPEED),
+		Origin = origin + direction * RocketRules.MuzzleReach,
+		Velocity = direction * (if isGolden then RocketRules.GoldenSpeed else RocketRules.Speed),
 		IsGolden = isGolden,
 		ByPlayer = runner.Player,
 		Power = {
-			Radius = if isGolden then GOLDEN_BLAST_RADIUS else BLAST_RADIUS,
+			Radius = if isGolden then RocketRules.GoldenRadius else RocketRules.Radius,
 			BossDamage = if isGolden then GOLDEN_BOSS_DAMAGE else BOSS_DAMAGE,
 			TruckDamage = DAMAGE,
 		},

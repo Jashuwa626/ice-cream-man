@@ -27,6 +27,7 @@ describe("SettingsRules", function()
 			HasMatchMusic = false,
 			HasVoice = false,
 			HasCalmCamera = false,
+			HasBuzz = true,
 			TruckSong = "",
 			Hotbar = "",
 		})
