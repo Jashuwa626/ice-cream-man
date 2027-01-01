@@ -13,11 +13,12 @@ const HudView = require(
 const WheelPanel = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/WheelSystem/Implementation/WheelPanel"
 )
+const ShopParts =
+	require("@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/ShopParts")
 const getBalance = require("../SystemPackage/getBalance")
 const formatNumber = require("@game/ServerScriptService/Modules/Utilities/formatNumber")
 
 const GOLD = Color3.fromRGB(255, 205, 84)
-const RIM = Color3.fromRGB(226, 150, 40)
 const POPUP_SECONDS = 2.2
 const COUNT_SPEED = 9
 -- Each coin in a quick run rings a little higher than the last.
@@ -59,20 +60,9 @@ local function build(): (Frame, TextLabel, UIScale)
 	if padding then
 		padding.PaddingLeft = UDim.new(0, 42)
 	end
-	local icon = Instance.new("Frame")
-	icon.Name = "Icon"
-	icon.Size = UDim2.fromOffset(24, 24)
+	local icon = ShopParts.addCoinIcon(count, 24)
 	icon.AnchorPoint = Vector2.new(0, 0.5)
 	icon.Position = UDim2.new(0, -33, 0.5, 0)
-	icon.BackgroundColor3 = GOLD
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(1, 0)
-	corner.Parent = icon
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = RIM
-	stroke.Thickness = 3
-	stroke.Parent = icon
-	icon.Parent = count
 	local scale = Instance.new("UIScale")
 	scale.Parent = count
 	gui.Parent = player:WaitForChild("PlayerGui")
@@ -87,8 +77,9 @@ end
 local function hideCoin(index: number)
 	local folder = workspace:FindFirstChild("HillCoins")
 	for _, coin in if folder then folder:GetChildren() else {} do
-		if coin:IsA("BasePart") and coin:GetAttribute("Index") == index then
-			coin.Transparency = 1
+		-- Only gone for this player: the others can still take theirs.
+		if coin:GetAttribute("Index") == index then
+			coin:Destroy()
 		end
 	end
 	local now = os.clock()
@@ -139,10 +130,11 @@ function Module:Start()
 			function(amount: number, reason: string, coinIndex: number?)
 				if coinIndex then
 					hideCoin(coinIndex)
-				elseif amount > 0 then
+				end
+				if amount > 0 and reason ~= "" then
 					showPopup(stack, `+{formatNumber(amount)}  {reason}`)
 					playRing(1.25)
-				else
+				elseif reason ~= "" then
 					showPopup(stack, reason)
 				end
 				if amount > 0 then

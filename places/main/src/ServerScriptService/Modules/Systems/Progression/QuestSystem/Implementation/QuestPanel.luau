@@ -9,6 +9,8 @@ const ModalPanel = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/HudSystem/SystemPackage/ModalPanel"
 )
 const QuestRules = require("../SystemPackage/QuestRules")
+const ShopParts =
+	require("@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/ShopParts")
 const formatNumber = require("@game/ServerScriptService/Modules/Utilities/formatNumber")
 
 type Quest = QuestRules.Quest
@@ -101,7 +103,12 @@ local function addRow(list: Frame, quest: Quest, done: number, order: number)
 	reward.Font = Enum.Font.FredokaOne
 	reward.TextSize = 17
 	reward.TextColor3 = PLUM
-	reward.Text = if isDone then "Done!" else `{formatNumber(quest.Coins)} OPN Coins`
+	reward.Text = if isDone then "Done!" else formatNumber(quest.Coins)
+	if not isDone then
+		local icon = ShopParts.addCoinIcon(reward, 24)
+		icon.AnchorPoint = Vector2.new(0, 0.5)
+		icon.Position = UDim2.new(0, 14, 0.5, 0)
+	end
 	addCorner(reward, 12)
 	HudView.addRim(reward, reward.BackgroundColor3, 12)
 	reward.Parent = row

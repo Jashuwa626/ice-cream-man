@@ -89,7 +89,7 @@ it will take, going by the last publishes. It needs the `HUB_API_KEY` secret, wh
 `tools/set-hub-key.ps1` stores in every game's repo. Without it the publish works the same and the
 portal stays open.
 
-After a publish the portal stays locked for another 5 seconds (`EXTRA_SECONDS`). After a failed
+After a publish the portal stays locked for another 30 seconds (`EXTRA_SECONDS`). After a failed
 publish it opens at once.
 
 ### 5. Telling players about an update (optional)
