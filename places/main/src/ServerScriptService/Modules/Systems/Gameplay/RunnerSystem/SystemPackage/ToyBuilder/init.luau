@@ -281,6 +281,7 @@ end
 
 local function attach(toy: Model, to: BasePart): Model
 	Shapes.weld(toy.PrimaryPart :: Part, to)
+	toy:SetAttribute("HeldBy", to.Name)
 	toy.Parent = to.Parent
 	return toy
 end
