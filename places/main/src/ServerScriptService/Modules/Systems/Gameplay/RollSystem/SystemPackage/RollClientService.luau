@@ -6,9 +6,10 @@ const RunService = game:GetService("RunService")
 
 const RollMotion = require("./RollMotion")
 
-const COOLDOWN_SECONDS = 10
--- About twice a walk: enough to clear a truck and land beside it, not to outrun one.
-const ROLL_SPEED = 28
+const COOLDOWN_SECONDS = 3
+-- Enough to clear a truck and land beside it. Any faster, and rolling nonstop would
+-- beat running.
+const ROLL_SPEED = 25
 const DASH_SECONDS = 0.7
 const ROLL_SECONDS = 0.85
 const BLEND_SECONDS = 0.07

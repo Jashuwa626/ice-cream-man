@@ -123,7 +123,7 @@ function Module.open(prize: LoadoutCatalog.Item, duplicateCoins: number)
 	addLine(prize.Name, 28, 32, 34).Font = Enum.Font.PermanentMarker
 	addLine(
 		if duplicateCoins > 0
-			then `You had it already, so +{formatNumber(duplicateCoins)} coins!`
+			then `You had it already, so +{formatNumber(duplicateCoins)} OPN Coins!`
 			else prize.Perk,
 		17,
 		68,

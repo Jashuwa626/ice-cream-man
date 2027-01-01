@@ -10,9 +10,11 @@ local Module = {}
 
 function Module:Init()
 	-- Comes for every purchase that went through: in a screen or at a stand, for coins
-	-- or Robux.
-	ReplicatedStorage.Remotes.Purchase.OnClientEvent:Connect(function()
-		PurchaseSoundClientService:Play()
+	-- or Robux. Also for one that failed, which makes no sound.
+	ReplicatedStorage.Remotes.Purchase.OnClientEvent:Connect(function(hasBought: boolean)
+		if hasBought then
+			PurchaseSoundClientService:Play()
+		end
 	end)
 end
 

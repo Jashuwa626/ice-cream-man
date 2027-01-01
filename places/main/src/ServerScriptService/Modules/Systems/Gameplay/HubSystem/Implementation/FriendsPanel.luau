@@ -90,7 +90,7 @@ function Module.open(): Frame
 		2,
 		"Group",
 		"Join our group",
-		`{GroupGiftRules.Coins} coins, a pet, and a mystery box`
+		`{GroupGiftRules.Coins} OPN Coins, a pet, and a mystery box`
 	)
 	invite.Button.Activated:Connect(function()
 		invite.Button.Text = "..."

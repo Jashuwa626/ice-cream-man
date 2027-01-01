@@ -255,7 +255,7 @@ function Module.open(): Frame
 	result.Name = "Result"
 	result.Font = Enum.Font.PermanentMarker
 	result.TextColor3 = GOLD
-	result.Text = "Free coins!"
+	result.Text = "Free OPN Coins!"
 	local spin = HudView.createButton({
 		Name = "Spin",
 		Text = "Spin!",
@@ -302,7 +302,7 @@ function Module.open(): Frame
 		isSpinning = false
 		spinStop = nil
 		if panel.Parent then
-			result.Text = `+{formatNumber(WheelRules.Slices[slice])} coins!`
+			result.Text = `+{formatNumber(WheelRules.Slices[slice])} OPN Coins!`
 			result.TextColor3 = GREEN
 			refresh()
 		end

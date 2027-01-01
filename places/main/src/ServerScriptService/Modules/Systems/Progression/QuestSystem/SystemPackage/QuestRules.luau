@@ -33,7 +33,7 @@ const LISTS: { { Quest } } = {
 		},
 		{
 			Id = "Coins15",
-			Text = "Pick up 15 coins on a hill",
+			Text = "Pick up 15 OPN Coins on a hill",
 			Deed = "Coin",
 			Goal = 15,
 			Coins = REWARDS[1],
@@ -56,7 +56,7 @@ const LISTS: { { Quest } } = {
 		},
 		{
 			Id = "Coins40",
-			Text = "Pick up 40 coins on a hill",
+			Text = "Pick up 40 OPN Coins on a hill",
 			Deed = "Coin",
 			Goal = 40,
 			Coins = REWARDS[2],

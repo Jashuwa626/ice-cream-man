@@ -39,7 +39,7 @@ function Module:LevelUpAsync(player: Player, itemId: string): boolean
 		return false
 	end
 	if WalletServerService:Spend(player, step.Coins) ~= "Bought" then
-		WalletServerService:Tell(player, "You need more coins!")
+		WalletServerService:Refuse(player, "You need more OPN Coins!")
 		return false
 	end
 	WalletServerService:SetMark(player, levelMark, level)

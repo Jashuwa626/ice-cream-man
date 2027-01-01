@@ -101,7 +101,7 @@ local function addRow(list: Frame, quest: Quest, done: number, order: number)
 	reward.Font = Enum.Font.FredokaOne
 	reward.TextSize = 17
 	reward.TextColor3 = PLUM
-	reward.Text = if isDone then "Done!" else `{formatNumber(quest.Coins)} coins`
+	reward.Text = if isDone then "Done!" else `{formatNumber(quest.Coins)} OPN Coins`
 	addCorner(reward, 12)
 	HudView.addRim(reward, reward.BackgroundColor3, 12)
 	reward.Parent = row

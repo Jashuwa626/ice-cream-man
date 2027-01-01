@@ -290,6 +290,14 @@ function Module:Tell(player: Player, text: string)
 end
 
 --[[
+	Tells a player why they didn't get what they asked for, and shakes the button.
+]]
+function Module:Refuse(player: Player, text: string)
+	ReplicatedStorage.Remotes.Purchase:FireClient(player, false)
+	Module:Tell(player, text)
+end
+
+--[[
 	Returns the player's whole balance, which only means something once they can spend.
 ]]
 function Module:GetCoins(player: Player): number
@@ -486,7 +494,7 @@ end
 	Plays the purchase sound for a player. Only for a purchase that went through.
 ]]
 function Module:Cheer(player: Player)
-	ReplicatedStorage.Remotes.Purchase:FireClient(player)
+	ReplicatedStorage.Remotes.Purchase:FireClient(player, true)
 end
 
 --[[

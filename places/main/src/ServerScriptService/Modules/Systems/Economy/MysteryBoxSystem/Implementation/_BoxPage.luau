@@ -78,7 +78,7 @@ function Module.build(page: Frame): () -> ()
 		ShopParts.addText(page, "", 18, UDim2.fromOffset(RIGHT, 136), UDim2.fromOffset(WIDTH, 22))
 	local rule = ShopParts.addText(
 		page,
-		"One prize a box. Had it already? You get coins back.",
+		"One prize a box. Had it already? You get OPN Coins back.",
 		14,
 		UDim2.fromOffset(RIGHT, 158),
 		UDim2.fromOffset(WIDTH, 20)

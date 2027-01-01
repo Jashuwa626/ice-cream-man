@@ -17,7 +17,7 @@ local Module = {}
 function Module:Init()
 	-- The hub reads this game's save for the balance and the pets.
 	NetworkPortalServerService:SetBeforeTrip(function(player)
-		WalletServerService:SaveAsync(player)
+		return WalletServerService:SaveAsync(player)
 	end)
 end
 
