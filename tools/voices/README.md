@@ -3,6 +3,9 @@
 `lines.py` holds everything the bosses say. `make_docs.py` turns it into the recording guide and the
 game's `BossVoiceCatalog`.
 
+Until somebody has recorded a boss, it talks in beeps (`Utilities/TalkBeeps`). `beeps` in
+`lines.py` says how each one sounds.
+
 `render.py` turns raw recordings into finished lines:
 
 ```

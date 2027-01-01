@@ -1,5 +1,7 @@
 --!strict
 
+const TalkBeeps = require("@game/ServerScriptService/Modules/Utilities/TalkBeeps")
+
 export type Stage =
 	"Waiting" -- in the middle of the castle floor, before anybody is armed
 	| "Entrance" -- the scene that shows who it is, while everybody is held still
@@ -92,16 +94,8 @@ export type Look = {
 	Moves: { Move }, -- in order, with a rest after the last one
 }
 
--- How the voice itself sounds.
-export type Speaker = {
-	VoiceId: string, -- of Roblox's text to speech
-	Pitch: number, -- in semitones
-	Bass: number, -- in decibels
-	Room: number, -- seconds that an echo lasts
-}
-
 export type Voice = {
-	Speaker: Speaker,
+	Speaker: TalkBeeps.Voice, -- until somebody has recorded the lines
 	Laugh: string,
 	Yell: string, -- as it is blasted off its throne
 	Opening: string,

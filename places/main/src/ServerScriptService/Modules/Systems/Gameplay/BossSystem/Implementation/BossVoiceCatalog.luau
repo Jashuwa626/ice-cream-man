@@ -7,7 +7,7 @@ const BossTypes = require("../SystemPackage/BossTypes")
 -- One voice for each map's boss, by map id.
 local VOICES: { [string]: BossTypes.Voice? } = {
 	SundaeSummit = {
-		Speaker = { VoiceId = "2", Pitch = -1, Bass = 2, Room = 2.4 },
+		Speaker = { Tone = "Reed", Pitch = 250, Range = 0.16, Speed = 30 },
 		Laugh = "Ah ha ha ha! Oh, darling.",
 		Yell = "My croooown!",
 		Opening = "Guests? At this hour? How deliciously rude.",
@@ -38,7 +38,7 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 		Win = "Balance is restored. You may applaud.",
 	},
 	SunnyPier = {
-		Speaker = { VoiceId = "7", Pitch = -4, Bass = 3, Room = 1.2 },
+		Speaker = { Tone = "Sax", Pitch = 125, Range = 0.18, Speed = 32 },
 		Laugh = "Yar, har har har!",
 		Yell = "Man overbooooard!",
 		Opening = "Ahoy, sprinkles! Prepare to be brain-frozen!",
@@ -66,7 +66,7 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 		Win = "And THAT, me hearties, is how ye steal a show!",
 	},
 	SanFrancisco = {
-		Speaker = { VoiceId = "1", Pitch = -6, Bass = 5, Room = 1.6 },
+		Speaker = { Tone = "Boink", Pitch = 104, Range = 0.1, Speed = 28 },
 		Laugh = "Hmph! Hmph hmph hmph.",
 		Yell = "My neeeewspaper!",
 		Opening = "WHO is making all that racket? I'm READING!",
@@ -94,7 +94,7 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 		Win = "Finally. Peace and quiet. Now, where was I?",
 	},
 	StorybookForest = {
-		Speaker = { VoiceId = "6", Pitch = 0, Bass = 1, Room = 3.2 },
+		Speaker = { Tone = "Chime", Pitch = 520, Range = 0.12, Speed = 26 },
 		Laugh = "Mm hm hm hm...",
 		Yell = "I will bloom agaaaain!",
 		Opening = "Hush now. You have walked into my dream.",
@@ -122,7 +122,7 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 		Win = "And they all slept happily ever after.",
 	},
 	MountKaboom = {
-		Speaker = { VoiceId = "5", Pitch = -8, Bass = 7, Room = 1.4 },
+		Speaker = { Tone = "Growl", Pitch = 92, Range = 0.12, Speed = 26 },
 		Laugh = "HA! HA! HA! HA!",
 		Yell = "What a THROOOOW!",
 		Opening = "HA! Challengers! I was getting bored!",
@@ -150,7 +150,7 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 		Win = "Victory! Hot fudge for EVERYBODY!",
 	},
 	StarfallSteps = {
-		Speaker = { VoiceId = "3", Pitch = 3, Bass = -1, Room = 3 },
+		Speaker = { Tone = "Whistle", Pitch = 640, Range = 0.24, Speed = 32 },
 		Laugh = "Ha ha ha... oh, I'm wonderful.",
 		Yell = "Nooot the faaaace!",
 		Opening = "Ah. My audience has arrived. You're late.",

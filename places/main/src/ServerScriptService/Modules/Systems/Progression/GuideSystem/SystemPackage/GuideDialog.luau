@@ -10,6 +10,7 @@ const HudView = require(
 )
 const MascotBuilder = require("./MascotBuilder")
 const ModelPicture = require("@game/ServerScriptService/Modules/Utilities/ModelPicture")
+const TalkBeeps = require("@game/ServerScriptService/Modules/Utilities/TalkBeeps")
 const playLocalSound = require("@game/ServerScriptService/Modules/Utilities/playLocalSound")
 
 export type Place = "Top" | "Middle" | "Bottom"
@@ -28,7 +29,14 @@ const LEAST_SCALE = 0.5
 const MOST_SCALE = 1.25
 -- The window never takes more of a low screen than this.
 const MOST_HEIGHT = 0.42
-const LETTERS_PER_SECOND = 55
+const LETTERS_PER_SECOND = 40
+-- Small, round, and a little too excited.
+const VOICE: TalkBeeps.Voice = {
+	Tone = "Bloop",
+	Pitch = 560,
+	Range = 0.22,
+	Speed = LETTERS_PER_SECOND,
+}
 const FRAME = Color3.fromRGB(92, 150, 206)
 const FRAME_DARK = Color3.fromRGB(44, 82, 130)
 const PAPER = Color3.fromRGB(253, 252, 246)
@@ -77,6 +85,7 @@ end
 	removes it.
 ]]
 function Module.create(skipText: string, onNext: () -> (), onSkip: () -> ())
+	TalkBeeps.prepare({ VOICE })
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Guide"
 	gui.DisplayOrder = 40
@@ -202,7 +211,9 @@ function Module.create(skipText: string, onNext: () -> (), onSkip: () -> ())
 			startedAt = os.clock()
 			words.MaxVisibleGraphemes = 0
 			words.Text = line.Text
-			playLocalSound("PetBubble")
+			TalkBeeps.say(VOICE, line.Text, {
+				Seconds = (utf8.len(line.Text) or #line.Text) / LETTERS_PER_SECOND,
+			})
 		end
 		gui.Enabled = true
 		fit()
@@ -216,10 +227,14 @@ function Module.create(skipText: string, onNext: () -> (), onSkip: () -> ())
 	return {
 		Say = say,
 		Hide = function()
+			if gui.Enabled then
+				TalkBeeps.stop()
+			end
 			gui.Enabled = false
 		end,
 		Destroy = function()
 			connection:Disconnect()
+			TalkBeeps.stop()
 			gui:Destroy()
 		end,
 	}
