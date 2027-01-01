@@ -6,13 +6,13 @@ What I looked up in December 2026, and what the game does because of it. Most of
 
 No. Roblox [bans gambling with in-game items or currency](https://about.roblox.com/community-standards), and lists playable gambling as [not allowed at any age rating](https://create.roblox.com/docs/production/promotion/content-ratings). Coins here can also be bought with Robux, which makes it worse.
 
-**In the game:** a lucky wheel that never takes anything. Each slice is 1 in 12, so the picture shows the odds. Playing a game adds a spin, and waiting ten minutes gives one too. Mystery boxes follow the separate [paid random item rules](https://create.roblox.com/docs/production/monetization/paid-random-items): exact odds on the box, and none for sale where the law forbids it.
+**In the game:** three daily quests on a big board by the ring, the same coins for everybody, and no more than 150 a day over all OPN games. Mystery boxes are only earned: one for a win, and one every 30 minutes after a finished game. Nobody can buy one, with OPN Coins or Robux, and the board beside them still shows the exact odds.
 
 ## The first minute
 
 | Advice | In this game |
 |---|---|
-| Fun in the first five minutes ([Roblox](https://create.roblox.com/docs/production/analytics/engagement)) | The first screen shows a button to press, a wheel, and the ring to play |
+| Fun in the first five minutes ([Roblox](https://create.roblox.com/docs/production/analytics/engagement)) | The first screen shows a button to press, the quest board, and the ring to play |
 | Teach by doing, not by reading ([Roblox](https://create.roblox.com/docs/production/game-design/onboarding)) | Every toy works on the first touch |
 | Give waiting players something to do together ([developers](https://devforum.roblox.com/t/creating-lobbies-engagement-and-what-to-include/328575), [more](https://devforum.roblox.com/t/what-makes-a-lobby-interesting-to-players/364481)) | Everybody sees the button go off |
 

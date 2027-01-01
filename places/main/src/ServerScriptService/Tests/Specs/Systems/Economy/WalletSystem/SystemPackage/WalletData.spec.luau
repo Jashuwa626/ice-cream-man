@@ -63,6 +63,19 @@ describe("WalletData", function()
 		expect(saved.Boxes).toBe(1)
 	end)
 
+	it("keeps the welcome and the day's quest coins for other games to see", function()
+		local saved = WalletData.read(nil)
+		local welcomed = { Net = 0, Pets = {}, HasWelcome = true }
+
+		WalletData.merge(saved, change({ Share = welcomed, Quest = { Day = 5, Coins = 30 } }))
+		WalletData.merge(saved, change({ Coins = 50, Quest = { Day = 5, Coins = 50 } }))
+
+		local share = WalletData.getShare(saved)
+		expect(share.HasWelcome).toBe(true)
+		expect(share.QuestCoins).toBe(80)
+		expect(share.Net).toBe(50)
+	end)
+
 	it("moves old coins and pets over once", function()
 		local saved = WalletData.read({
 			Coins = 12340,

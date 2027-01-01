@@ -7,14 +7,10 @@ const HudView = require(
 const QuestPanel = require(
 	"@game/ServerScriptService/Modules/Systems/Progression/QuestSystem/Implementation/QuestPanel"
 )
-const WheelPanel = require(
-	"@game/ServerScriptService/Modules/Systems/Economy/WheelSystem/Implementation/WheelPanel"
-)
 
-export type Tab = "Wheel" | "Quests" | "Friends"
+export type Tab = "Quests" | "Friends"
 
 const TABS: { { Id: Tab, Text: string } } = {
-	{ Id = "Wheel", Text = "Wheel" },
 	{ Id = "Quests", Text = "Quests" },
 	{ Id = "Friends", Text = "Friends" },
 }
@@ -25,7 +21,6 @@ const TAB_COLOR = Color3.fromRGB(56, 44, 82)
 const CREAM = Color3.fromRGB(255, 250, 240)
 
 const OPENERS: { [Tab]: () -> Frame } = {
-	Wheel = WheelPanel.open,
 	Quests = QuestPanel.open,
 	Friends = FriendsPanel.open,
 }
@@ -33,8 +28,7 @@ const OPENERS: { [Tab]: () -> Frame } = {
 local Module = {}
 
 --[[
-	Opens everything there is to collect: the wheel, the daily quests, and what
-	friends bring, one tab each.
+	Opens the daily quests and what friends bring, one tab each.
 ]]
 function Module.open(tab: Tab)
 	local panel = OPENERS[tab]()

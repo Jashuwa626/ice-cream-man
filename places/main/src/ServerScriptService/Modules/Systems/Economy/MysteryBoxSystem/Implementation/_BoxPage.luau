@@ -2,7 +2,7 @@
 
 --[[
 	The mystery boxes: everything one can hold with its exact chance, and the buttons to
-	get and open them.
+	take the free one and open them.
 ]]
 
 const Players = game:GetService("Players")
@@ -17,13 +17,10 @@ const LoadoutCatalog = require(
 )
 const ShopParts =
 	require("@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/ShopParts")
-const getBalance = require("../../WalletSystem/SystemPackage/getBalance")
 
-const GOLD = Color3.fromRGB(255, 205, 84)
 const GREEN = Color3.fromRGB(120, 220, 130)
 const MINT = Color3.fromRGB(146, 219, 205)
 const QUIET = Color3.fromRGB(150, 140, 175)
-const ROBUX = utf8.char(0xE002)
 const LIST_SIZE = UDim2.fromOffset(350, 300)
 const RIGHT = 385
 const WIDTH = 355
@@ -34,6 +31,11 @@ local player = Players.LocalPlayer
 
 local function send(action: string)
 	ReplicatedStorage.Remotes.Shop:FireServer(action)
+end
+
+local function getMark(name: string): number?
+	local mark = player:GetAttribute("Mark_" .. name)
+	return if typeof(mark) == "number" then mark else nil
 end
 
 local function getPrizes(): { LoadoutCatalog.Item }
@@ -104,12 +106,8 @@ function Module.build(page: Frame): () -> ()
 		end)
 		return button
 	end
-	local open = addButton("OpenBox", "OpenBox", GREEN, UDim2.fromOffset(RIGHT, 182), 174)
-	local free = addButton("FreeBox", "FreeBox", MINT, UDim2.fromOffset(RIGHT + 181, 182), 174)
-	local buy = addButton("BuyBox", "BuyBox", GOLD, UDim2.fromOffset(RIGHT, 244), 220)
-	local pay = addButton("PayBox", "PayBox", GREEN, UDim2.fromOffset(RIGHT + 227, 244), 128)
-	pay.Text = `{ROBUX}{BoxRules.Robux}`
-	pay.TextSize = 24
+	local open = addButton("OpenBox", "OpenBox", GREEN, UDim2.fromOffset(RIGHT, 182), WIDTH)
+	local free = addButton("FreeBox", "FreeBox", MINT, UDim2.fromOffset(RIGHT, 244), WIDTH)
 
 	local function paint(button: TextButton, text: string, color: Color3?)
 		button.Text = text
@@ -117,20 +115,19 @@ function Module.build(page: Frame): () -> ()
 		button.Active = color ~= nil
 	end
 
-	local function refreshBuying()
-		-- Some countries do not allow paid random items.
-		local canBuy = player:GetAttribute("CanBuyBoxes") == true
-		local balance = getBalance(player)
-		pay.Visible = canBuy
-		buy.Size = UDim2.fromOffset(if canBuy then 220 else WIDTH, 54)
-		if not canBuy then
-			paint(buy, "WIN A GAME TO GET A BOX")
-		elseif not balance then
-			paint(buy, "ONE MOMENT")
-		elseif balance < BoxRules.Price then
-			paint(buy, `{ShopParts.formatNumber(BoxRules.Price - balance)} SHORT`)
+	local function refreshFree()
+		local openedAt = getMark(FreeBoxRules.Mark)
+		local finishedAt = getMark(FreeBoxRules.FinishedMark)
+		local now = workspace:GetServerTimeNow()
+		if player:GetAttribute("IsWalletLoaded") ~= true then
+			paint(free, "ONE MOMENT")
+		elseif FreeBoxRules.isReady(openedAt, finishedAt, now) then
+			paint(free, "TAKE YOUR FREE BOX", MINT)
+		elseif FreeBoxRules.hasPlayed(openedAt, finishedAt) then
+			local wait = math.ceil(FreeBoxRules.getWait(openedAt, now))
+			paint(free, string.format("FREE BOX IN %d:%02d", wait // 60, wait % 60))
 		else
-			paint(buy, `BUY FOR {ShopParts.formatNumber(BoxRules.Price)}`, GOLD)
+			paint(free, "FINISH A GAME FOR A FREE BOX")
 		end
 	end
 
@@ -172,19 +169,10 @@ function Module.build(page: Frame): () -> ()
 		local count = if typeof(boxes) == "number" then boxes else 0
 		paint(
 			open,
-			if count > 0 then `OPEN ({count})` else "NO BOXES",
+			if count > 0 then `OPEN ({count})` else "WINS GIVE A BOX TOO",
 			if count > 0 then GREEN else nil
 		)
-		local mark = player:GetAttribute("Mark_" .. FreeBoxRules.Mark)
-		local openedAt = if typeof(mark) == "number" then mark else nil
-		local wait = math.ceil(FreeBoxRules.getWait(openedAt, workspace:GetServerTimeNow()))
-		local isReady = wait <= 0 and player:GetAttribute("IsWalletLoaded") == true
-		paint(
-			free,
-			if isReady then "FREE BOX" else string.format("FREE IN %d:%02d", wait // 60, wait % 60),
-			if isReady then MINT else nil
-		)
-		refreshBuying()
+		refreshFree()
 	end
 end
 

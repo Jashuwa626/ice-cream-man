@@ -1,8 +1,8 @@
 --!strict
 
 --[[
-	The screen that sells a mystery box: every pet in it with its exact chance, which has
-	to be there before anybody pays, and the button to open one.
+	The screen of the mystery box: every pet in it with its exact chance, the button to open
+	a box the player won, and a price for whoever wants one pet and no luck.
 ]]
 
 const Players = game:GetService("Players")
@@ -26,7 +26,7 @@ const PROBLEMS: { [string]: string? } = {
 	NotReady = "One moment. Try again!",
 	NotSaved = "That didn't save. Nothing was lost. Try again!",
 	TooExpensive = "Not enough OPN Coins yet.",
-	NotAllowed = "Mystery boxes aren't sold where you are.",
+	NoBox = "Finish a round to win a box.",
 }
 
 local Module = {}
@@ -57,17 +57,31 @@ local function getPrice(pet: OpnPetCatalog.Pet): ShopParts.Price
 	return { Note = if owns(pet.Id) then `{chance}, yours already` else chance }
 end
 
-local function getAction(isWaiting: boolean): (string, boolean)
+local function getBoxes(): number
+	local boxes = player:GetAttribute("OpnBoxes")
+	return if typeof(boxes) == "number" then boxes else 0
+end
+
+local function getBoxNote(): string
+	local boxes = getBoxes()
+	return if boxes > 0 then `You have {boxes}` else "Free, from rounds"
+end
+
+local function getAction(pet: OpnPetCatalog.Pet?, isWaiting: boolean): (string, boolean)
 	local balance = getBalance()
-	local canBuy = player:GetAttribute("CanBuyBoxes")
-	if canBuy == false then
-		return "NOT SOLD HERE", false
-	elseif isWaiting or canBuy == nil or not balance or BoxSceneClientService:IsPlaying() then
+	if isWaiting or not balance or BoxSceneClientService:IsPlaying() then
 		return "ONE MOMENT", false
-	elseif balance < PetBoxRules.Price then
-		return `{ShopParts.formatNumber(PetBoxRules.Price - balance)} SHORT`, false
+	elseif not pet then
+		local boxes = getBoxes()
+		return if boxes > 0 then `OPEN ({boxes} LEFT)` else "WIN ONE IN A ROUND", boxes > 0
 	end
-	return `OPEN FOR {ShopParts.formatNumber(PetBoxRules.Price)}`, true
+	local price = OpnPetCatalog.getPrice(pet)
+	if owns(pet.Id) or not price then
+		return "YOURS ALREADY", false
+	elseif balance < price then
+		return `{ShopParts.formatNumber(price - balance)} SHORT`, false
+	end
+	return `BUY FOR {ShopParts.formatNumber(price)}`, true
 end
 
 function Module:Open()
@@ -101,6 +115,7 @@ function Module:Open()
 	)
 	action.Name = "Action"
 	local isWaiting = false
+	local selected: OpnPetCatalog.Pet? = nil
 	local list: ShopParts.List
 
 	local function refresh()
@@ -108,7 +123,8 @@ function Module:Open()
 		for _, pet in OpnPetCatalog.Pets do
 			list.SetPrice(pet.Id, getPrice(pet))
 		end
-		local text, canPress = getAction(isWaiting)
+		list.SetPrice(BOX_ID, { Note = getBoxNote() })
+		local text, canPress = getAction(selected, isWaiting)
 		action.Text = text
 		action.BackgroundColor3 = if canPress then GOLD else QUIET
 		action.Active = canPress
@@ -117,10 +133,12 @@ function Module:Open()
 	local function select(id: string)
 		preview.Show(buildModel(id))
 		local pet = OpnPetCatalog.find(id)
+		selected = pet
+		refresh()
 		if not pet then
 			name.Text = "Mystery box"
-			line.Text = "One of these pets is in it"
-			note.Text = "One you have pays coins back"
+			line.Text = "Finish rounds to win boxes, never for sale"
+			note.Text = "A pet you already have pays coins"
 			note.TextColor3 = CREAM
 			return
 		end
@@ -138,7 +156,7 @@ function Module:Open()
 			Id = BOX_ID,
 			Name = "Mystery box",
 			Color = GOLD,
-			Price = { Coins = PetBoxRules.Price },
+			Price = { Note = getBoxNote() },
 			Model = buildModel(BOX_ID),
 		},
 	}
@@ -159,24 +177,36 @@ function Module:Open()
 		select
 	)
 
-	local function openAsync()
+	local function pressAsync()
 		if isWaiting or not action.Active then
 			return
 		end
+		local pet = selected
 		isWaiting = true
 		refresh()
-		BoxSceneClientService:Hold()
+		if not pet then
+			BoxSceneClientService:Hold()
+		end
 		-- Throws when the server goes away while answering.
 		local hasAnswer, result = pcall(function(): any
-			return (ReplicatedStorage :: any).OpnBox.Open:InvokeServer()
+			local remotes = (ReplicatedStorage :: any).OpnBox
+			return if pet then remotes.BuyPet:InvokeServer(pet.Id) else remotes.Open:InvokeServer()
 		end)
 		isWaiting = false
 		if hasAnswer and result == "Done" then
 			PurchaseSoundClientService:Play()
-			screen.Close()
+			if pet then
+				if screen.Gui.Parent then
+					refresh()
+				end
+			else
+				screen.Close()
+			end
 			return
 		end
-		BoxSceneClientService:Release()
+		if not pet then
+			BoxSceneClientService:Release()
+		end
 		-- The screen may have closed in the meantime.
 		if screen.Gui.Parent then
 			refresh()
@@ -184,8 +214,8 @@ function Module:Open()
 			note.TextColor3 = GOLD
 		end
 	end
-	action.Activated:Connect(openAsync)
-	for _, attribute in { "OpnState", "OpnCoins", "OpnPets", "CanBuyBoxes" } do
+	action.Activated:Connect(pressAsync)
+	for _, attribute in { "OpnState", "OpnCoins", "OpnPets", "OpnBoxes" } do
 		table.insert(connections, player:GetAttributeChangedSignal(attribute):Connect(refresh))
 	end
 	refresh()

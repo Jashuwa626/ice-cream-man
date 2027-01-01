@@ -12,8 +12,16 @@ const FreeBoxRules = require(
 const OPENED_AT = 1000000
 
 describe("FreeBoxRules", function()
-	it("gives a new player a box at once", function()
-		expect(FreeBoxRules.getWait(nil, OPENED_AT)).toBe(0)
+	it("gives a new player a box after their first game", function()
+		expect(FreeBoxRules.isReady(nil, nil, OPENED_AT)).toBe(false)
+		expect(FreeBoxRules.isReady(nil, OPENED_AT, OPENED_AT)).toBe(true)
+	end)
+
+	it("gives nothing for only waiting", function()
+		local later = OPENED_AT + 5000
+
+		expect(FreeBoxRules.isReady(OPENED_AT, OPENED_AT - 1, later)).toBe(false)
+		expect(FreeBoxRules.isReady(OPENED_AT, OPENED_AT + 1, later)).toBe(true)
 	end)
 
 	it("has the next one ready 30 minutes later", function()

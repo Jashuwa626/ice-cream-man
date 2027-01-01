@@ -1,7 +1,6 @@
 --!strict
 
 const CollectionService = game:GetService("CollectionService")
-const MarketplaceService = game:GetService("MarketplaceService")
 const Players = game:GetService("Players")
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
@@ -24,10 +23,6 @@ const ModalPanel = require(
 const SpectateClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/SpectateSystem/SystemPackage/SpectateClientService"
 )
-const WheelPanel = require(
-	"@game/ServerScriptService/Modules/Systems/Economy/WheelSystem/Implementation/WheelPanel"
-)
-const formatNumber = require("@game/ServerScriptService/Modules/Utilities/formatNumber")
 
 type Step = {
 	Text: string,
@@ -39,19 +34,15 @@ type Step = {
 	Begin: (() -> ())?,
 	-- Runs after the button, before the next step.
 	ActAsync: (() -> ())?,
-	-- Turns the step down for free, where the usual button skips the whole tour.
+	-- Turns the step down, where the usual button skips the whole tour.
 	DeclineText: string?,
 	-- There is nothing left to skip.
 	IsAfterTour: boolean?,
 	IsNeeded: (() -> boolean)?,
 }
 
-const ROBUX_ICON = utf8.char(0xE002)
-const NOT_OPEN_TEXT = "Skipping opens when the game does. I'll be quick, promise!"
-const NOTICE_SECONDS = 3
--- Where the steps about a panel begin again when it was closed.
-const REWARDS_STEP = 2
-const SHOP_STEP = 5
+-- Where the steps about the shop begin again when it was closed.
+const SHOP_STEP = 4
 -- A moment to look around town first.
 const ARRIVE_SECONDS = 1.2
 const BOX_ARRIVE_SECONDS = 1
@@ -63,9 +54,9 @@ local index = 0
 local isReplay = false
 local hasTapped = false
 local inTownSince: number? = nil
-local noticeUntil = 0
+-- The server takes a moment to hear about it, and the tour must not start again.
+local hasSkipped = false
 local isActing = false
-local spinsBefore = 0
 local begunAt = 0
 local dialog: any = nil
 local endSpotlight: (() -> ())? = nil
@@ -85,10 +76,21 @@ local function isTabOpen(tab: string): () -> boolean
 	end
 end
 
+local function getMark(name: string): number?
+	local mark = player:GetAttribute("Mark_" .. name)
+	return if typeof(mark) == "number" then mark else nil
+end
+
+local function isFreeBoxReady(): boolean
+	return FreeBoxRules.isReady(
+		getMark(FreeBoxRules.Mark),
+		getMark(FreeBoxRules.FinishedMark),
+		workspace:GetServerTimeNow()
+	)
+end
+
 local function isFreeBoxTaken(): boolean
-	local openedAt = player:GetAttribute("Mark_" .. FreeBoxRules.Mark)
-	return typeof(openedAt) == "number"
-		and FreeBoxRules.getWait(openedAt, workspace:GetServerTimeNow()) > 0
+	return FreeBoxRules.getWait(getMark(FreeBoxRules.Mark), workspace:GetServerTimeNow()) > 0
 end
 
 local function isPanelOpen(name: string): () -> boolean
@@ -103,30 +105,18 @@ const STEPS: { Step } = {
 		NextText = "Show me!",
 	},
 	{
-		Text = "Every game gives you a free spin. Tap Rewards!",
+		Text = "Three quests a day pay extra. Tap Rewards!",
 		Path = { "HubMenu", "Menu", "Rewards" },
 		Begin = ModalPanel.close,
-		IsDone = isPanelOpen("Wheel"),
+		IsDone = isPanelOpen("Quests"),
 	},
 	{
-		Text = "Give it a spin!",
-		Path = { "Wheel", "Panel", "Spin" },
-		Place = "Top",
-		Begin = function()
-			spinsBefore = WheelPanel.countSpins()
-		end,
-		IsDone = function()
-			return spinsBefore == 0
-				or WheelPanel.countSpins() < spinsBefore and not WheelPanel.isSpinning()
-		end,
-	},
-	{
-		Text = "Free OPN Coins! Now let's go spend some.",
+		Text = "Just play, and the OPN Coins come by themselves!",
 		NextText = "Next",
 		Place = "Bottom",
 	},
 	{
-		Text = "Tap Shop!",
+		Text = "Now let's go spend some. Tap Shop!",
 		Path = { "HubMenu", "Menu", "Shop" },
 		Begin = ModalPanel.close,
 		IsDone = isPanelOpen("Shop"),
@@ -144,7 +134,7 @@ const STEPS: { Step } = {
 		IsDone = isTabOpen("Trucks"),
 	},
 	{
-		Text = "You get a free mystery box too. Tap Boxes!",
+		Text = "Your games bring free mystery boxes too. Tap Boxes!",
 		Path = { "Shop", "Panel", "Body", "Tabs", "Boxes" },
 		Place = "Bottom",
 		IsDone = isTabOpen("Boxes"),
@@ -154,6 +144,7 @@ const STEPS: { Step } = {
 		Path = { "Shop", "Panel", "Body", "Page", "FreeBox" },
 		Place = "Top",
 		IsDone = isFreeBoxTaken,
+		IsNeeded = isFreeBoxReady,
 	},
 	{
 		Text = "Open it! What's inside is yours to keep.",
@@ -163,6 +154,9 @@ const STEPS: { Step } = {
 			-- The count of boxes can arrive a moment after the free one was taken.
 			return os.clock() - begunAt > BOX_ARRIVE_SECONDS
 				and (player:GetAttribute("Boxes") or 0) == 0
+		end,
+		IsNeeded = function()
+			return isFreeBoxTaken() or (player:GetAttribute("Boxes") or 0) > 0
 		end,
 	},
 	{
@@ -227,7 +221,6 @@ local function begin(newIndex: number)
 	end
 	index = newIndex
 	hasTapped = false
-	noticeUntil = 0
 	begunAt = os.clock()
 	clearSpotlight()
 	local step = STEPS[newIndex]
@@ -257,20 +250,17 @@ local function skip()
 		begin(index + 1)
 	elseif isReplay then
 		stop()
-	elseif GuideRules.SkipProductId then
-		MarketplaceService:PromptProductPurchase(player, GuideRules.SkipProductId)
 	else
-		noticeUntil = os.clock() + NOTICE_SECONDS
+		hasSkipped = true
+		ReplicatedStorage.Remotes.Guide:FireServer(true)
+		stop()
 	end
 end
 
 local function start(newIsReplay: boolean)
 	stop()
 	isReplay = newIsReplay
-	local skipText = if isReplay
-		then "Close"
-		else `Skip {ROBUX_ICON}{formatNumber(GuideRules.SkipPrice)}`
-	dialog = GuideDialog.create(skipText, function()
+	dialog = GuideDialog.create(if isReplay then "Close" else "Skip", function()
 		hasTapped = true
 	end, skip)
 	begin(1)
@@ -306,16 +296,14 @@ local function goOn()
 	elseif hasTapped and step.NextText or step.IsDone and step.IsDone() then
 		begin(index + 1)
 	elseif step.Path and step.Path[1] ~= "HubMenu" and not ModalPanel.isOpen() then
-		-- The panel this step is about was closed, so go back to opening it.
-		begin(if step.Path[1] == "Shop" then SHOP_STEP else REWARDS_STEP)
+		begin(SHOP_STEP)
 	end
 end
 
 local function update()
-	if index == 0 and player:GetAttribute("Guide") ~= "Tour" then
+	if index == 0 and (hasSkipped or player:GetAttribute("Guide") ~= "Tour") then
 		return
 	end
-	-- Bought while the window was open.
 	local isOver = not isReplay and player:GetAttribute("Guide") == "Done"
 	if index > 0 and index < #STEPS and isOver then
 		stop()
@@ -344,21 +332,14 @@ local function update()
 		end
 		return
 	end
-	if WheelPanel.isSpinning() then
-		-- Nothing may stand in front of the wheel now.
-		clearSpotlight()
-		dialog.Hide()
-		return
-	end
 	if isActing then
 		return
 	end
 	goOn()
 	local step = STEPS[index]
 	if step and not isActing then
-		local isNotice = os.clock() < noticeUntil
 		dialog.Say({
-			Text = if isNotice then NOT_OPEN_TEXT else step.Text,
+			Text = step.Text,
 			HasSkip = index < #STEPS and not step.IsAfterTour,
 			SkipText = step.DeclineText,
 			NextText = step.NextText,

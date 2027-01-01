@@ -2,7 +2,7 @@
 
 -- In coins, by the order runners reach the top. The last one is for everybody
 -- after it too.
-const COINS = { 50, 35, 20, 10 }
+const COINS = { 20, 14, 8, 5 }
 const ORDINALS = { "1st", "2nd", "3rd" }
 
 local Module = {}

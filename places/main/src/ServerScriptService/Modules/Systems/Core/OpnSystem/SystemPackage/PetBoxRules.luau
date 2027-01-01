@@ -14,8 +14,6 @@ type Share = OpnShare.Share
 
 local Module = {}
 
-Module.Price = OpnEconomy.BoxPrice
-
 local function getTierPets(tierName: string): { Pet }
 	local pets: { Pet } = {}
 	for _, pet in OpnPetCatalog.Pets do
@@ -34,7 +32,7 @@ function Module.getChance(pet: Pet): number
 end
 
 --[[
-	Writes a pet's chance out in full, so nobody reads a rounded one before paying.
+	Writes a pet's chance out in full, never rounded.
 ]]
 function Module.getChanceText(pet: Pet): string
 	return `{string.format("%.6g", Module.getChance(pet))}%`
@@ -60,21 +58,22 @@ function Module.pick(tierRoll: number, petRoll: number): Pet
 end
 
 --[[
-	Pays for a box and hands over the pet in it, or coins for one the player has from any
-	game. A new pet comes along right away, chosen at the Unix time now. Changes nothing
-	when the coins don't cover it. Returns the coins paid back too.
+	Opens a box the player won in any game, and hands over the pet in it, or coins for one
+	they have. A new pet comes along right away, chosen at the Unix time now. Changes
+	nothing without a box. Returns the coins too.
 ]]
 function Module.open(
 	share: Share,
 	pet: Pet,
-	price: number,
 	others: { Share },
 	now: number
 ): (OpnShare.Result, number)
-	local result: OpnShare.Result = OpnShare.spend(share, price, OpnShare.getNet(others))
-	if result ~= "Done" then
-		return result, 0
+	local shares = table.clone(others)
+	table.insert(shares, share)
+	if OpnShare.getBoxes(shares) < 1 then
+		return "NoBox", 0
 	end
+	OpnShare.addBoxes(share, -1)
 	if OpnShare.owns({ share }, pet.Id) or OpnShare.owns(others, pet.Id) then
 		local coins = OpnEconomy.getTier(pet.Rarity).DuplicateCoins
 		OpnShare.earn(share, coins)

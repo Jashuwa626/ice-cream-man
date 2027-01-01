@@ -4,6 +4,7 @@ const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 const BoxPrizes = require("./BoxPrizes")
 const BoxRules = require("../SystemPackage/BoxRules")
+const FreeBoxRules = require("../SystemPackage/FreeBoxRules")
 const HubServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HubSystem/SystemPackage/HubServerService"
 )
@@ -25,21 +26,24 @@ const WalletServerService = require("../../WalletSystem/SystemPackage/WalletServ
 
 local Module = {}
 
-local function payAsync(player: Player): boolean
-	if player:GetAttribute("CanBuyBoxes") ~= true then
-		WalletServerService:Tell(player, "Win a game to get a box!")
+local function takeFree(player: Player): boolean
+	-- Before the save arrives, nobody knows when the last one was.
+	if not WalletServerService:IsLoaded(player) then
 		return false
 	end
-	local isReady = WalletServerService:PrepareToSpendAsync(player)
-	local result: WalletServerService.BuyResult = if isReady
-		then WalletServerService:Spend(player, BoxRules.Price)
-		else "NotReady"
-	if result ~= "Bought" then
-		ShopServerService:Refuse(player, result, BoxRules.Price)
-	else
-		WalletServerService:Cheer(player)
+	local now = os.time()
+	local openedAt = WalletServerService:GetMark(player, FreeBoxRules.Mark)
+	local finishedAt = WalletServerService:GetMark(player, FreeBoxRules.FinishedMark)
+	if not FreeBoxRules.hasPlayed(openedAt, finishedAt) then
+		WalletServerService:Tell(player, "Finish a game to get a box!")
+		return false
+	elseif not FreeBoxRules.isReady(openedAt, finishedAt, now) then
+		local minutes = math.ceil(FreeBoxRules.getWait(openedAt, now) / 60)
+		WalletServerService:Tell(player, `Your next box is ready in {minutes} min!`)
+		return false
 	end
-	return result == "Bought"
+	WalletServerService:SetMark(player, FreeBoxRules.Mark, now)
+	return true
 end
 
 function Module:Init()
@@ -57,7 +61,7 @@ function Module:Init()
 			WalletServerService:AddBox(player)
 			WalletServerService:Tell(player, "You got a mystery box!")
 		end,
-		PayAsync = payAsync,
+		TakeFree = takeFree,
 		TakeBox = function(player)
 			return WalletServerService:TakeBox(player)
 		end,

@@ -4,6 +4,8 @@ const HubLayout = require("./HubLayout")
 const InviteRules = require(
 	"@game/ServerScriptService/Modules/Systems/Social/InviteSystem/SystemPackage/InviteRules"
 )
+const OpnEconomy =
+	require("@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/OpnEconomy")
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 
 const GRASS = Color3.fromRGB(134, 160, 92)
@@ -25,17 +27,22 @@ const ITEM_LABEL_DISTANCE = 32
 
 const LABEL_NAMES = { "Title", "Line", "Price" }
 
-const WHEEL_SLICES = 12
-const WHEEL_BULBS = 24
-const WHEEL_POLE_ACROSS = 8.8
-const WHEEL_POLE_HEIGHT = 16
-const WHEEL_RIM = Color3.fromRGB(188, 118, 60)
-const WHEEL_WAFFLE = Color3.fromRGB(226, 160, 88)
-const WHEEL_GOLD = Color3.fromRGB(238, 186, 76)
-const WHEEL_RED = Color3.fromRGB(196, 62, 74)
-const WHEEL_PINK = Color3.fromRGB(240, 150, 176)
-const WHEEL_CREAM = Color3.fromRGB(252, 242, 222)
-const WHEEL_COLORS = {
+const BOARD_BULBS = 24
+const PLANK_NAMES = { "Quick", "Longer", "Hard" }
+const PLANK_COLORS = {
+	Color3.fromRGB(74, 142, 122),
+	Color3.fromRGB(186, 104, 52),
+	Color3.fromRGB(164, 52, 66),
+}
+const BOARD_POLE_ACROSS = 8.8
+const BOARD_POLE_HEIGHT = 16
+const BOARD_RIM = Color3.fromRGB(188, 118, 60)
+const BOARD_WAFFLE = Color3.fromRGB(226, 160, 88)
+const BOARD_GOLD = Color3.fromRGB(238, 186, 76)
+const BOARD_RED = Color3.fromRGB(196, 62, 74)
+const BOARD_PINK = Color3.fromRGB(240, 150, 176)
+const BOARD_CREAM = Color3.fromRGB(252, 242, 222)
+const BOARD_COLORS = {
 	Color3.fromRGB(236, 140, 166),
 	Color3.fromRGB(246, 234, 214),
 	Color3.fromRGB(128, 200, 186),
@@ -48,10 +55,10 @@ export type ShopStand = {
 	Kind: string,
 	Name: string,
 	Coins: number?, -- nil for something free
-	Robux: number?,
+	Robux: number?, -- nil while no pass sells it
 	Reach: number,
 	OnMain: (player: Player) -> (),
-	OnRobux: (player: Player) -> (),
+	OnRobux: ((player: Player) -> ())?,
 }
 
 local Module = {}
@@ -161,7 +168,7 @@ function Module.build(): Folder
 	Module.addWatchScreen(folder)
 	Module.addLeaderboards(folder)
 	Module.addInviteStand(folder)
-	Module.addWheelStand(folder)
+	Module.addQuestBoard(folder)
 	Module.addBigButton(folder)
 
 	local spawnLocation = Instance.new("SpawnLocation")
@@ -232,6 +239,8 @@ function Module.addShop(stand: BasePart, item: ShopStand)
 	prompt.Style = Enum.ProximityPromptStyle.Custom
 	if item.Coins then
 		stand:SetAttribute("Coins", item.Coins)
+	end
+	if item.Robux and item.OnRobux then
 		stand:SetAttribute("Robux", item.Robux)
 		local words = `Buy for {utf8.char(0xE002)}{item.Robux}`
 		local paid = Module.addPrompt(stand, item.Name, words, item.Reach, item.OnRobux)
@@ -350,27 +359,27 @@ end
 -- Two candy-striped poles with a line of little flags up to the cone on top.
 local function addBunting(parent: Instance, front: CFrame, top: Vector3)
 	for _, side in { -1, 1 } do
-		local pole = front * CFrame.new(side * WHEEL_POLE_ACROSS, 0, 0.6)
+		local pole = front * CFrame.new(side * BOARD_POLE_ACROSS, 0, 0.6)
 		for band = 0, 6 do
 			Shapes.column(
-				"WheelPole",
+				"QuestPole",
 				0.9,
-				WHEEL_POLE_HEIGHT / 7,
-				pole * CFrame.new(0, WHEEL_POLE_HEIGHT / 7 * (band + 0.5), 0),
-				if band % 2 == 0 then WHEEL_RED else WHEEL_CREAM
+				BOARD_POLE_HEIGHT / 7,
+				pole * CFrame.new(0, BOARD_POLE_HEIGHT / 7 * (band + 0.5), 0),
+				if band % 2 == 0 then BOARD_RED else BOARD_CREAM
 			).Parent =
 				parent
 		end
-		Shapes.column("WheelPoleFoot", 2.2, 0.8, pole * CFrame.new(0, 0.4, 0), WHEEL_GOLD).Parent =
+		Shapes.column("QuestPoleFoot", 2.2, 0.8, pole * CFrame.new(0, 0.4, 0), BOARD_GOLD).Parent =
 			parent
 		Shapes.puff(
-			"WheelPoleBall",
+			"QuestPoleBall",
 			Vector3.one * 1.7,
-			pole * CFrame.new(0, WHEEL_POLE_HEIGHT + 0.6, 0),
-			WHEEL_GOLD
+			pole * CFrame.new(0, BOARD_POLE_HEIGHT + 0.6, 0),
+			BOARD_GOLD
 		).Parent =
 			parent
-		local from = (pole * CFrame.new(0, WHEEL_POLE_HEIGHT - 0.2, 0)).Position
+		local from = (pole * CFrame.new(0, BOARD_POLE_HEIGHT - 0.2, 0)).Position
 		local to = front * (top + Vector3.xAxis * side * 1.6)
 		for flag = 1, 5 do
 			local share = (flag - 0.5) / 5
@@ -378,14 +387,14 @@ local function addBunting(parent: Instance, front: CFrame, top: Vector3)
 			local spot = from:Lerp(to, share) - Vector3.yAxis * math.sin(share * math.pi) * 0.9
 			for _, half in { -1, 1 } do
 				Shapes.wedge(
-					"WheelFlag",
+					"QuestFlag",
 					Vector3.new(0.16, 1.6, 0.6),
 					CFrame.new(spot)
 						* front.Rotation
 						* CFrame.Angles(0, 0, math.pi)
 						* CFrame.new(half * 0.3, 0.5, 0)
 						* CFrame.Angles(0, math.rad(-90 * half), 0),
-					WHEEL_COLORS[flag % #WHEEL_COLORS + 1]
+					BOARD_COLORS[flag % #BOARD_COLORS + 1]
 				).Parent =
 					parent
 			end
@@ -396,26 +405,26 @@ end
 local function addConeTopper(parent: Instance, foot: CFrame)
 	local pieces = {
 		Shapes.cone(
-			"WheelTopper",
+			"QuestTopper",
 			3.2,
 			3.8,
 			foot * CFrame.new(0, 1.9, 0) * CFrame.Angles(math.pi, 0, 0),
-			WHEEL_WAFFLE
+			BOARD_WAFFLE
 		),
-		Shapes.column("WheelTopper", 3.3, 0.5, foot * CFrame.new(0, 3.7, 0), WHEEL_RIM),
+		Shapes.column("QuestTopper", 3.3, 0.5, foot * CFrame.new(0, 3.7, 0), BOARD_RIM),
 		Shapes.puff(
-			"WheelTopper",
+			"QuestTopper",
 			Vector3.new(3.8, 3.1, 3.8),
 			foot * CFrame.new(0, 5, 0),
-			WHEEL_PINK
+			BOARD_PINK
 		),
 		Shapes.puff(
-			"WheelTopper",
+			"QuestTopper",
 			Vector3.new(2.7, 2.2, 2.7),
 			foot * CFrame.new(0, 6.9, 0),
-			WHEEL_CREAM
+			BOARD_CREAM
 		),
-		Shapes.puff("WheelTopper", Vector3.one * 1.2, foot * CFrame.new(0, 8.3, 0), WHEEL_RED),
+		Shapes.puff("QuestTopper", Vector3.one * 1.2, foot * CFrame.new(0, 8.3, 0), BOARD_RED),
 	}
 	for index = 0, 9 do
 		local turn = CFrame.Angles(0, index * 2.4, 0)
@@ -423,10 +432,10 @@ local function addConeTopper(parent: Instance, foot: CFrame)
 		table.insert(
 			pieces,
 			Shapes.block(
-				"WheelTopper",
+				"QuestTopper",
 				Vector3.new(0.55, 0.2, 0.2),
 				foot * CFrame.new(0, 5, 0) * turn * CFrame.new(0, 1.75, 0),
-				WHEEL_COLORS[index % #WHEEL_COLORS + 1]
+				BOARD_COLORS[index % #BOARD_COLORS + 1]
 			)
 		)
 	end
@@ -435,99 +444,98 @@ local function addConeTopper(parent: Instance, foot: CFrame)
 	end
 end
 
--- A tall prize wheel, so the first thing a newcomer sees is something to press.
-function Module.addWheelStand(parent: Instance)
-	local front = HubLayout.WheelStand
+-- One of the three quests of a day, with what it pays.
+local function addQuestPlank(parent: Instance, center: CFrame, index: number, coins: number)
+	local plank = Shapes.block("QuestPlank", Vector3.new(9, 2, 0.4), center, PLANK_COLORS[index], {
+		Material = Enum.Material.Wood,
+	})
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Position = UDim2.fromScale(0.06, 0.1)
+	label.Size = UDim2.fromScale(0.68, 0.8)
+	label.Font = Enum.Font.PermanentMarker
+	label.Text = `{PLANK_NAMES[index]}  {coins}`
+	label.TextColor3 = BOARD_CREAM
+	label.TextScaled = true
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.Color = Color3.fromRGB(70, 36, 30)
+	stroke.Parent = label
+	label.Parent = gui
+	gui.Parent = plank
+	plank.Parent = parent
+	Shapes.column(
+		"QuestCoin",
+		1.4,
+		0.3,
+		center * CFrame.new(-3.3, 0, -0.3) * CFrame.Angles(math.pi / 2, 0, 0),
+		BOARD_GOLD,
+		{ Material = Enum.Material.Foil }
+	).Parent =
+		parent
+end
+
+-- A tall round board, so the first thing a newcomer sees is what there is to do today.
+function Module.addQuestBoard(parent: Instance)
+	local front = HubLayout.QuestStand
 	local hub = front * CFrame.new(0, 9.6, 0)
 	local face = hub * CFrame.Angles(math.pi / 2, 0, 0)
-	Shapes.block("WheelBase", Vector3.new(12, 0.8, 5), front * CFrame.new(0, 0.4, 1), CURB, {
+	Shapes.block("QuestBase", Vector3.new(12, 0.8, 5), front * CFrame.new(0, 0.4, 1), CURB, {
 		Material = Enum.Material.Concrete,
 	}).Parent =
 		parent
-	Shapes.block("WheelBase", Vector3.new(10, 0.7, 3.6), front * CFrame.new(0, 1.1, 1), WHEEL_RED).Parent =
+	Shapes.block("QuestBase", Vector3.new(10, 0.7, 3.6), front * CFrame.new(0, 1.1, 1), BOARD_RED).Parent =
 		parent
 	for _, side in { -1, 1 } do
 		Shapes.block(
-			"WheelLeg",
+			"QuestLeg",
 			Vector3.new(1.1, 9, 1.1),
 			front * CFrame.new(side * 2.4, 5.4, 1.4) * CFrame.Angles(0, 0, side * 0.24),
-			WHEEL_GOLD
+			BOARD_GOLD
 		).Parent =
 			parent
 	end
-	Shapes.column("WheelBack", 15.4, 0.6, face * CFrame.new(0, 0.3, 0), WHEEL_GOLD).Parent = parent
-	local rim = Shapes.column("WheelRim", 14.8, 0.8, face, WHEEL_RED)
+	Shapes.column("QuestBack", 15.4, 0.6, face * CFrame.new(0, 0.3, 0), BOARD_GOLD).Parent = parent
+	local rim = Shapes.column("QuestRim", 14.8, 0.8, face, BOARD_RED)
 	rim.CanCollide = true
 	rim.Parent = parent
-	Shapes.column("WheelRimTrim", 12.9, 0.9, face, WHEEL_GOLD).Parent = parent
-	for slice = 0, WHEEL_SLICES - 1 do
-		local turn = hub * CFrame.Angles(0, 0, slice / WHEEL_SLICES * math.pi * 2)
-		local width = 6 * math.tan(math.pi / WHEEL_SLICES)
-		for _, side in { -1, 1 } do
-			Shapes.wedge(
-				"WheelSlice",
-				Vector3.new(0.5, 6, width),
-				turn
-					* CFrame.new(0, 3, -0.4)
-					* CFrame.Angles(0, 0, math.pi)
-					* CFrame.new(side * width / 2, 0, 0)
-					* CFrame.Angles(0, math.rad(-90 * side), 0),
-				WHEEL_COLORS[slice % #WHEEL_COLORS + 1]
-			).Parent =
-				parent
-		end
-		local coin = Shapes.column(
-			"WheelCoin",
-			1.3,
-			0.3,
-			turn * CFrame.new(0, 4.5, -0.7) * CFrame.Angles(math.pi / 2, 0, 0),
-			WHEEL_GOLD
-		)
-		coin.Parent = parent
-		local edge = turn * CFrame.Angles(0, 0, math.pi / WHEEL_SLICES)
-		Shapes.block(
-			"WheelSpoke",
-			Vector3.new(0.22, 6.2, 0.3),
-			edge * CFrame.new(0, 3.1, -0.6),
-			WHEEL_CREAM
-		).Parent =
-			parent
+	Shapes.column("QuestRimTrim", 12.9, 0.9, face, BOARD_GOLD).Parent = parent
+	Shapes.column("QuestFace", 12.3, 0.9, face * CFrame.new(0, -0.1, 0), BOARD_WAFFLE, {
+		Material = Enum.Material.WoodPlanks,
+	}).Parent =
+		parent
+	for index, coins in OpnEconomy.QuestCoins do
+		addQuestPlank(parent, hub * CFrame.new(0, 5 - index * 2.5, -0.8), index, coins)
 	end
-	for index = 0, WHEEL_BULBS - 1 do
-		local angle = index / WHEEL_BULBS * math.pi * 2
+	for index = 0, BOARD_BULBS - 1 do
+		local angle = index / BOARD_BULBS * math.pi * 2
 		local bulb = Shapes.puff(
-			"WheelBulb",
+			"QuestBulb",
 			Vector3.one * 0.75,
 			hub * CFrame.new(math.sin(angle) * 6.95, math.cos(angle) * 6.95, -0.6),
-			WHEEL_CREAM,
+			BOARD_CREAM,
 			{ Material = Enum.Material.Neon }
 		)
 		bulb:SetAttribute("Index", index)
 		-- Clients make the lights run around.
-		bulb:AddTag("WheelBulb")
+		bulb:AddTag("QuestBulb")
 		bulb.Parent = parent
 	end
-	Shapes.column("WheelCap", 2.8, 1.2, face * CFrame.new(0, -0.5, 0), WHEEL_GOLD).Parent = parent
-	Shapes.puff("WheelCherry", Vector3.new(1.9, 1.9, 1.4), hub * CFrame.new(0, 0, -1.2), WHEEL_RED).Parent =
-		parent
-	Shapes.cone(
-		"WheelPointer",
-		2,
-		2.8,
-		hub * CFrame.new(0, 6.9, -1.2) * CFrame.Angles(math.pi, 0, 0),
-		WHEEL_CREAM
-	).Parent =
-		parent
 	local top = Vector3.new(0, 16.8, 0.2)
 	addConeTopper(parent, front * CFrame.new(top))
 	addBunting(parent, front, top + Vector3.yAxis * 1.4)
-	Module.addLabel(rim, "Lucky wheel", "Free spins!", 18.6)
+	Module.addLabel(rim, "Daily quests", "Three new ones every day!", 18.6)
 	local foot = Instance.new("Attachment")
 	foot.Parent = rim
 	foot.WorldPosition = front * Vector3.new(0, 3, -2)
-	local prompt = Module.addPrompt(rim, "Lucky wheel", "Spin", 14, function() end)
+	local prompt = Module.addPrompt(rim, "Daily quests", "Look", 14, function() end)
 	prompt.Parent = foot
-	prompt:AddTag("WheelPrompt")
+	prompt:AddTag("QuestPrompt")
 end
 
 function Module.addBigButton(parent: Instance)

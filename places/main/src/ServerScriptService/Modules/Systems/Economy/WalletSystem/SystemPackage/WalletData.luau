@@ -20,6 +20,9 @@ export type Saved = {
 	LastChange: string?, -- the id of the last change that was saved
 }
 
+-- What quests paid on a UTC day.
+export type QuestPay = { Day: number, Coins: number }
+
 -- What happened to a player since the last save, all of it saved together.
 export type Change = {
 	Id: string,
@@ -28,7 +31,9 @@ export type Change = {
 	Owned: { [string]: boolean? },
 	Marks: { [string]: number? },
 	Loadout: { [string]: string? }?, -- nil while nobody knows what was there
-	Share: OpnShare.Share, -- only its pets count, since Coins has the coins
+	-- Only its pets and the welcome count, since Coins has the coins.
+	Share: OpnShare.Share,
+	Quest: QuestPay?, -- already in Coins
 }
 
 -- Roblox only sends a receipt again until it is accepted, so old ones can go.
@@ -86,6 +91,11 @@ function Module.merge(data: Saved, change: Change): boolean
 	if (change.Share.PetAt or -1) > (share.PetAt or -1) then
 		share.Pet = change.Share.Pet
 		share.PetAt = change.Share.PetAt
+	end
+	share.HasWelcome = share.HasWelcome or change.Share.HasWelcome
+	local quest = change.Quest
+	if quest then
+		OpnShare.countQuest(share, quest.Coins, quest.Day)
 	end
 	data.Opn = share
 	local owned: { [string]: boolean? } = data.Owned or {}

@@ -3,7 +3,9 @@
 const MarketplaceService = game:GetService("MarketplaceService")
 const Players = game:GetService("Players")
 
-const CoinPacks = require("./CoinPacks")
+const OpnTelemetryServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/OpnTelemetryServerService"
+)
 const WalletServerService = require("./WalletServerService")
 const WalletTypes = require("./WalletTypes")
 const formatNumber = require("@game/ServerScriptService/Modules/Utilities/formatNumber")
@@ -53,7 +55,7 @@ function Module:Register(item: ShopItem)
 end
 
 --[[
-	Adds a product that is not coins. Granting twice must do no harm, because
+	Adds a product. Granting twice must do no harm, because
 	Roblox can send a receipt again.
 ]]
 function Module:RegisterProduct(productId: number, grant: Grant)
@@ -91,6 +93,7 @@ function Module:BuyWithCoinsAsync(player: Player, id: string)
 		then WalletServerService:Buy(player, id, price.Coins)
 		else "NotReady"
 	if result == "Bought" then
+		OpnTelemetryServerService:Spent(player, price.Coins, id)
 		WalletServerService:Cheer(player)
 		WalletServerService:Tell(player, `{item.Name} is yours and equipped!`)
 		item.Equip(player)
@@ -114,24 +117,6 @@ function Module:BuyWithRobux(player: Player, id: string)
 	end
 end
 
---[[
-	Asks a player to pay for a product, or says why they can't yet.
-]]
-function Module:BuyProduct(player: Player, productId: number?)
-	if productId then
-		MarketplaceService:PromptProductPurchase(player, productId)
-	else
-		WalletServerService:Tell(player, NOT_OPEN_TEXT)
-	end
-end
-
-function Module:BuyPack(player: Player, id: string)
-	local pack = CoinPacks.find(id)
-	if pack then
-		Module:BuyProduct(player, pack.ProductId)
-	end
-end
-
 function Module:Init()
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(
 		function(player: Player, passId: number, wasPurchased: boolean)
@@ -145,19 +130,13 @@ function Module:Init()
 		end
 	)
 	MarketplaceService.ProcessReceipt = function(receipt: { [string]: any })
-		local pack = CoinPacks.findByProduct(receipt.ProductId)
 		local player = Players:GetPlayerByUserId(receipt.PlayerId)
 		local grant = grantsByProduct[receipt.ProductId]
 		-- Without a grant, Roblox sends the receipt again the next time they play.
 		if not player then
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
-		local isSaved = false
-		if pack then
-			isSaved = WalletServerService:AddPurchaseAsync(player, receipt.PurchaseId, pack.Coins)
-		elseif grant then
-			isSaved = grant(player, receipt.PurchaseId)
-		end
+		local isSaved = grant ~= nil and grant(player, receipt.PurchaseId)
 		if isSaved then
 			WalletServerService:Cheer(player)
 		end

@@ -12,9 +12,6 @@ const HubServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HubSystem/SystemPackage/HubServerService"
 )
 const MascotBuilder = require("../SystemPackage/MascotBuilder")
-const ShopServerService = require(
-	"@game/ServerScriptService/Modules/Systems/Economy/WalletSystem/SystemPackage/ShopServerService"
-)
 const WalletServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/WalletSystem/SystemPackage/WalletServerService"
 )
@@ -80,9 +77,12 @@ local function onPlayerAddedAsync(player: Player)
 	enterFirstGameAsync(player)
 end
 
-local function onGuideFinished(player: Player)
-	if player:GetAttribute("Guide") == "Tour" then
-		setStep(player, GuideRules.Steps.Finished)
+local function onGuideFinished(player: Player, isSkipped: unknown)
+	if player:GetAttribute("Guide") ~= "Tour" then
+		return
+	end
+	setStep(player, GuideRules.Steps.Finished)
+	if isSkipped ~= true then
 		WalletServerService:Award(player, GuideRules.Reward, "You know it all now!")
 	end
 end
@@ -102,15 +102,6 @@ end
 
 function Module:Init()
 	ReplicatedStorage.Remotes.Guide.OnServerEvent:Connect(onGuideFinished)
-	if GuideRules.SkipProductId then
-		ShopServerService:RegisterProduct(GuideRules.SkipProductId, function(player)
-			if not WalletServerService:IsLoaded(player) then
-				return false
-			end
-			setStep(player, GuideRules.Steps.Finished)
-			return WalletServerService:SaveAsync(player)
-		end)
-	end
 end
 
 function Module:Start()

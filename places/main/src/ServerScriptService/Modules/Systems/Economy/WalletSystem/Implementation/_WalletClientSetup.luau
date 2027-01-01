@@ -10,9 +10,6 @@ const UserInputService = game:GetService("UserInputService")
 const HudView = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/HudSystem/SystemPackage/HudView"
 )
-const WheelPanel = require(
-	"@game/ServerScriptService/Modules/Systems/Economy/WheelSystem/Implementation/WheelPanel"
-)
 const ShopParts =
 	require("@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/ShopParts")
 const getBalance = require("../SystemPackage/getBalance")
@@ -155,8 +152,6 @@ function Module:Start()
 			local coins = getBalance(player)
 			if not coins then
 				count.Text = "Loading"
-				return
-			elseif WheelPanel.isSpinning() then
 				return
 			end
 			-- The number rolls up to its new value.

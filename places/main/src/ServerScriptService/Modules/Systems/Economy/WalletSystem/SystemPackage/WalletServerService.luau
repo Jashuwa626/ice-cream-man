@@ -29,6 +29,7 @@ type Wallet = {
 	Marks: { [string]: number? },
 	Boxes: number,
 	UnsavedBoxes: number, -- got minus opened since the last save
+	UnsavedQuest: WalletData.QuestPay?,
 	Loadout: { [string]: string? },
 	HasUnsavedItems: boolean, -- or marks, pets, or a changed loadout
 	-- On its way to the store, or to be sent again after a save failed.
@@ -121,10 +122,12 @@ local function takeChange(wallet: Wallet): WalletData.Change
 		Marks = table.clone(wallet.Marks),
 		Loadout = if wallet.IsLoaded then table.clone(wallet.Loadout) else nil,
 		Share = table.clone(wallet.Share),
+		Quest = wallet.UnsavedQuest,
 	}
 	change.Share.Pets = table.clone(wallet.Share.Pets)
 	wallet.Unsaved = 0
 	wallet.UnsavedBoxes = 0
+	wallet.UnsavedQuest = nil
 	wallet.HasUnsavedItems = false
 	return change
 end
@@ -280,6 +283,49 @@ function Module:AddQuietly(player: Player, amount: number)
 		earn(wallet, amount)
 		publish(player, wallet)
 	end
+end
+
+--[[
+	Pays for a daily quest, as far as the day's quest coins reach in all OPN games
+	together. Returns how many it paid.
+]]
+function Module:AwardQuest(player: Player, coins: number, reason: string): number
+	local wallet = wallets[player]
+	if not wallet then
+		return 0
+	end
+	local day = OpnShare.getDay(os.time())
+	local others = OpnServerService:GetOthers(player)
+	local paid = OpnShare.earnQuest(wallet.Share, others, coins, day)
+	wallet.Unsaved += paid
+	local before = wallet.UnsavedQuest
+	local unsaved = if before and before.Day == day then before.Coins else 0
+	wallet.UnsavedQuest = { Day = day, Coins = unsaved + paid }
+	publish(player, wallet)
+	ReplicatedStorage.Remotes.Coins:FireClient(
+		player,
+		paid,
+		if paid > 0 then reason else "Quest done! You have all of today's quest coins."
+	)
+	return paid
+end
+
+--[[
+	Pays the coins for the first game somebody finishes in any OPN game. Does nothing from
+	then on, or while nobody knows yet whether they had them.
+]]
+function Module:AwardWelcome(player: Player): number
+	local wallet = wallets[player]
+	if not wallet or not wallet.IsLoaded or OpnServerService:GetState(player) == "Loading" then
+		return 0
+	end
+	local paid = OpnShare.earnWelcome(wallet.Share, OpnServerService:GetOthers(player))
+	if paid > 0 then
+		wallet.Unsaved += paid
+		publish(player, wallet)
+		ReplicatedStorage.Remotes.Coins:FireClient(player, paid, "Welcome to OPN!")
+	end
+	return paid
 end
 
 --[[
