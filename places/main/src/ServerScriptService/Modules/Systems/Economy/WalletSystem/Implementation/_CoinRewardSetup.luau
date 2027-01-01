@@ -119,7 +119,7 @@ local function placeCoins()
 		coin:SetAttribute("Index", index)
 		coin.Parent = newFolder
 	end
-	local sackSpot = CoinScatter.getSackSpot(random)
+	local sackSpot = CoinScatter.getSackSpot(random, spots)
 	if sackSpot then
 		local sack = CoinModels.createSack("Sack", sackSpot)
 		sack.Parent = newFolder

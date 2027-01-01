@@ -11,8 +11,8 @@ const ROAD_COINS = 6
 -- How far along a trail its coins are, well away from both ends so they only show
 -- to somebody who takes it.
 const TRAIL_COIN_SHARES = { 0.35, 0.72 }
--- Between the coins of a trail.
-const SACK_SHARE = 0.53
+-- Trails are as short as 30 studs, and the sack must not stand on a coin.
+const SACK_CLEARANCE = 9
 -- On top of the paving.
 const SACK_HEIGHT = 0.7
 const COIN_HEIGHT = 3
@@ -80,23 +80,38 @@ function Module.getSpots(random: Random, course: HillCourse.Course): { Vector3 }
 	return spots
 end
 
---[[
-	Returns where this round's sack of coins stands: in the middle of a random trail, or
-	nil on a hill without any.
-]]
-function Module.getSackSpot(random: Random): Vector3?
-	local trails: { { Vector3 } } = {}
-	for _, cubby in HillLayout.getCubbies() do
-		for _, trail in HillLayout.getTrails(cubby) do
-			table.insert(trails, trail)
+-- The spot of a trail with the most room around it, and how much that is.
+local function findRoom(trail: { Vector3 }, coins: { Vector3 }): (Vector3, number)
+	local best, most = Vector3.zero, 0
+	const last = #trail - math.ceil(#trail * TRAIL_COIN_SHARES[1] / 2)
+	for index = math.ceil(#trail * TRAIL_COIN_SHARES[1] / 2), last do
+		local spot = HillLayout.toWorld(trail[index].X, SACK_HEIGHT, trail[index].Z)
+		local room = math.huge
+		for _, coin in coins do
+			room = math.min(room, (coin - spot).Magnitude)
+		end
+		if room > most then
+			best, most = spot, room
 		end
 	end
-	if #trails == 0 then
-		return nil
+	return best, most
+end
+
+--[[
+	Returns where this round's sack stands: along a random trail, clear of the coins, or
+	nil on a hill without room for it.
+]]
+function Module.getSackSpot(random: Random, coins: { Vector3 }): Vector3?
+	local free: { Vector3 } = {}
+	for _, cubby in HillLayout.getCubbies() do
+		for _, trail in HillLayout.getTrails(cubby) do
+			local spot, room = findRoom(trail, coins)
+			if room >= SACK_CLEARANCE then
+				table.insert(free, spot)
+			end
+		end
 	end
-	local trail = trails[random:NextInteger(1, #trails)]
-	local spot = trail[math.round(#trail * SACK_SHARE)]
-	return HillLayout.toWorld(spot.X, SACK_HEIGHT, spot.Z)
+	return if #free > 0 then free[random:NextInteger(1, #free)] else nil
 end
 
 return Module

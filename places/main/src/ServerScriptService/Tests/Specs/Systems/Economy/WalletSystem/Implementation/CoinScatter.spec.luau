@@ -71,7 +71,7 @@ describe("CoinScatter", function()
 		for seed = 1, 20 do
 			local random = Random.new(seed)
 			local spots = CoinScatter.getSpots(random, HillCourse.get("SanFrancisco"))
-			local sack = CoinScatter.getSackSpot(random)
+			local sack = CoinScatter.getSackSpot(random, spots)
 			if not sack or not isOnTrail(sack) then
 				table.insert(wrong, `{seed} is off the trails`)
 				continue
