@@ -5,8 +5,9 @@ const RollServerService = require(
 )
 const RunnerServerService = require("../SystemPackage/RunnerServerService")
 
--- As long as the whole roll, and the trip its message takes.
-const SAFE_SECONDS = 0.95
+-- As long as the dash. Rolling nonstop still leaves a runner open three quarters of
+-- the time.
+const SAFE_SECONDS = 0.75
 
 local Module = {}
 

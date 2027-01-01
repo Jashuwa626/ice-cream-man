@@ -99,7 +99,7 @@ end
 
 const STEPS: { Step } = {
 	{
-		Text = "Nice run! I'm Swirly. Want to see what your coins can do?",
+		Text = "Nice run! I'm Swirly. Want to see what your OPN Coins can do?",
 		NextText = "Show me!",
 	},
 	{
@@ -121,7 +121,7 @@ const STEPS: { Step } = {
 		end,
 	},
 	{
-		Text = "Free coins! Now let's go spend some.",
+		Text = "Free OPN Coins! Now let's go spend some.",
 		NextText = "Next",
 		Place = "Bottom",
 	},
@@ -183,7 +183,7 @@ const STEPS: { Step } = {
 		Begin = ModalPanel.close,
 	},
 	{
-		Text = `Join our group for {GroupGiftRules.Coins} coins, a pet, and a mystery box!`,
+		Text = `Join our group for {GroupGiftRules.Coins} OPN Coins, a pet, and a mystery box!`,
 		NextText = "Join",
 		DeclineText = "Not now",
 		ActAsync = function()
@@ -194,7 +194,7 @@ const STEPS: { Step } = {
 		end,
 	},
 	{
-		Text = `That's all! Here's {GuideRules.Reward} coins. Tap Play!`,
+		Text = `That's all! Here's {GuideRules.Reward} OPN Coins. Tap Play!`,
 		Path = { "HubMenu", "Play" },
 		Begin = ModalPanel.close,
 		IsDone = function()

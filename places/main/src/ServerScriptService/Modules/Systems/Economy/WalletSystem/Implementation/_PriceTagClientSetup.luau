@@ -64,14 +64,14 @@ local function refresh(stand: Instance)
 	if tag and tag:IsA("TextLabel") and typeof(coins) == "number" then
 		tag.Text = if isOwned
 			then getTagText(stand)
-			else `{ROBUX_ICON}{robux}  or  {formatNumber(coins)} coins`
+			else `{ROBUX_ICON}{robux}  or  {formatNumber(coins)} OPN Coins`
 		tag.TextColor3 = if isOwned then GREEN else GOLD
 	end
 	local main = stand:FindFirstChild("MainPrompt")
 	if main and main:IsA("ProximityPrompt") then
 		main.ActionText = if isOwned
 			then getEquipText(stand)
-			else `Buy for {formatNumber(coins :: number)} coins`
+			else `Buy for {formatNumber(coins :: number)} OPN Coins`
 		-- A hold, so nobody spends a week of coins on a stray tap.
 		main.HoldDuration = if isOwned then 0 else COIN_HOLD_SECONDS
 	end

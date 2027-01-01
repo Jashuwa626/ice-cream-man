@@ -42,7 +42,11 @@ function Module.build(): Model
 		part.Parent = model
 	end
 	for _, side in { -1, 1 } do
-		add(Shapes.column("Leg", 0.32, 0.9, CFrame.new(side * 0.42, 0.75, 0), DARK))
+		-- Leans in, so its top ends inside the tip of the cone.
+		local hip = Vector3.new(side * 0.2, 1.4, 0)
+		local foot = Vector3.new(side * 0.44, 0.3, 0)
+		local leg = CFrame.lookAt((hip + foot) / 2, hip) * CFrame.Angles(-math.pi / 2, 0, 0)
+		add(Shapes.column("Leg", 0.32, (hip - foot).Magnitude, leg, DARK))
 		add(
 			Shapes.puff(
 				"Shoe",
@@ -55,6 +59,7 @@ function Module.build(): Model
 	add(
 		Shapes.cone("Cone", 2.3, 2.9, CFrame.new(0, 2.35, 0) * CFrame.Angles(math.pi, 0, 0), WAFFLE)
 	)
+	add(Shapes.puff("Tip", Vector3.new(0.9, 0.9, 0.9), CFrame.new(0, 1.5, 0), WAFFLE))
 	for ring = 0, 2 do
 		local height = 3.25 - ring * 0.62
 		local width = 2.3 * (height - 0.9) / 2.9 + 0.12
@@ -125,8 +130,8 @@ function Module.build(): Model
 	add(Shapes.puff("Knot", Vector3.one * 0.34, CFrame.new(0, 3.72, -1.42), RED))
 
 	-- One hand on the hip and the other up in a wave.
-	local wave = CFrame.new(1.02, 3.2, -0.1) * CFrame.Angles(0, 0, -0.9)
-	local rest = CFrame.new(-1.02, 3.2, -0.1) * CFrame.Angles(0, 0, 2.3)
+	local wave = CFrame.new(0.82, 3.2, -0.1) * CFrame.Angles(0, 0, -0.9)
+	local rest = CFrame.new(-0.82, 3.2, -0.1) * CFrame.Angles(0, 0, 2.3)
 	for _, arm in { wave, rest } do
 		add(Shapes.column("Arm", 0.28, 1.3, arm * CFrame.new(0, 0.6, 0), DARK))
 		add(Shapes.puff("Glove", Vector3.one * 0.68, arm * CFrame.new(0, 1.35, 0), WHITE))

@@ -17,10 +17,14 @@ const getBalance = require("../../WalletSystem/SystemPackage/getBalance")
 
 const PAGE_TOP = 52
 const MESSAGE_SECONDS = 2.5
+const HINT_SECONDS = 7
+const HINT = "OPN Coins work in every OPN game!"
 
 local Module = {}
 
 local player = Players.LocalPlayer
+-- Said once, the first time a screen with a balance opens.
+local hasHinted = false
 
 local function addMessages(screen: ShopParts.Screen): RBXScriptConnection
 	local message = ShopParts.addText(
@@ -34,18 +38,26 @@ local function addMessages(screen: ShopParts.Screen): RBXScriptConnection
 	message.TextXAlignment = Enum.TextXAlignment.Center
 	message.TextWrapped = true
 	local shownAt = 0
+	local function showFor(seconds: number)
+		shownAt = os.clock()
+		local thisShow = shownAt
+		task.delay(seconds, function()
+			if shownAt == thisShow then
+				message.Text = ""
+			end
+		end)
+	end
+	if not hasHinted then
+		hasHinted = true
+		message.Text = HINT
+		showFor(HINT_SECONDS)
+	end
 	return ReplicatedStorage.Remotes.Coins.OnClientEvent:Connect(
 		function(amount: number, reason: string)
 			message.Text = if amount > 0
 				then `+{ShopParts.formatNumber(amount)}  {reason}`
 				else reason
-			shownAt = os.clock()
-			local thisShow = shownAt
-			task.delay(MESSAGE_SECONDS, function()
-				if shownAt == thisShow then
-					message.Text = ""
-				end
-			end)
+			showFor(MESSAGE_SECONDS)
 		end
 	)
 end

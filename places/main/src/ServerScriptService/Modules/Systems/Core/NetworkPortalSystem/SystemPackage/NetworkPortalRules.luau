@@ -14,6 +14,10 @@ local Module = {}
 Module.LeavingAttribute = "IsLeavingForHub"
 -- On a player: how many trips have failed, so each one can be told.
 Module.FailuresAttribute = "FailedHubTrips"
+-- On a player: true while what they carry has to be saved before they can go.
+Module.SavingAttribute = "IsSavingForHub"
+-- On a player: whether the last trip failed because that didn't work.
+Module.NotSavedAttribute = "WasNotSavedForHub"
 -- On a player: true while they are asked to leave a server that is out of date.
 Module.UpdateAttribute = "HasUpdateNotice"
 -- On a player: the server time at which they leave without having said yes. Missing once

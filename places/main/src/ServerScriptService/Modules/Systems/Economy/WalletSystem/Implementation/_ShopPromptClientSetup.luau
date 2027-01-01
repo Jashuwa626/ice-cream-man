@@ -9,6 +9,10 @@ const HudView = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/HudSystem/SystemPackage/HudView"
 )
 
+const PressFeelClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Presentation/EffectsSystem/SystemPackage/PressFeelClientService"
+)
+
 const STAND_TAG = "ShopStand"
 const MINT = Color3.fromRGB(146, 219, 205)
 const GOLD = Color3.fromRGB(255, 205, 84)
@@ -196,6 +200,13 @@ function Module:Start()
 			local choice = getChoice(prompt)
 			if choice and choice.Prompt == prompt then
 				choice.HeldSince = nil
+			end
+		end)
+		-- The stand's key counts as a press of its button.
+		ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt)
+			local choice = getChoice(prompt)
+			if choice then
+				PressFeelClientService:Mark(choice.Button)
 			end
 		end)
 		RunService.Heartbeat:Connect(update)

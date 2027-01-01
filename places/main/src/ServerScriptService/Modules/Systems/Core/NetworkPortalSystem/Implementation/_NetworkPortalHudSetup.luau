@@ -12,6 +12,9 @@ const NetworkPortalRules = require("../SystemPackage/NetworkPortalRules")
 
 const COVER_COLOR = Color3.fromRGB(24, 16, 48)
 const FADE = TweenInfo.new(0.4)
+const TRIP_TEXT = "Off to the OPN Hub!"
+const SAVING_TEXT = "Saving your OPN Coins..."
+const NOT_SAVED_TEXT = "Your OPN Coins aren't saved yet. Try again in a moment."
 const FAILED_TEXT = "Couldn't get to the hub. Try again."
 const NOTE_SECONDS = 3
 
@@ -47,7 +50,7 @@ local function buildAsync()
 	cover.BackgroundTransparency = 1
 	cover.Parent = gui
 	local destination = createLabel(cover, UDim2.fromScale(0.5, 0.5))
-	destination.Text = "Off to the OPN Hub!"
+	destination.Text = TRIP_TEXT
 	local note = createLabel(gui, UDim2.fromScale(0.5, 0.2))
 	gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -56,9 +59,15 @@ local function buildAsync()
 		TweenService:Create(cover, FADE, { BackgroundTransparency = hidden }):Play()
 		TweenService:Create(destination, FADE, { TextTransparency = hidden }):Play()
 	end)
+	player:GetAttributeChangedSignal(NetworkPortalRules.SavingAttribute):Connect(function()
+		const isSaving = player:GetAttribute(NetworkPortalRules.SavingAttribute)
+		destination.Text = if isSaving then SAVING_TEXT else TRIP_TEXT
+	end)
 	player:GetAttributeChangedSignal(NetworkPortalRules.FailuresAttribute):Connect(function()
 		local failures = player:GetAttribute(NetworkPortalRules.FailuresAttribute)
-		note.Text = FAILED_TEXT
+		note.Text = if player:GetAttribute(NetworkPortalRules.NotSavedAttribute)
+			then NOT_SAVED_TEXT
+			else FAILED_TEXT
 		note.TextTransparency = 0
 		task.wait(NOTE_SECONDS)
 		-- A newer failure keeps the note up for its own time.

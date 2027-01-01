@@ -9,13 +9,19 @@ const RunService = game:GetService("RunService")
 const TeleportService = game:GetService("TeleportService")
 
 const NetworkPortalRules = require("./NetworkPortalRules")
+const ShopParts =
+	require("@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/ShopParts")
 
 const FRAME_COLOR = Color3.fromRGB(48, 36, 92)
 const GLOW_COLOR = Color3.fromRGB(160, 96, 255)
 const TITLE_COLOR = Color3.fromRGB(255, 214, 64)
+const COIN_PIXELS = 44
+const COINS_TEXT = "Your coins come with you!"
 -- Where somebody lands when a trip fails: in front of the portal, not in it.
 const STEP_BACK = CFrame.new(0, 0, -9)
 const STUDIO_TRIP_SECONDS = 2
+const PREPARE_TRIES = 3
+const PREPARE_RETRY_SECONDS = 2
 
 -- Whoever is on the way.
 local travellers: { [Player]: boolean? } = {}
@@ -43,7 +49,7 @@ local function addPart(
 	return part
 end
 
-local function addText(sign: Part, text: string, color: Color3)
+local function addText(sign: Part, text: string, color: Color3, top: number, height: number)
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = face
@@ -51,7 +57,8 @@ local function addText(sign: Part, text: string, color: Color3)
 		gui.PixelsPerStud = 40
 		gui.LightInfluence = 0
 		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1)
+		label.Position = UDim2.fromScale(0.04, top)
+		label.Size = UDim2.fromScale(0.92, height)
 		label.BackgroundTransparency = 1
 		label.Font = Enum.Font.FredokaOne
 		label.Text = text
@@ -59,6 +66,19 @@ local function addText(sign: Part, text: string, color: Color3)
 		label.TextScaled = true
 		label.Parent = gui
 		gui.Parent = sign
+	end
+end
+
+-- An OPN Coin on either side of the title.
+local function addCoins(sign: Part)
+	for _, gui in sign:GetChildren() do
+		if gui:IsA("SurfaceGui") and not gui:FindFirstChild("CoinIcon") then
+			for _, x in { 0.085, 0.915 } do
+				local icon = ShopParts.addCoinIcon(gui, COIN_PIXELS)
+				icon.AnchorPoint = Vector2.new(0.5, 0.5)
+				icon.Position = UDim2.fromScale(x, 0.32)
+			end
+		end
 	end
 end
 
@@ -79,11 +99,13 @@ local function build(ground: CFrame): (Model, BasePart)
 	local title = addPart(
 		model,
 		"Title",
-		Vector3.new(12, 2.6, 1.8),
-		ground * CFrame.new(0, 11.7, 0),
+		Vector3.new(12, 3.8, 1.8),
+		ground * CFrame.new(0, 12.3, 0),
 		FRAME_COLOR
 	)
-	addText(title, "OPN HUB", TITLE_COLOR)
+	addText(title, "OPN HUB", TITLE_COLOR, 0.04, 0.56)
+	addText(title, COINS_TEXT, Color3.new(1, 1, 1), 0.62, 0.3)
+	addCoins(title)
 
 	local portal = addPart(
 		model,
@@ -106,8 +128,8 @@ local function build(ground: CFrame): (Model, BasePart)
 	return model, portal
 end
 
--- What has to be done before a player goes, such as saving.
-local prepareAsync: ((player: Player) -> ())? = nil
+-- What has to be done before a player goes, such as saving. Returns whether it worked.
+local prepareAsync: ((player: Player) -> boolean)? = nil
 
 local function onTripFailed(player: Player)
 	if not travellers[player] then
@@ -127,9 +149,30 @@ local function onTripFailed(player: Player)
 	player:SetAttribute(NetworkPortalRules.LeavingAttribute, nil)
 end
 
+local function tryToPrepareAsync(player: Player): boolean
+	if not prepareAsync then
+		return true
+	end
+	for try = 1, PREPARE_TRIES do
+		if prepareAsync(player) then
+			player:SetAttribute(NetworkPortalRules.SavingAttribute, nil)
+			return true
+		end
+		player:SetAttribute(NetworkPortalRules.SavingAttribute, true)
+		if try < PREPARE_TRIES then
+			task.wait(PREPARE_RETRY_SECONDS)
+		end
+	end
+	player:SetAttribute(NetworkPortalRules.SavingAttribute, nil)
+	return false
+end
+
 local function travelAsync(player: Player, placeId: number)
-	if prepareAsync then
-		prepareAsync(player)
+	local isPrepared = tryToPrepareAsync(player)
+	player:SetAttribute(NetworkPortalRules.NotSavedAttribute, not isPrepared)
+	if not isPrepared then
+		onTripFailed(player)
+		return
 	end
 	if RunService:IsStudio() then
 		-- Studio can't teleport, so a test shows the trip and comes back.
@@ -150,9 +193,10 @@ end
 local Module = {}
 
 --[[
-	Sets what runs before every trip. The trip waits for it.
+	Sets what runs before every trip. The trip waits for it, and is called off when it
+	keeps returning false.
 ]]
-function Module:SetBeforeTrip(newPrepareAsync: (player: Player) -> ())
+function Module:SetBeforeTrip(newPrepareAsync: (player: Player) -> boolean)
 	prepareAsync = newPrepareAsync
 end
 

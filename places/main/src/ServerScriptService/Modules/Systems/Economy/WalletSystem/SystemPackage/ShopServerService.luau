@@ -66,9 +66,9 @@ end
 function Module:Refuse(player: Player, result: WalletServerService.BuyResult, price: number)
 	if result == "TooExpensive" then
 		local missing = price - WalletServerService:GetCoins(player)
-		WalletServerService:Tell(player, `{formatNumber(missing)} more coins to go!`)
+		WalletServerService:Refuse(player, `{formatNumber(missing)} more OPN Coins to go!`)
 	else
-		WalletServerService:Tell(player, "The shop is waking up. Try again soon!")
+		WalletServerService:Refuse(player, "The shop is waking up. Try again soon!")
 	end
 end
 

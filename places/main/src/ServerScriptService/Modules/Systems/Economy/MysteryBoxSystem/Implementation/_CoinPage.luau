@@ -64,7 +64,7 @@ function Module.build(page: Frame)
 	name.TextColor3 = GOLD
 	local bonus = addLine(200, 20, 18)
 	bonus.TextColor3 = GREEN
-	addLine(220, 20, 14).Text = "An item costs less in Robux than the coins for it."
+	addLine(220, 20, 14).Text = "They work in every OPN game. Items cost less in Robux."
 	local buy = ShopParts.addButton(
 		page,
 		"",
@@ -81,7 +81,7 @@ function Module.build(page: Frame)
 	for index, pack in CoinPacks.Packs do
 		table.insert(rows, {
 			Id = pack.Id,
-			Name = `{ShopParts.formatNumber(pack.Coins)} coins`,
+			Name = `{ShopParts.formatNumber(pack.Coins)} OPN Coins`,
 			Color = GOLD,
 			Price = { Robux = pack.Robux },
 			Model = buildStacks(index),
