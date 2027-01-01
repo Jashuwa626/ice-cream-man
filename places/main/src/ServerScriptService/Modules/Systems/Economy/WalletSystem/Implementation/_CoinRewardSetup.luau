@@ -48,15 +48,15 @@ type Progress = {
 	HasHiddenOnce: boolean,
 }
 
--- An ordinary game pays about 1,000 with its free spin, and a perfect one 2,300. So
--- the first truck takes about 15 games, and the dearest pet more than 100: something
--- to come back for, with the first one always in sight.
-const COIN_VALUE = 25
-const HAVEN_REWARD = 60
-const WIN_REWARD = 1000
-const LAUNCH_REWARD = 150
+-- An ordinary game pays about 100 with its free spin, and a perfect one 280, like every
+-- OPN game for the time it takes. The first truck takes about 15 games: something to
+-- come back for, always in sight.
+const COIN_VALUES = { 2, 3 } -- every second coin is the better one
+const HAVEN_REWARD = 6
+const WIN_REWARD = 100
+const LAUNCH_REWARD = 15
 -- For the coins that burst out of a beaten boss.
-const LOOT_REWARD = 100
+const LOOT_REWARD = 10
 
 const COLLECT_RANGE = 5.5
 const CHECK_SECONDS = 0.1
@@ -72,20 +72,13 @@ local driver: Player? = nil
 -- Everybody at the top so far, bots too, since they take places as well.
 local finishers: { Runner } = {}
 
--- Whatever the player brought along finds a few more coins the higher its level is.
+-- Whatever helps the player finds a few more coins the higher its level is.
 local function getItems(player: Player, isDriver: boolean): { string }
 	if isDriver then
 		return { VehicleServerService:GetChoice(player).Id }
 	end
-	local pet = LoadoutServerService:GetPet(player)
 	local gadget = LoadoutServerService:GetGadget(player)
-	local items: { string } = {}
-	for _, item in { pet, gadget } do
-		if item then
-			table.insert(items, item.Id)
-		end
-	end
-	return items
+	return if gadget then { gadget.Id } else {}
 end
 
 local function award(player: Player, amount: number, reason: string, coinIndex: number?)
@@ -125,7 +118,7 @@ local function collectCoins(player: Player, position: Vector3, current: Progress
 	for index, spot in spots do
 		if not current.Coins[index] and (spot - position).Magnitude <= COLLECT_RANGE then
 			current.Coins[index] = true
-			award(player, COIN_VALUE, "", index)
+			award(player, COIN_VALUES[index % #COIN_VALUES + 1], "", index)
 			QuestServerService:Count(player, "Coin")
 		end
 	end

@@ -2,8 +2,8 @@
 
 local Module = {}
 
-Module.Coins = 500 -- for each of the two, with a mystery box
-Module.Offer = "500 coins and a mystery box for both of you"
+Module.Coins = 50 -- for each of the two, with a mystery box
+Module.Offer = "50 coins and a mystery box for both of you"
 -- Friends who count, so nobody collects rewards with a pile of new accounts.
 Module.MostFriends = 10
 -- When a player took the reward for coming, which happens once.

@@ -10,11 +10,11 @@ export type Pack = {
 -- Sized like Roblox's own Robux packs. Bigger ones are a better deal, but never
 -- better than buying an item with Robux straight away.
 const PACKS: { Pack } = {
-	{ Id = "Coins1", Coins = 4000, Robux = 80 },
-	{ Id = "Coins2", Coins = 21000, Robux = 400 },
-	{ Id = "Coins3", Coins = 44000, Robux = 800 },
-	{ Id = "Coins4", Coins = 96000, Robux = 1700 },
-	{ Id = "Coins5", Coins = 260000, Robux = 4500 },
+	{ Id = "Coins1", Coins = 400, Robux = 80 },
+	{ Id = "Coins2", Coins = 2100, Robux = 400 },
+	{ Id = "Coins3", Coins = 4400, Robux = 800 },
+	{ Id = "Coins4", Coins = 9600, Robux = 1700 },
+	{ Id = "Coins5", Coins = 26000, Robux = 4500 },
 }
 
 local Module = {}

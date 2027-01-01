@@ -25,7 +25,7 @@ type Row = { Button: TextButton, Line: TextLabel }
 
 const PANEL_SIZE = Vector2.new(560, 400)
 const ROW_HEIGHT = 92
-const ROW_COLOR = Color3.fromRGB(78, 58, 76)
+const ROW_COLOR = Color3.fromRGB(56, 44, 82)
 const CREAM = Color3.fromRGB(255, 250, 240)
 const PALE = Color3.fromRGB(226, 208, 214)
 const GOLD = Color3.fromRGB(255, 205, 84)

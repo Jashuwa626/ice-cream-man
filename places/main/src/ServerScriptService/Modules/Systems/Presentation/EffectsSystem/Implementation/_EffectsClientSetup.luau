@@ -85,10 +85,6 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 		playSound("Bubble", position)
 		BurstClientService:Pop(position, { PINK, WHITE }, 12, 8)
 	end,
-	Vanish = function(position)
-		playSound("Bubble", position)
-		BurstClientService:Pop(position, { BLUE, WHITE }, 16, 8)
-	end,
 	BananaToss = function(position)
 		playSound("Pop", position)
 	end,

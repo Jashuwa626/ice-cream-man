@@ -18,7 +18,7 @@ No. Roblox [bans gambling with in-game items or currency](https://about.roblox.c
 
 ## Levels with a purpose
 
-A loop needs a reason to go around again ([Roblox](https://create.roblox.com/docs/production/game-design/core-loops)). Pets, gadgets, and trucks go from level 1 to 5.
+A loop needs a reason to go around again ([Roblox](https://create.roblox.com/docs/production/game-design/core-loops)). Gadgets and trucks go from level 1 to 5. Pets are only for looks, so they have no levels.
 
 - Each level takes games played with the item and then coins. Robux cannot skip the games.
 - Each level pays 5% more coins in a game. A gadget gets one more use at level 5.

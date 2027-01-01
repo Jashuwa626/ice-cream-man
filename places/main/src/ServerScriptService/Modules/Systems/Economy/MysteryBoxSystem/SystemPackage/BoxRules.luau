@@ -1,13 +1,9 @@
 --!strict
 
-export type Tier = {
-	Name: string,
-	Chance: number, -- out of 100, before any luck
-	Color: Color3,
-	-- Paid when the box holds something its winner already has.
-	DuplicateCoins: number,
-}
+const OpnEconomy =
+	require("@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/OpnEconomy")
 
+export type Tier = OpnEconomy.Tier
 export type Prize = {
 	Id: string,
 	Rarity: string,
@@ -15,46 +11,8 @@ export type Prize = {
 	Weight: number?,
 }
 
--- Most common first. Every number here is shown to players as it is, so the
--- chances must add up to 100.
-const TIERS: { Tier } = {
-	{
-		Name = "Common",
-		Chance = 60,
-		Color = Color3.fromRGB(196, 202, 214),
-		DuplicateCoins = 100,
-	},
-	{
-		Name = "Uncommon",
-		Chance = 28,
-		Color = Color3.fromRGB(112, 208, 116),
-		DuplicateCoins = 250,
-	},
-	{
-		Name = "Rare",
-		Chance = 10.5,
-		Color = Color3.fromRGB(150, 112, 246),
-		DuplicateCoins = 750,
-	},
-	{
-		Name = "Legendary",
-		Chance = 1.2,
-		Color = Color3.fromRGB(255, 150, 40),
-		DuplicateCoins = 3000,
-	},
-	{
-		Name = "Mythic",
-		Chance = 0.27,
-		Color = Color3.fromRGB(70, 226, 255),
-		DuplicateCoins = 10000,
-	},
-	{
-		Name = "Transcendent",
-		Chance = 0.03,
-		Color = Color3.fromRGB(255, 62, 70),
-		DuplicateCoins = 25000,
-	},
-}
+-- Most common first. Every number here is shown to players as it is.
+const TIERS: { Tier } = OpnEconomy.Tiers
 
 -- A lucky box makes every tier above the most common this much more likely.
 const LUCK_SHARE = 1.1
@@ -68,8 +26,8 @@ const PRODUCT_IDS: { [number]: number? } = {
 local Module = {}
 
 Module.Tiers = TIERS
--- In coins. About four wins, and a win gives a box anyway.
-Module.Price = 4000
+-- In coins. About four games, and a win gives a box anyway.
+Module.Price = OpnEconomy.BoxPrice
 -- What the tag shows, so keep it the same as the product's price.
 Module.Robux = 80
 -- Nil in a game without one.

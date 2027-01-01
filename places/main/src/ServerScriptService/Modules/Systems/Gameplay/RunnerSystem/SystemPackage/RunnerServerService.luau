@@ -24,12 +24,9 @@ export type Runner = {
 	ChargingSince: number?,
 	RayReadyAt: number, -- workspace server time
 	Toy: Model?,
-	SpeedShare: number, -- from a pet
 	GroundShare: number, -- of their speed, from what they wade through
-	StunShare: number,
 	Training: Training,
 	GrappleShots: number,
-	VanishReadyAt: number, -- workspace server time
 	Bananas: number,
 	RayShots: number,
 	HasLauncher: boolean,
@@ -49,7 +46,6 @@ export type Belongings = {
 	RayShots: number,
 	GrappleShots: number,
 	HasLauncher: boolean,
-	VanishReadyAt: number,
 	RayReadyAt: number,
 }
 
@@ -83,7 +79,7 @@ local rescue: ((runner: Runner, direction: Vector3) -> boolean)? = nil
 local addedHandlers: { (runner: Runner) -> () } = {}
 
 local function refreshSpeed(runner: Runner)
-	local speed = WALK_SPEED * runner.SpeedShare * runner.GroundShare * runner.Training.Speed
+	local speed = WALK_SPEED * runner.GroundShare * runner.Training.Speed
 	if runner.BoostedUntil > workspace:GetServerTimeNow() then
 		speed *= BOOST_SPEED_SHARE
 	end
@@ -205,12 +201,9 @@ function Module:Add(character: Model, player: Player?): Runner?
 		ChargingSince = nil,
 		RayReadyAt = 0,
 		Toy = nil,
-		SpeedShare = 1,
 		GroundShare = 1,
-		StunShare = 1,
 		Training = { Speed = 1, Harm = 1, Stun = 1 },
 		GrappleShots = 0,
-		VanishReadyAt = 0,
 		Bananas = 0,
 		RayShots = 0,
 		HasLauncher = false,
@@ -388,7 +381,7 @@ function Module:Launch(runner: Runner, throw: Vector3, stunSeconds: number?)
 end
 
 function Module:GetStunSeconds(runner: Runner, seconds: number): number
-	return seconds * runner.Training.Stun * runner.StunShare
+	return seconds * runner.Training.Stun
 end
 
 --[[
@@ -438,15 +431,6 @@ end
 
 function Module:PlaySwing(runner: Runner)
 	playAnimation(runner.Humanoid, SWING_ANIMATION, false)
-end
-
---[[
-	Applies a pet's perk as a share of the normal speed, and of the time a fall takes.
-]]
-function Module:SetPerks(runner: Runner, speedShare: number, stunShare: number)
-	runner.SpeedShare = speedShare
-	runner.StunShare = stunShare
-	refreshSpeed(runner)
 end
 
 --[[
@@ -505,14 +489,12 @@ function Module:GetBelongings(runner: Runner): Belongings
 		RayShots = runner.RayShots,
 		GrappleShots = runner.GrappleShots,
 		HasLauncher = runner.HasLauncher,
-		VanishReadyAt = runner.VanishReadyAt,
 		RayReadyAt = runner.RayReadyAt,
 	}
 end
 
 function Module:SetBelongings(runner: Runner, belongings: Belongings)
 	runner.Humanoid.Health = belongings.Health
-	Module:SetVanishReadyAt(runner, belongings.VanishReadyAt)
 	Module:SetRayReadyAt(runner, belongings.RayReadyAt)
 	Module:SetHammerCharges(runner, belongings.HammerCharges)
 	Module:SetBananas(runner, belongings.Bananas)
@@ -584,15 +566,6 @@ function Module:Boost(runner: Runner, seconds: number)
 			refreshSpeed(runner)
 		end
 	end)
-end
-
---[[
-	Sets when a runner can turn invisible again. Their button shows for as long
-	as the character carries the attribute.
-]]
-function Module:SetVanishReadyAt(runner: Runner, readyAt: number)
-	runner.VanishReadyAt = readyAt
-	runner.Character:SetAttribute("VanishReadyAt", readyAt)
 end
 
 --[[

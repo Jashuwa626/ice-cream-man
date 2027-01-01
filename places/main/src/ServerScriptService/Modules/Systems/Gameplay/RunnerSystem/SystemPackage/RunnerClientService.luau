@@ -16,7 +16,6 @@ export type Action =
 	| "FireRay"
 	| "FireRocket"
 	| "Ultimate"
-	| "Vanish"
 	| "DrawBow"
 	| "WeaponBasic"
 	| "WeaponHeavy"
@@ -27,14 +26,12 @@ export type Action =
 const KEY_ACTIONS: { [Enum.KeyCode]: Action? } = {
 	[Enum.KeyCode.G] = "Grapple",
 	[Enum.KeyCode.Q] = "Banana",
-	[Enum.KeyCode.C] = "Vanish",
 	[Enum.KeyCode.F] = "WeaponHeavy",
 	[Enum.KeyCode.R] = "WeaponUltimate",
 	[Enum.KeyCode.ButtonL2] = "WeaponHeavy",
 	[Enum.KeyCode.ButtonY] = "WeaponUltimate",
 	[Enum.KeyCode.ButtonR1] = "Grapple",
 	[Enum.KeyCode.ButtonL1] = "Banana",
-	[Enum.KeyCode.ButtonX] = "Vanish",
 }
 const ITEM_ACTIONS: { [RunnerItems.ItemName]: Action? } = {
 	Launcher = "FireRocket",

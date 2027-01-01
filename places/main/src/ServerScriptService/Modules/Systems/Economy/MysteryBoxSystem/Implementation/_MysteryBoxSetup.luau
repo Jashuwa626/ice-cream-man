@@ -25,14 +25,19 @@ const WalletServerService = require("../../WalletSystem/SystemPackage/WalletServ
 
 local Module = {}
 
-local function pay(player: Player): boolean
+local function payAsync(player: Player): boolean
 	if player:GetAttribute("CanBuyBoxes") ~= true then
 		WalletServerService:Tell(player, "Win a game to get a box!")
 		return false
 	end
-	local result: WalletServerService.BuyResult = WalletServerService:Spend(player, BoxRules.Price)
+	local isReady = WalletServerService:PrepareToSpendAsync(player)
+	local result: WalletServerService.BuyResult = if isReady
+		then WalletServerService:Spend(player, BoxRules.Price)
+		else "NotReady"
 	if result ~= "Bought" then
 		ShopServerService:Refuse(player, result, BoxRules.Price)
+	else
+		WalletServerService:Cheer(player)
 	end
 	return result == "Bought"
 end
@@ -52,7 +57,7 @@ function Module:Init()
 			WalletServerService:AddBox(player)
 			WalletServerService:Tell(player, "You got a mystery box!")
 		end,
-		Pay = pay,
+		PayAsync = payAsync,
 		TakeBox = function(player)
 			return WalletServerService:TakeBox(player)
 		end,
@@ -91,7 +96,11 @@ function Module:Init()
 			return
 		end
 		if LoadoutCatalog.isFree(item) or WalletServerService:Owns(player, item.Id) then
-			LoadoutServerService:Toggle(player, item)
+			if item.Kind == "Pet" then
+				WalletServerService:TogglePet(player, item.Id)
+			else
+				LoadoutServerService:Toggle(player, item)
+			end
 		end
 	end)
 end

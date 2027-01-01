@@ -21,7 +21,7 @@ const TABS: { { Id: Tab, Text: string } } = {
 const TAB_SIZE = UDim2.fromOffset(100, 44)
 const FIRST_TAB_X = 160
 const GOLD = Color3.fromRGB(255, 205, 84)
-const TAB_COLOR = Color3.fromRGB(78, 58, 78)
+const TAB_COLOR = Color3.fromRGB(56, 44, 82)
 const CREAM = Color3.fromRGB(255, 250, 240)
 
 const OPENERS: { [Tab]: () -> Frame } = {
@@ -50,6 +50,7 @@ function Module.open(tab: Tab)
 			Size = TAB_SIZE,
 			Color = if isOpen then GOLD else TAB_COLOR,
 		}, panel)
+		button.Font = Enum.Font.PermanentMarker
 		button.Position = UDim2.fromOffset(FIRST_TAB_X + (index - 1) * 106, 9)
 		if not isOpen then
 			button.TextColor3 = CREAM

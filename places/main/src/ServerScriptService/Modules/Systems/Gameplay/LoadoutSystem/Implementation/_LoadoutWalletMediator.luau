@@ -11,8 +11,9 @@ const WalletServerService = require(
 )
 
 const CHECK_SECONDS = 0.1
--- A suit lasts one game, so it is not here.
-const SLOTS = { "PetId", "GadgetId", "WeaponId", "VehicleId" }
+-- A suit lasts one game, so it is not here. The pet is the same in every OPN game, so
+-- it is part of the OPN share.
+const SLOTS = { "GadgetId", "WeaponId", "VehicleId" }
 
 local Module = {}
 
@@ -20,8 +21,6 @@ local function restore(player: Player)
 	local function isOwned(id: string): boolean
 		return WalletServerService:Owns(player, id)
 	end
-	local pet =
-		StartingLoadout.pick("Pet", WalletServerService:GetSavedSlot(player, "PetId"), isOwned)
 	local gadget = StartingLoadout.pick(
 		"Gadget",
 		WalletServerService:GetSavedSlot(player, "GadgetId"),
@@ -34,7 +33,6 @@ local function restore(player: Player)
 	)
 	local vehicle = VehicleCatalog.find(WalletServerService:GetSavedSlot(player, "VehicleId"))
 	local start: { [string]: string? } = {
-		PetId = if pet then pet.Id else nil,
 		GadgetId = if gadget then gadget.Id else nil,
 		WeaponId = if weapon then weapon.Id else nil,
 		VehicleId = if vehicle and isOwned(vehicle.Id) then vehicle.Id else nil,

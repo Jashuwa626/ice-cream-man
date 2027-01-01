@@ -47,16 +47,19 @@ This part is mostly designers and critics talking, not experiments. I found no p
 
 ## Coins
 
+Every OPN game pays about 20 OPN Coins for an ordinary minute. The shared numbers are in `OpnEconomy`, which comes from the OPN Hub.
+
 | You do this | You get |
 |---|---|
-| Pick up a coin on the hill (40 a game) | 5 |
-| Reach a safe haven for the first time that game | 100 |
-| Reach the top | 300 |
-| Win as a runner, after reaching at least one haven | 1,000 |
-| Launch a runner as the driver | 150 |
-| Win as the driver | 1,000 |
+| Pick up a coin on the hill | 2 or 3 |
+| Reach a safe haven for the first time that game | 6 |
+| Finish 1st, 2nd, 3rd, or later | 50, 35, 20, 10 |
+| Win, as a runner or as the driver | 100 |
+| Launch a runner as the driver | 15 |
+| Spin the wheel | 5 to 100 |
+| Finish a daily quest | 30, 60, 100 |
 
-A perfect runner game pays about 2,300. A 30,000-coin pet is therefore about 13 perfect games, or 30 or more ordinary ones.
+An ordinary game pays about 100 with its spin, and a perfect one about 280. The first truck costs 1,500, so about 15 ordinary games.
 
 ## What only real players can answer
 

@@ -12,10 +12,9 @@ const TruckTuneClientService = require(
 )
 
 const HEIGHT = 44
-const BUTTON_SIZE = Vector2.new(112, 40)
-const FROM = 104
+const BUTTON_SIZE = Vector2.new(113, 44)
 const GOLD = Color3.fromRGB(255, 205, 84)
-const DARK = Color3.fromRGB(78, 58, 78)
+const DARK = Color3.fromRGB(56, 44, 82)
 const CREAM = Color3.fromRGB(255, 250, 240)
 
 local Module = {}
@@ -30,9 +29,6 @@ function Module.build(parent: Instance): Frame
 	row.Name = "Songs"
 	row.BackgroundTransparency = 1
 	row.Size = UDim2.new(1, 0, 0, HEIGHT)
-	local title =
-		ItemCard.addText(row, "Truck song", 16, UDim2.new(), UDim2.fromOffset(FROM, BUTTON_SIZE.Y))
-	title.TextXAlignment = Enum.TextXAlignment.Left
 
 	local buttons: { [string]: TextButton } = {}
 	local function refresh()
@@ -47,10 +43,10 @@ function Module.build(parent: Instance): Frame
 		local button = Instance.new("TextButton")
 		button.Name = song.Id
 		button.Text = song.Name
-		button.Font = Enum.Font.FredokaOne
+		button.Font = Enum.Font.PermanentMarker
 		button.TextSize = 17
 		button.BorderSizePixel = 0
-		button.Position = UDim2.fromOffset(FROM + (index - 1) * (BUTTON_SIZE.X + 8), 0)
+		button.Position = UDim2.fromOffset((index - 1) * (BUTTON_SIZE.X + 8), 0)
 		button.Size = UDim2.fromOffset(BUTTON_SIZE.X, BUTTON_SIZE.Y)
 		ItemCard.addCorner(button, 12)
 		button.Activated:Connect(function()

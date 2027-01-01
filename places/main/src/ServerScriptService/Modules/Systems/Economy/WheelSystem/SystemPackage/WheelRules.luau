@@ -6,7 +6,7 @@
 
 -- Coins on each slice, clockwise. All slices are equally likely, so the wheel is its
 -- own table of odds.
-const SLICES = { 1000, 50, 150, 100, 250, 50, 100, 500, 50, 150, 100, 100 }
+const SLICES = { 100, 5, 15, 10, 25, 5, 10, 50, 5, 15, 10, 10 }
 const WAIT_SECONDS = 10 * 60
 const MOST_SAVED = 5
 

@@ -35,7 +35,7 @@ function Module:Init()
 		local activity = player:GetAttribute("Activity")
 		local itemId = findOwned(player, id)
 		if itemId and (activity == "Hub" or activity == "Queued") then
-			ItemLevelServerService:LevelUp(player, itemId)
+			ItemLevelServerService:LevelUpAsync(player, itemId)
 		end
 	end)
 end

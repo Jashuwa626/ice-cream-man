@@ -10,21 +10,14 @@ const LoadoutCatalog = require(
 )
 
 describe("LoadoutCatalog", function()
-	it("prices every pet that helps above every pet that is only cute", function()
-		local dearestCute = 0
+	it("has a Robux price for every pet that coins buy", function()
+		local missing = {}
 		for _, item in LoadoutCatalog.Items do
-			if item.Kind == "Pet" and item.Price and not item.HasPower then
-				dearestCute = math.max(dearestCute, item.Price.Robux)
+			if item.Kind == "Pet" and item.Price and item.Price.Robux <= 0 then
+				table.insert(missing, item.Id)
 			end
 		end
 
-		local tooCheap = {}
-		for _, item in LoadoutCatalog.Items do
-			if item.HasPower and (not item.Price or item.Price.Robux <= dearestCute) then
-				table.insert(tooCheap, item.Id)
-			end
-		end
-
-		expect(tooCheap).toEqual({})
+		expect(missing).toEqual({})
 	end)
 end)

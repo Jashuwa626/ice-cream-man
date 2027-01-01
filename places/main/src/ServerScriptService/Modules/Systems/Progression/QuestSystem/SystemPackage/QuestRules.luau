@@ -1,5 +1,8 @@
 --!strict
 
+const OpnEconomy =
+	require("@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/OpnEconomy")
+
 -- What players do that a quest can count.
 export type Deed = "Haven" | "Coin" | "Top" | "Game" | "Knockout" | "Win"
 
@@ -15,44 +18,69 @@ const DAY_SECONDS = 24 * 60 * 60
 -- Saves keep one number for each quest: the day, then how much is done in the
 -- last three digits. The larger of two is always the newer one.
 const MOST_DONE = 1000
+const REWARDS = OpnEconomy.QuestCoins
 
 -- Each day has one quest from each list: quick, longer, and hard.
 const LISTS: { { Quest } } = {
 	{
-		{ Id = "Games2", Text = "Play 2 games", Deed = "Game", Goal = 2, Coins = 300 },
-		{ Id = "Havens4", Text = "Reach 4 safe havens", Deed = "Haven", Goal = 4, Coins = 300 },
+		{ Id = "Games2", Text = "Play 2 games", Deed = "Game", Goal = 2, Coins = REWARDS[1] },
+		{
+			Id = "Havens4",
+			Text = "Reach 4 safe havens",
+			Deed = "Haven",
+			Goal = 4,
+			Coins = REWARDS[1],
+		},
 		{
 			Id = "Coins15",
 			Text = "Pick up 15 coins on a hill",
 			Deed = "Coin",
 			Goal = 15,
-			Coins = 300,
+			Coins = REWARDS[1],
 		},
 	},
 	{
-		{ Id = "Top1", Text = "Reach the top of a hill", Deed = "Top", Goal = 1, Coins = 600 },
-		{ Id = "Havens10", Text = "Reach 10 safe havens", Deed = "Haven", Goal = 10, Coins = 600 },
+		{
+			Id = "Top1",
+			Text = "Reach the top of a hill",
+			Deed = "Top",
+			Goal = 1,
+			Coins = REWARDS[2],
+		},
+		{
+			Id = "Havens10",
+			Text = "Reach 10 safe havens",
+			Deed = "Haven",
+			Goal = 10,
+			Coins = REWARDS[2],
+		},
 		{
 			Id = "Coins40",
 			Text = "Pick up 40 coins on a hill",
 			Deed = "Coin",
 			Goal = 40,
-			Coins = 600,
+			Coins = REWARDS[2],
 		},
-		{ Id = "Games4", Text = "Play 4 games", Deed = "Game", Goal = 4, Coins = 600 },
+		{ Id = "Games4", Text = "Play 4 games", Deed = "Game", Goal = 4, Coins = REWARDS[2] },
 	},
 	{
-		{ Id = "Win1", Text = "Win a game", Deed = "Win", Goal = 1, Coins = 1000 },
-		{ Id = "Top3", Text = "Reach the top 3 times", Deed = "Top", Goal = 3, Coins = 1000 },
+		{ Id = "Win1", Text = "Win a game", Deed = "Win", Goal = 1, Coins = REWARDS[3] },
+		{ Id = "Top3", Text = "Reach the top 3 times", Deed = "Top", Goal = 3, Coins = REWARDS[3] },
 		{
 			Id = "Knockouts4",
 			Text = "Scoop 4 runners as the driver",
 			Deed = "Knockout",
 			Goal = 4,
-			Coins = 1000,
+			Coins = REWARDS[3],
 		},
-		{ Id = "Havens20", Text = "Reach 20 safe havens", Deed = "Haven", Goal = 20, Coins = 1000 },
-		{ Id = "Win2", Text = "Win 2 games", Deed = "Win", Goal = 2, Coins = 1200 },
+		{
+			Id = "Havens20",
+			Text = "Reach 20 safe havens",
+			Deed = "Haven",
+			Goal = 20,
+			Coins = REWARDS[3],
+		},
+		{ Id = "Win2", Text = "Win 2 games", Deed = "Win", Goal = 2, Coins = REWARDS[3] },
 	},
 }
 

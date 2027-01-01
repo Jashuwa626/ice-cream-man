@@ -13,6 +13,7 @@ const HudView = require(
 const WheelPanel = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/WheelSystem/Implementation/WheelPanel"
 )
+const getBalance = require("../SystemPackage/getBalance")
 const formatNumber = require("@game/ServerScriptService/Modules/Utilities/formatNumber")
 
 const GOLD = Color3.fromRGB(255, 205, 84)
@@ -159,8 +160,11 @@ function Module:Start()
 			const hasBar = player:GetAttribute("Activity") ~= "Hub"
 				and (stage == "Fighting" or stage == "Falling")
 			stack.Visible = not (isAtTop and hasBar)
-			local coins = player:GetAttribute("Coins")
-			if typeof(coins) ~= "number" or WheelPanel.isSpinning() then
+			local coins = getBalance(player)
+			if not coins then
+				count.Text = "Loading"
+				return
+			elseif WheelPanel.isSpinning() then
 				return
 			end
 			-- The number rolls up to its new value.

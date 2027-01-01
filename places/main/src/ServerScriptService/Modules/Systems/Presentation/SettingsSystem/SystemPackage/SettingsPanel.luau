@@ -7,8 +7,8 @@ const SettingsRules = require("./SettingsRules")
 type Settings = SettingsRules.Settings
 
 const PANEL_SIZE = Vector2.new(520, 432)
-const PANEL_COLOR = Color3.fromRGB(52, 36, 48)
-const ROW_COLOR = Color3.fromRGB(78, 58, 78)
+const PANEL_COLOR = Color3.fromRGB(34, 26, 52)
+const ROW_COLOR = Color3.fromRGB(56, 44, 82)
 const CREAM = Color3.fromRGB(255, 250, 240)
 const GOLD = Color3.fromRGB(255, 205, 84)
 const GREEN = Color3.fromRGB(150, 240, 150)

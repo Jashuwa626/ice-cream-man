@@ -80,8 +80,8 @@ end
 
 local function isTabOpen(tab: string): () -> boolean
 	return function()
-		local button = find({ "Shop", "Panel", tab })
-		return button ~= nil and button:GetAttribute("IsOpen") == true
+		local body = find({ "Shop", "Panel", "Body" })
+		return body ~= nil and body:GetAttribute("Tab") == tab
 	end
 end
 
@@ -132,32 +132,32 @@ const STEPS: { Step } = {
 		IsDone = isPanelOpen("Shop"),
 	},
 	{
-		Text = "Pets run along with you, and some have powers. Tap Pets!",
-		Path = { "Shop", "Panel", "Pets" },
+		Text = "Pets come along in every OPN game. Tap Pets!",
+		Path = { "Shop", "Panel", "Body", "Tabs", "Pets" },
 		Place = "Bottom",
 		IsDone = isTabOpen("Pets"),
 	},
 	{
 		Text = "Trucks are for when it's your turn to drive. Tap Trucks!",
-		Path = { "Shop", "Panel", "Trucks" },
+		Path = { "Shop", "Panel", "Body", "Tabs", "Trucks" },
 		Place = "Bottom",
 		IsDone = isTabOpen("Trucks"),
 	},
 	{
 		Text = "You get a free mystery box too. Tap Boxes!",
-		Path = { "Shop", "Panel", "Boxes" },
+		Path = { "Shop", "Panel", "Body", "Tabs", "Boxes" },
 		Place = "Bottom",
 		IsDone = isTabOpen("Boxes"),
 	},
 	{
 		Text = "Take your free box!",
-		Path = { "Shop", "Panel", "Page", "FreeBox" },
+		Path = { "Shop", "Panel", "Body", "Page", "FreeBox" },
 		Place = "Top",
 		IsDone = isFreeBoxTaken,
 	},
 	{
 		Text = "Open it! What's inside is yours to keep.",
-		Path = { "Shop", "Panel", "Page", "OpenBox" },
+		Path = { "Shop", "Panel", "Body", "Page", "OpenBox" },
 		Place = "Top",
 		IsDone = function()
 			-- The count of boxes can arrive a moment after the free one was taken.
@@ -172,7 +172,7 @@ const STEPS: { Step } = {
 		IsDone = isPanelOpen("Loadout"),
 	},
 	{
-		Text = "You take one of each into every game. Tap a slot to swap it!",
+		Text = "You take one of each into every game. Scroll to swap!",
 		NextText = "Got it!",
 		Place = "Bottom",
 	},

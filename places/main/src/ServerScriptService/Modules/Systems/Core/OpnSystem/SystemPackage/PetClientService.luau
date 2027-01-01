@@ -5,7 +5,6 @@ const Players = game:GetService("Players")
 const RunService = game:GetService("RunService")
 
 const PetModelBuilder = require("./PetModelBuilder")
-const PetPieces = require("./PetPieces")
 const PetTemperament = require("./PetTemperament")
 
 type Pet = PetModelBuilder.Pet
@@ -61,13 +60,10 @@ const TRICK_GAP = NumberRange.new(7, 16)
 const TURN_RESPONSE = 8
 -- Past this the pet jumps to its owner, as after a trip to the map.
 const LOST_DISTANCE = 60
-const FLAP_SPEED = 13
-const VANISHED_TO_OWNER = 0.65
+const WING_SPEED = 7.8
 const CURIOUS_SECONDS = 1.6
 const STILL_SPEED = 1.5
 const WANDER_REACH = 4.5
-const SCARE_RANGE = 60
-const SCARE_SPEED = 25
 const HIDE_OFFSET = Vector3.new(0, -3, 2.6)
 const QUIETEST_SECONDS = 9
 const LOUDEST_SECONDS = 20
@@ -93,7 +89,8 @@ local followers: { [Instance]: Follower? } = {}
 local displays: { Display } = {}
 local voiceHandlers: { (event: PetEvent) -> () } = {}
 local random = Random.new()
-local vanished: { [Model]: boolean? } = {}
+-- Whether something near a pet's owner scares pets. A game can set its own.
+local isScary: ((root: BasePart) -> boolean)? = nil
 
 local function dismiss(owner: Instance)
 	local follower = followers[owner]
@@ -126,7 +123,7 @@ end
 
 -- Turns a limb about the joint it grows from.
 local function getLimbTurn(
-	limb: PetPieces.Limb,
+	limb: PetModelBuilder.Limb,
 	stride: number,
 	walkShare: number,
 	napShare: number
@@ -141,7 +138,7 @@ local function getLimbTurn(
 		local sway = math.sin(stride) * -limb.Side * ARM_ANGLE
 		turn = CFrame.Angles(sway * (0.35 + walkShare) * awake, 0, 0)
 	else
-		local beat = math.sin(os.clock() * FLAP_SPEED * 0.6) * WING_ANGLE * awake
+		local beat = math.sin(os.clock() * WING_SPEED) * WING_ANGLE * awake
 		turn = CFrame.Angles(0, 0, limb.Side * (beat - NAP_WING_ANGLE * napShare))
 	end
 	return CFrame.new(limb.Pivot) * turn * CFrame.new(-limb.Pivot)
@@ -173,21 +170,9 @@ local function pose(
 		lift *= CFrame.Angles(0, 0, napShare * (0.16 + math.sin(stride) * 0.05))
 	end
 	local scale = Vector3.new(2 - squash, squash, 2 - squash)
-	local flap = math.sin(os.clock() * FLAP_SPEED)
 	for _, piece in pet.Pieces do
 		local offset = piece.Offset
-		local rides = piece.Rides or offset.Position
-		local position = offset.Position - rides + rides * scale
-		if piece.Blink then
-			position += piece.Blink * blinkShare
-		end
-		local posed = offset.Rotation + position
-		if piece.Flap ~= 0 then
-			posed = CFrame.new(0, 1.7, 0)
-				* CFrame.Angles(0, 0, piece.Flap * flap * (1 - napShare))
-				* CFrame.new(0, -1.7, 0)
-				* posed
-		end
+		local posed = offset.Rotation + offset.Position * scale
 		if piece.Limb then
 			posed = getLimbTurn(piece.Limb, stride, walkShare, napShare) * posed
 		end
@@ -215,13 +200,8 @@ local function pose(
 end
 
 local function getMood(follower: Follower, root: BasePart): Mood
-	local truck = workspace:FindFirstChild("Truck")
-	local chassis = truck and truck:FindFirstChild("Chassis")
-	if chassis and chassis:IsA("BasePart") then
-		local isNear = (chassis.Position - root.Position).Magnitude < SCARE_RANGE
-		if isNear and chassis.AssemblyLinearVelocity.Magnitude > SCARE_SPEED then
-			return "Scared"
-		end
+	if isScary and isScary(root) then
+		return "Scared"
 	end
 	if root.AssemblyLinearVelocity.Magnitude > STILL_SPEED then
 		follower.StillSince = os.clock()
@@ -317,6 +297,7 @@ local function updateFollower(
 	local petId = owner:GetAttribute("PetId")
 	local character = getCharacter(owner)
 	local root = character and character:FindFirstChild("HumanoidRootPart")
+	-- A game sets this while the character is part of a scene.
 	local isOffstage = character ~= nil and character:GetAttribute("IsOffstage") == true
 	local isShown = typeof(petId) == "string"
 		and root ~= nil
@@ -407,37 +388,6 @@ local function updateFollower(
 	)
 end
 
-local function setModifier(model: Model, amount: number)
-	for _, descendant in model:GetDescendants() do
-		if descendant:IsA("BasePart") or descendant:IsA("Decal") then
-			(descendant :: any).LocalTransparencyModifier = amount
-		end
-	end
-end
-
-local function updateVanished()
-	for _, owner in getOwners() do
-		local character = getCharacter(owner)
-		if not character then
-			continue
-		end
-		local vanishedUntil = character:GetAttribute("VanishedUntil")
-		local isVanished = typeof(vanishedUntil) == "number"
-			and vanishedUntil > workspace:GetServerTimeNow()
-		if not isVanished and not vanished[character] then
-			continue
-		end
-		-- The camera script resets this every frame, so it is set every frame.
-		local hidden = if owner == Players.LocalPlayer then VANISHED_TO_OWNER else 1
-		setModifier(character, if isVanished then hidden else 0)
-		vanished[character] = if isVanished then true else nil
-		local follower = followers[owner]
-		if follower then
-			setModifier(follower.Pet.Model, if isVanished then hidden else 0)
-		end
-	end
-end
-
 -- Shop pets sleep until somebody comes to look at them.
 local function updateDisplay(display: Display, deltaTime: number)
 	local now = os.clock()
@@ -486,7 +436,6 @@ local function update(deltaTime: number)
 		)
 	end
 	workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
-	updateVanished()
 end
 
 --[[
@@ -514,6 +463,13 @@ end
 ]]
 function Module:OnVoice(handler: (event: PetEvent) -> ())
 	table.insert(voiceHandlers, handler)
+end
+
+--[[
+	Sets what scares pets, asked about the root part of each owner every frame.
+]]
+function Module:SetScare(newIsScary: (root: BasePart) -> boolean)
+	isScary = newIsScary
 end
 
 function Module:Init()

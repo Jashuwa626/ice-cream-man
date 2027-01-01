@@ -3,7 +3,8 @@
 -- edit mode, in a place that holds build.py's output as StringValues under
 -- ServerStorage.PetData. It uploads each mesh to the group with the signed-in
 -- account, which needs "Allow Local Plugins To Create Assets" in Studio's
--- settings. Save ReplicatedStorage.PetModels as PetModels.rbxm afterwards.
+-- settings. Save ReplicatedStorage.PetModels afterwards as PetModels.rbxm in the shared
+-- package of opn-hub, where every game gets its pets from.
 -- Running it again goes on where it stopped.
 
 const AssetService = game:GetService("AssetService")

@@ -22,9 +22,13 @@ const NOT_OPEN_TEXT = "Robux buying opens when the game does!"
 
 local Module = {}
 
+const DOUBLE_TAP_SECONDS = 0.6
+
 local items: { [string]: ShopItem? } = {}
 local itemsByPass: { [number]: ShopItem? } = {}
 local grantsByProduct: { [number]: Grant? } = {}
+-- Whoever just bought something. A second quick tap would take it off again.
+local isBuying: { [Player]: boolean? } = {}
 
 local function grantPassesAsync(player: Player)
 	for passId, item in itemsByPass do
@@ -71,9 +75,9 @@ end
 --[[
 	Equips an item the player has, or buys it with coins and equips it.
 ]]
-function Module:BuyWithCoins(player: Player, id: string)
+function Module:BuyWithCoinsAsync(player: Player, id: string)
 	local item = items[id]
-	if not item then
+	if not item or isBuying[player] then
 		return
 	end
 	local price = item.Price
@@ -81,13 +85,21 @@ function Module:BuyWithCoins(player: Player, id: string)
 		item.Equip(player)
 		return
 	end
-	local result: WalletServerService.BuyResult = WalletServerService:Buy(player, id, price.Coins)
+	isBuying[player] = true
+	local isReady = WalletServerService:PrepareToSpendAsync(player)
+	local result: WalletServerService.BuyResult = if isReady
+		then WalletServerService:Buy(player, id, price.Coins)
+		else "NotReady"
 	if result == "Bought" then
+		WalletServerService:Cheer(player)
 		WalletServerService:Tell(player, `{item.Name} is yours and equipped!`)
 		item.Equip(player)
 	else
 		Module:Refuse(player, result, price.Coins)
 	end
+	task.delay(DOUBLE_TAP_SECONDS, function()
+		isBuying[player] = nil
+	end)
 end
 
 function Module:BuyWithRobux(player: Player, id: string)
@@ -126,6 +138,8 @@ function Module:Init()
 			local item = itemsByPass[passId]
 			if wasPurchased and item then
 				WalletServerService:Grant(player, item.Id)
+				WalletServerService:Save(player)
+				WalletServerService:Cheer(player)
 				item.Equip(player)
 			end
 		end
@@ -143,6 +157,9 @@ function Module:Init()
 			isSaved = WalletServerService:AddPurchaseAsync(player, receipt.PurchaseId, pack.Coins)
 		elseif grant then
 			isSaved = grant(player, receipt.PurchaseId)
+		end
+		if isSaved then
+			WalletServerService:Cheer(player)
 		end
 		return if isSaved
 			then Enum.ProductPurchaseDecision.PurchaseGranted

@@ -59,7 +59,7 @@ local function addShop(
 		Robux = price and price.Robux,
 		Reach = item.Reach,
 		OnMain = function(player)
-			ShopServerService:BuyWithCoins(player, item.Id)
+			ShopServerService:BuyWithCoinsAsync(player, item.Id)
 		end,
 		OnRobux = function(player)
 			ShopServerService:BuyWithRobux(player, item.Id)

@@ -966,10 +966,7 @@ local function findPrey(chassis: BasePart): Vector3?
 	local bestCost = math.huge
 	for _, runner in botWorld.GetRunners() do
 		local position = runner.Root.Position
-		local vanishedUntil = runner.Character:GetAttribute("VanishedUntil")
-		local isHidden = typeof(vanishedUntil) == "number"
-			and vanishedUntil > workspace:GetServerTimeNow()
-		if isHidden or HillLayout.isSheltered(position) then
+		if HillLayout.isSheltered(position) then
 			continue
 		end
 		local offset = position - chassis.Position

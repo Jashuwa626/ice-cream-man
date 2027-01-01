@@ -13,7 +13,7 @@ export type Hooks = {
 	PayDuplicate: (player: Player, coins: number) -> (),
 	AddBox: (player: Player) -> (),
 	-- Takes the coins for a box. Returns false, and says why, when it can't.
-	Pay: (player: Player) -> boolean,
+	PayAsync: (player: Player) -> boolean,
 	-- Returns false when the player has no box left.
 	TakeBox: (player: Player) -> boolean,
 	Save: (player: Player) -> (),
@@ -56,9 +56,9 @@ end
 --[[
 	Sells a player a box for coins. Returns whether they got it.
 ]]
-function Module:Buy(player: Player): boolean
-	assert(hooks, "Configure must run before Buy")
-	if not hooks.Pay(player) then
+function Module:BuyAsync(player: Player): boolean
+	assert(hooks, "Configure must run before BuyAsync")
+	if not hooks.PayAsync(player) then
 		return false
 	end
 	hooks.AddBox(player)

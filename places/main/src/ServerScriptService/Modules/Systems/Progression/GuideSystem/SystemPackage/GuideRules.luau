@@ -42,7 +42,7 @@ Module.Mark = "GuideStep"
 -- What the mark is raised to.
 Module.Steps = { Started = 1, Played = 2, Finished = 3 }
 Module.Tips = TIPS
-Module.Reward = 300
+Module.Reward = 30
 Module.SkipPrice = 1000 -- Robux
 -- The developer product that skips the tour, nil until it exists.
 Module.SkipProductId = nil :: number?
