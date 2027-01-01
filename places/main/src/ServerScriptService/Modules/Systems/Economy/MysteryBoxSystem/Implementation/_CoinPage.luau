@@ -6,8 +6,9 @@
 
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-const CoinModels = require("../../WalletSystem/SystemPackage/CoinModels")
 const CoinPacks = require("../../WalletSystem/SystemPackage/CoinPacks")
+const OpnCoin =
+	require("@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/OpnCoin")
 const ShopParts =
 	require("@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/ShopParts")
 
@@ -29,12 +30,11 @@ local function buildStacks(count: number): Model
 		local reach = if stack == 1 then 0 else STACK_RADIUS * 2.1
 		local coins = 4 + (stack * 3 + count) % 5
 		for index = 1, coins do
-			local spot = Vector3.new(math.cos(angle) * reach, index * 0.52, math.sin(angle) * reach)
-			local coin = CoinModels.createCoin(
+			local spot = Vector3.new(math.cos(angle) * reach, index * 0.44, math.sin(angle) * reach)
+			local coin = OpnCoin.createCoin(
 				"Coin",
 				STACK_RADIUS * 2,
-				CFrame.new(spot) * CFrame.Angles(0, 0, math.pi / 2),
-				index % 2 == 1
+				CFrame.new(spot) * CFrame.Angles(0, 0, math.pi / 2)
 			)
 			coin.Parent = model
 		end

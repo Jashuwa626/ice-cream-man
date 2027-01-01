@@ -27,6 +27,8 @@ const LoadoutServerService = require(
 const MysteryBoxServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/MysteryBoxSystem/SystemPackage/MysteryBoxServerService"
 )
+const OpnCoin =
+	require("@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/OpnCoin")
 const OpnEconomy =
 	require("@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/OpnEconomy")
 const QuestServerService = require(
@@ -115,7 +117,7 @@ local function placeCoins()
 	local random = Random.new()
 	spots = CoinScatter.getSpots(random, HillCourse.getCurrent())
 	for index, spot in spots do
-		local coin = CoinModels.createCoin("Coin", 3, CFrame.new(spot))
+		local coin = OpnCoin.createCoin("Coin", 3, CFrame.new(spot))
 		coin:SetAttribute("Index", index)
 		coin.Parent = newFolder
 	end

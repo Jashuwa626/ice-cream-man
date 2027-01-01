@@ -31,8 +31,10 @@ type Display = {
 
 type Follower = {
 	PetId: string,
+	Scale: number,
 	Pet: Pet,
 	Position: Vector3,
+	Goal: Vector3, -- where it wanted to be a moment ago
 	Velocity: Vector3,
 	Heading: Vector3,
 	Lean: Vector3, -- radians: forward, unused, to its left
@@ -46,7 +48,6 @@ type Follower = {
 	Phase: number, -- keeps pets from moving in step
 }
 
-const FOLLOW_OFFSET = Vector3.new(3.6, -3, 3)
 -- A spring, so a pet eases into a run and coasts to a stop.
 const FOLLOW_STIFFNESS = 60
 const FOLLOW_DAMPING = 13
@@ -78,6 +79,11 @@ const ARM_ANGLE = 0.16
 const WING_ANGLE = 0.5
 const NAP_WING_ANGLE = 0.35
 const LEAST_SQUASH = 0.03 -- studs
+-- Dancing pets hop on every beat and spin once in this many.
+const SPIN_EVERY_BEATS = 8
+const SPIN_BEATS = 2
+const DANCE_BOUNCE = 0.9
+const DANCE_SWAY = 0.24 -- radians
 -- Pets farther from the camera than this hold still, to save the work.
 const FARTHEST_POSE = 160
 -- On a character that has a pet and no player.
@@ -91,6 +97,14 @@ local voiceHandlers: { (event: PetEvent) -> () } = {}
 local random = Random.new()
 -- Whether something near a pet's owner scares pets. A game can set its own.
 local isScary: ((root: BasePart) -> boolean)? = nil
+-- The beat an owner dances on, in a game where people dance. Nil while they don't.
+local getDanceBeat: ((owner: Instance) -> number?)? = nil
+local followOffset = Vector3.new(3.6, -3, 3)
+-- The share of its owner's movement a pet makes at once. The spring does the rest.
+local keptUp = 0
+local getScale: (owner: Instance) -> number = function(_owner: Instance): number
+	return 1
+end
 
 local function dismiss(owner: Instance)
 	local follower = followers[owner]
@@ -226,9 +240,9 @@ local function getGoal(follower: Follower, root: BasePart): CFrame
 		local wander = Vector3.new(math.sin(time * 1.7), 0, math.cos(time))
 			* WANDER_REACH
 			* temperament.Wander
-		return root.CFrame * CFrame.new(FOLLOW_OFFSET + wander * Vector3.new(0.4, 1, 0.6))
+		return root.CFrame * CFrame.new(followOffset + wander * Vector3.new(0.4, 1, 0.6))
 	end
-	return root.CFrame * CFrame.new(FOLLOW_OFFSET)
+	return root.CFrame * CFrame.new(followOffset)
 end
 
 local function speak(petId: string, position: Vector3, mood: Mood, isWaking: boolean?)
@@ -284,8 +298,39 @@ local function getTrick(follower: Follower, isAwake: boolean): CFrame
 	end
 	local flight = math.clamp((share - 0.15) / 0.7, 0, 1)
 	local eased = flight * flight * (3 - 2 * flight)
-	local height = 4 * flight * (1 - flight) * TRICK_HEIGHT
+	local height = 4 * flight * (1 - flight) * TRICK_HEIGHT * follower.Scale
 	return CFrame.new(0, height, 0) * CFrame.Angles(0, eased * math.pi * 2, 0)
+end
+
+--[[
+	Lands a hop on every beat, sways the other way on the next, and throws in a spin
+	at the end of every other bar.
+]]
+local function poseDance(
+	follower: Follower,
+	base: CFrame,
+	beat: number,
+	parts: { BasePart },
+	cframes: { CFrame }
+)
+	local turn =
+		math.clamp((beat % SPIN_EVERY_BEATS - (SPIN_EVERY_BEATS - SPIN_BEATS)) / SPIN_BEATS, 0, 1)
+	local spin = turn * turn * (3 - 2 * turn) * math.pi * 2
+	local sway = math.cos(beat * math.pi) * DANCE_SWAY
+	local pet = follower.Pet
+	local bounce = pet.Bounce
+	pet.Bounce = math.max(bounce, DANCE_BOUNCE)
+	pose(
+		pet,
+		base * CFrame.Angles(0, spin + sway * 0.8, sway),
+		beat * math.pi,
+		parts,
+		cframes,
+		0,
+		getBlink(follower.PetId, follower.Phase),
+		1
+	)
+	pet.Bounce = bounce
 end
 
 local function updateFollower(
@@ -304,24 +349,27 @@ local function updateFollower(
 		and not root:IsA("Seat")
 		and not isOffstage
 	local follower = followers[owner]
-	if follower and (not isShown or follower.PetId ~= petId) then
+	local scale = getScale(owner)
+	if follower and (not isShown or follower.PetId ~= petId or follower.Scale ~= scale) then
 		dismiss(owner)
 		follower = nil
 	end
 	if not isShown or not root or not root:IsA("BasePart") then
 		return
 	end
-	local spot = (root.CFrame * CFrame.new(FOLLOW_OFFSET)).Position
+	local spot = (root.CFrame * CFrame.new(followOffset)).Position
 	if not follower then
-		local pet = PetModelBuilder.build(petId :: string)
+		local pet = PetModelBuilder.build(petId :: string, scale)
 		if not pet then
 			return
 		end
 		pet.Model.Parent = workspace
 		local created: Follower = {
 			PetId = petId :: string,
+			Scale = scale,
 			Pet = pet,
 			Position = spot,
+			Goal = spot,
 			Velocity = Vector3.zero,
 			Heading = root.CFrame.LookVector,
 			Lean = Vector3.zero,
@@ -340,6 +388,8 @@ local function updateFollower(
 	local current = follower :: Follower
 	updateMood(current, root)
 	local goal = getGoal(current, root).Position
+	current.Position += (goal - current.Goal) * keptUp
+	current.Goal = goal
 	local offset = goal - current.Position
 	if offset.Magnitude > LOST_DISTANCE then
 		current.Position = goal
@@ -350,7 +400,11 @@ local function updateFollower(
 		current.Position += current.Velocity * step
 	end
 	local speed = math.min(offset.Magnitude, 4)
-	local isNapping = current.Mood == "Nap"
+	local danceBeat = if getDanceBeat then getDanceBeat(owner) else nil
+	if danceBeat then
+		current.StillSince = os.clock()
+	end
+	local isNapping = current.Mood == "Nap" and not danceBeat
 	local pace = if isNapping then 1.8 else 2.6 + speed * 2.4
 	current.Stride += deltaTime * pace
 	local settle = 1 - math.exp(-SHARE_RESPONSE * deltaTime)
@@ -368,6 +422,10 @@ local function updateFollower(
 		current.Position,
 		if heading.Magnitude > 0.05 then heading else -Vector3.zAxis
 	)
+	if danceBeat then
+		poseDance(current, base, danceBeat, parts, cframes)
+		return
+	end
 	local drift = base:VectorToObjectSpace(current.Velocity) * RUN_LEAN
 	local lean = Vector3.new(
 		math.clamp(drift.Z, -MOST_LEAN, MOST_LEAN),
@@ -470,6 +528,46 @@ end
 ]]
 function Module:SetScare(newIsScary: (root: BasePart) -> boolean)
 	isScary = newIsScary
+end
+
+--[[
+	Sets where pets go, from their owner's root part, for a game where nobody walks. A
+	share above 0 makes them keep up with an owner who is too fast for the spring.
+]]
+function Module:SetFollow(offset: Vector3, keepsUp: number)
+	followOffset = offset
+	keptUp = keepsUp
+end
+
+--[[
+	Sets how big the pet of each owner is, asked every frame. 1 is its usual size.
+]]
+function Module:SetScale(newGetScale: (owner: Instance) -> number)
+	getScale = newGetScale
+end
+
+--[[
+	Returns where the pet of an owner is and which way it looks, or nil while it doesn't
+	show.
+]]
+function Module:GetPlace(owner: Instance): CFrame?
+	local follower = followers[owner]
+	if not follower then
+		return nil
+	end
+	local heading = follower.Heading * Vector3.new(1, 0, 1)
+	return CFrame.lookAlong(
+		follower.Position,
+		if heading.Magnitude > 0.05 then heading else -Vector3.zAxis
+	)
+end
+
+--[[
+	Sets which beat an owner dances on, asked every frame. Their pet joins in until it
+	returns nil.
+]]
+function Module:SetDanceBeat(newGetDanceBeat: (owner: Instance) -> number?)
+	getDanceBeat = newGetDanceBeat
 end
 
 function Module:Init()

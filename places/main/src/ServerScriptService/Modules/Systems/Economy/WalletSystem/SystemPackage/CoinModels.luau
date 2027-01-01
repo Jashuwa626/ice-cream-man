@@ -1,17 +1,16 @@
 --!strict
 
 --[[
-	Builds every coin and sack of coins that stands in the world or on a shop screen.
-	Nothing else draws one, so the finished models only have to go in here.
+	Builds the sack of coins that stands in the world.
 ]]
 
+const OpnCoin =
+	require("@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/OpnCoin")
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 
 const GOLD = Color3.fromRGB(255, 200, 50)
-const DEEP_GOLD = Color3.fromRGB(240, 164, 34)
 const BURLAP = Color3.fromRGB(214, 172, 112)
 const ROPE = Color3.fromRGB(150, 62, 48)
-const COIN_DEPTH = 0.17 -- of its diameter
 -- Seen over the trees, so somebody far away knows where to go.
 const RAY_HEIGHT = 34
 -- The coins on top of the sack, by where they stick out and how far they lean.
@@ -22,22 +21,6 @@ const TOP_COINS = {
 }
 
 local Module = {}
-
---[[
-	Returns a coin that lies along its X axis, like every cylinder.
-]]
-function Module.createCoin(name: string, diameter: number, cframe: CFrame, isDeep: boolean?): Part
-	local coin = Shapes.block(
-		name,
-		Vector3.new(diameter * COIN_DEPTH, diameter, diameter),
-		cframe,
-		if isDeep then DEEP_GOLD else GOLD
-	)
-	coin.Shape = Enum.PartType.Cylinder
-	coin.Reflectance = 0.12
-	coin.CastShadow = false
-	return coin
-end
 
 --[[
 	Returns a sack of coins, about as tall as a runner, that stands on a spot.
@@ -69,14 +52,14 @@ function Module.createSack(name: string, foot: Vector3): Model
 		local face = base
 			* CFrame.new(0, 1.75, side * 1.98)
 			* CFrame.Angles(0, math.rad(90), math.rad(side * 4))
-		add(Module.createCoin("Badge", 1.7, face))
+		add(OpnCoin.createCoin("Badge", 1.7, face))
 	end
-	for index, coin in TOP_COINS do
+	for _, coin in TOP_COINS do
 		local stand = base
 			* CFrame.new(coin.Spot)
 			* CFrame.Angles(0, math.rad(90), 0)
 			* CFrame.Angles(math.rad(coin.Lean), 0, 0)
-		add(Module.createCoin("TopCoin", 1.5, stand, index % 2 == 0))
+		add(OpnCoin.createCoin("TopCoin", 1.5, stand))
 	end
 	local ray = Shapes.column(
 		"Ray",
