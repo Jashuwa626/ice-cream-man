@@ -95,5 +95,106 @@
         77.745
       ]
     }
+  },
+  "captain": {
+    "id": "rbxassetid://86622235904677",
+    "lines": {
+      "captain-opening": [
+        0.25,
+        5.357
+      ],
+      "captain-signature": [
+        5.607,
+        9.09
+      ],
+      "captain-hurt-1": [
+        9.34,
+        12.883
+      ],
+      "captain-hurt-2": [
+        13.133,
+        16.498
+      ],
+      "captain-hurt-3": [
+        16.748,
+        18.718
+      ],
+      "captain-defeat": [
+        18.968,
+        21.65
+      ],
+      "captain-laugh": [
+        21.9,
+        24.091
+      ],
+      "captain-oof": [
+        24.341,
+        25.201
+      ],
+      "captain-yell": [
+        25.451,
+        28.003
+      ],
+      "captain-win": [
+        28.253,
+        31.608
+      ],
+      "captain-down-1": [
+        31.858,
+        33.878
+      ],
+      "captain-down-2": [
+        34.128,
+        36.279
+      ],
+      "captain-cones-1": [
+        36.529,
+        38.757
+      ],
+      "captain-cones-2": [
+        39.007,
+        40.957
+      ],
+      "captain-spray-1": [
+        41.207,
+        44.168
+      ],
+      "captain-spray-2": [
+        44.418,
+        46.53
+      ],
+      "captain-beam-1": [
+        46.78,
+        49.615
+      ],
+      "captain-beam-2": [
+        49.865,
+        52.211
+      ],
+      "captain-taunt-1": [
+        52.461,
+        54.612
+      ],
+      "captain-taunt-2": [
+        54.862,
+        56.689
+      ],
+      "captain-taunt-3": [
+        56.939,
+        60.198
+      ],
+      "captain-taunt-4": [
+        60.448,
+        63.54
+      ],
+      "captain-taunt-5": [
+        63.79,
+        66.893
+      ],
+      "captain-taunt-6": [
+        67.143,
+        69.805
+      ]
+    }
   }
 }
