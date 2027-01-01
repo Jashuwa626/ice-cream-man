@@ -44,19 +44,6 @@ type Suit = {
 	PoppedAt: number?,
 }
 
--- Which limb moves each bone. The suit is made for limbs with their middles there.
-const LIMB_BY_BONE: { [string]: string } = {
-	Hips = "LowerTorso",
-	Chest = "UpperTorso",
-	LeftArm = "LeftUpperArm",
-	LeftForearm = "LeftLowerArm",
-	LeftThigh = "LeftUpperLeg",
-	LeftShin = "LeftLowerLeg",
-	RightArm = "RightUpperArm",
-	RightForearm = "RightLowerArm",
-	RightThigh = "RightUpperLeg",
-	RightShin = "RightLowerLeg",
-}
 const FARTHEST = 220 -- studs from the camera
 const SLOWEST_WALK = 1.5
 const BLEND_RESPONSE = 11
@@ -96,7 +83,7 @@ local function findSuit(model: Model): Suit?
 	end
 	local followers: { Follower } = {}
 	local byBone: { [string]: Follower } = {}
-	for boneName, limbName in LIMB_BY_BONE do
+	for boneName, limbName in SuitBuilder.LimbByBone do
 		local bone = body:FindFirstChild(boneName)
 		local limb = character:FindFirstChild(limbName)
 		if not bone or not bone:IsA("Bone") or not limb or not limb:IsA("BasePart") then

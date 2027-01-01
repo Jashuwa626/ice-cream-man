@@ -53,7 +53,23 @@ for _, side in { "Left", "Right" } do
 		{ Size = Vector3.new(0.95, 0.45, 1.4), At = CFrame.new(out * 0.6, -3.1, -0.15) }
 end
 
+-- The suit is made for limbs with their middles at these bones.
+const LIMB_BY_BONE: { [string]: string } = {
+	Hips = "LowerTorso",
+	Chest = "UpperTorso",
+	LeftArm = "LeftUpperArm",
+	LeftForearm = "LeftLowerArm",
+	LeftThigh = "LeftUpperLeg",
+	LeftShin = "LeftLowerLeg",
+	RightArm = "RightUpperArm",
+	RightForearm = "RightLowerArm",
+	RightThigh = "RightUpperLeg",
+	RightShin = "RightLowerLeg",
+}
+
 local Module = {
+	-- Which limb moves each bone.
+	LimbByBone = LIMB_BY_BONE,
 	-- On every suit, for the clients that move it.
 	Tag = "SumoSuit",
 	-- How long a suit that took a hit squashes and springs back before it pops.
@@ -170,6 +186,24 @@ function Module.wear(character: Model): (() -> ())?
 	end
 end
 
+--[[
+	Bends the suit to the limbs under it once, for a character that is only a picture.
+]]
+function Module.settle(character: Model)
+	local model = character:FindFirstChild("SumoSuit")
+	local body = model and model:FindFirstChild("Body")
+	if not body or not body:IsA("MeshPart") then
+		return
+	end
+	for boneName, limbName in LIMB_BY_BONE do
+		local bone = body:FindFirstChild(boneName)
+		local limb = character:FindFirstChild(limbName)
+		if bone and bone:IsA("Bone") and limb and limb:IsA("BasePart") then
+			bone.CFrame = body.CFrame:ToObjectSpace(limb.CFrame)
+		end
+	end
+end
+
 -- The suit is made with its arms held up, and no limbs move them on a plain figure.
 local function lowerArms(body: MeshPart)
 	for _, side in { "Left", "Right" } do
@@ -200,7 +234,7 @@ function Module.buildDisplay(): Model
 			part = Shapes.block(name, limb.Size, limb.At, SKIN, { IsWelded = true })
 			local mesh = Instance.new("SpecialMesh")
 			mesh.MeshType = Enum.MeshType.Head
-			mesh.Scale = Vector3.one * 1.25
+			mesh.Scale = Vector3.one * 1.06
 			mesh.Parent = part
 		else
 			part = Shapes.puff(name, limb.Size, limb.At, SKIN, { IsWelded = true })
@@ -222,7 +256,9 @@ function Module.buildDisplay(): Model
 		end
 	end
 	for _, side in { -1, 1 } do
-		local eye = head.CFrame * CFrame.new(side * 0.24, 0.02, -0.58)
+		local eye = head.CFrame
+			* CFrame.new(side * 0.22, 0.02, -0.58)
+			* CFrame.Angles(0, -side * 0.34, 0)
 		local part =
 			Shapes.block("Eye", Vector3.new(0.13, 0.24, 0.06), eye, BLACK, { IsWelded = true })
 		Shapes.weld(part, head)

@@ -62,6 +62,7 @@ local function buildSuit(): Model
 		return SuitBuilder.buildDisplay()
 	end
 	character.Archivable = true
+	local isWorn = character:FindFirstChild("SumoSuit") ~= nil
 	local copy = character:Clone()
 	-- Only the player, without the pet, tools and toys they have with them.
 	for _, child in copy:GetChildren() do
@@ -75,10 +76,11 @@ local function buildSuit(): Model
 		end
 	end
 	local torso = copy:FindFirstChild("UpperTorso")
-	if torso and torso:IsA("BasePart") then
+	if torso and torso:IsA("BasePart") and not isWorn then
 		spreadArms(copy, torso)
 	end
 	SuitBuilder.wear(copy)
+	SuitBuilder.settle(copy)
 	return copy
 end
 
