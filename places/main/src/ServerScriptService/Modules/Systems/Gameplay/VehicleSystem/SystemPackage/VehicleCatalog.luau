@@ -103,7 +103,7 @@ const VEHICLES: { Vehicle } = {
 	{
 		Id = "ScoopBuggy",
 		Name = "Scoop Buggy",
-		Price = { Coins = 1500, Robux = 249 },
+		Price = { Coins = 750, Robux = 249 },
 		Tagline = "For explorers. Small and turns tight",
 		Size = Vector3.new(6.8, 4.8, 10.5),
 		Body = "Buggy",
@@ -133,7 +133,7 @@ const VEHICLES: { Vehicle } = {
 	{
 		Id = "BigDipper",
 		Name = "Big Dipper",
-		Price = { Coins = 2000, Robux = 299 },
+		Price = { Coins = 1000, Robux = 299 },
 		Tagline = "For road bosses. Fast, but turns wide",
 		Size = Vector3.new(8.2, 5.8, 14.5),
 		Body = "Hauler",
@@ -171,7 +171,7 @@ const VEHICLES: { Vehicle } = {
 	{
 		Id = "PoliceCar",
 		Name = "Cone Patrol",
-		Price = { Coins = 2750, Robux = 399 },
+		Price = { Coins = 1500, Robux = 399 },
 		Tagline = "For law and order. Quick, but slow uphill",
 		Size = Vector3.new(7.4, 4.6, 13),
 		Body = "Cruiser",
@@ -212,7 +212,7 @@ const VEHICLES: { Vehicle } = {
 	{
 		Id = "SundaeTank",
 		Name = "Sundae Tank",
-		Price = { Coins = 3500, Robux = 499 },
+		Price = { Coins = 2000, Robux = 499 },
 		Tagline = "For commanders. A big shot every 30 seconds!",
 		Size = Vector3.new(8.2, 5, 12),
 		Body = "Tank",
@@ -253,7 +253,7 @@ const VEHICLES: { Vehicle } = {
 	{
 		Id = "FireTruck",
 		Name = "Splash Engine",
-		Price = { Coins = 4000, Robux = 549 },
+		Price = { Coins = 2500, Robux = 549 },
 		Tagline = "For heroes. One tank of water to spray!",
 		Size = Vector3.new(8, 5.8, 14.5),
 		Body = "FireEngine",
@@ -295,7 +295,7 @@ const VEHICLES: { Vehicle } = {
 	{
 		Id = "LemonBolt",
 		Name = "Lemon Bolt",
-		Price = { Coins = 6000, Robux = 799 },
+		Price = { Coins = 3000, Robux = 799 },
 		Tagline = "For show-offs. The fastest of all",
 		Size = Vector3.new(7.6, 4.2, 13.5),
 		Body = "Roadster",
@@ -335,7 +335,7 @@ const VEHICLES: { Vehicle } = {
 	{
 		Id = "BonbonDiva",
 		Name = "Bonbon Diva",
-		Price = { Coins = 7000, Robux = 899 },
+		Price = { Coins = 3500, Robux = 899 },
 		Tagline = "For stars. Quick and sharp, but hits hurt more",
 		Size = Vector3.new(7.2, 4.8, 12),
 		Body = "Cabriolet",

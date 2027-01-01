@@ -152,7 +152,10 @@ function Module.open(): Frame
 	local function refresh()
 		local now = workspace:GetServerTimeNow()
 		local day = QuestRules.getDay(now)
-		footer.Text = getTimeText(QuestRules.getSecondsLeft(now))
+		-- All OPN games share one amount a day.
+		const isPaidOut = player:GetAttribute("OpnQuestCoinsLeft") == 0
+		footer.Text = (if isPaidOut then "You have all of today's quest coins!  " else "")
+			.. getTimeText(QuestRules.getSecondsLeft(now))
 		local quests = QuestRules.getQuests(day)
 		local state = tostring(day)
 		for _, quest in quests do

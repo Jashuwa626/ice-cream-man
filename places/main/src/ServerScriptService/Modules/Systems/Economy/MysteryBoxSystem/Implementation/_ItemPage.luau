@@ -23,6 +23,7 @@ const TruckTuneClientService = require(
 const VehicleCatalog = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleCatalog"
 )
+const WalletTypes = require("../../WalletSystem/SystemPackage/WalletTypes")
 const getBalance = require("../../WalletSystem/SystemPackage/getBalance")
 
 type Item = EquippedItems.Item
@@ -66,8 +67,8 @@ end
 local function getLevelText(item: Item): string
 	local level, step, games = getLevel(item)
 	return if step
-		then `Level {level}  ·  {math.min(games, step.Games)}/{step.Games} games`
-		else `Level {level}, the highest`
+		then `Level {level}  ·  {math.min(games, step.Games)}/{step.Games} games  ·  1 more use at {ItemLevelRules.HighestLevel}`
+		else `Level {level}, the highest: 1 more use`
 end
 
 local function getRowPrice(item: Item, isLoadout: boolean?): ShopParts.Price
@@ -76,7 +77,7 @@ local function getRowPrice(item: Item, isLoadout: boolean?): ShopParts.Price
 	elseif EquippedItems.isOwned(player, item) then
 		return { IsOwned = true }
 	end
-	return { Coins = item.Price and item.Price.Coins, Robux = item.Price and item.Price.Robux }
+	return { Coins = item.Price and item.Price.Coins, Robux = WalletTypes.getRobux(item.Price) }
 end
 
 local function getEquipText(item: Item): string
@@ -201,9 +202,12 @@ function Module.build(page: Frame, options: Options): () -> ()
 			else
 				paint(main, `BUY FOR {ShopParts.formatNumber(price.Coins)}`, GOLD)
 			end
-			side.Visible = true
-			paint(side, `{ROBUX}{ShopParts.formatNumber(price.Robux)}`, GREEN)
-			side.TextSize = 24
+			local robux = WalletTypes.getRobux(price)
+			if robux then
+				side.Visible = true
+				paint(side, `{ROBUX}{ShopParts.formatNumber(robux)}`, GREEN)
+				side.TextSize = 24
+			end
 		end
 		main.Size = if side.Visible
 			then UDim2.new(0.62, -4, 0, BUTTON_HEIGHT)

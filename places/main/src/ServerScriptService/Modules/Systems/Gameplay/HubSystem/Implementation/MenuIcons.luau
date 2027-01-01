@@ -47,14 +47,13 @@ const BUILDERS: { [IconName]: (model: Model) -> () } = {
 		end
 	end,
 	Rewards = function(model)
-		const FLAVORS = { RED, CREAM, GOLD, TEAL }
-		disc(model, 4.3, 0.5, at(0, 0, -0.5), WAFFLE_LINE)
-		for slice = 0, 7 do
-			local turn = CFrame.Angles(0, 0, math.rad(slice * 45))
-			triangle(model, 1.65, 2, turn * at(0, 1, 0, 180), FLAVORS[slice % 4 + 1])
+		block(model, Vector3.new(3, 2.2, 1.2), at(0, -0.9), TEAL)
+		block(model, Vector3.new(3.5, 0.8, 1.5), at(0, 0.5), TEAL)
+		block(model, Vector3.new(0.7, 3.1, 1.7), at(0, -0.5), GOLD)
+		for _, side in { -1, 1 } do
+			triangle(model, 1.5, 1.5, at(side * 0.75, 1.55, 0, side * 90), GOLD)
 		end
-		disc(model, 1, 1.2, at(0, 0, 0.2), CREAM)
-		triangle(model, 1, 1, at(0, 2.2, 0.6, 180), PLUM)
+		disc(model, 0.7, 1.2, at(0, 1.35, 0.2), RED)
 	end,
 	Skills = function(model)
 		for point = 0, 4 do

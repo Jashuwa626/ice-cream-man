@@ -43,9 +43,6 @@ Module.Mark = "GuideStep"
 Module.Steps = { Started = 1, Played = 2, Finished = 3 }
 Module.Tips = TIPS
 Module.Reward = 30
-Module.SkipPrice = 1000 -- Robux
--- The developer product that skips the tour, nil until it exists.
-Module.SkipProductId = nil :: number?
 
 --[[
 	Returns a player's stage from their saved mark. Somebody who played before

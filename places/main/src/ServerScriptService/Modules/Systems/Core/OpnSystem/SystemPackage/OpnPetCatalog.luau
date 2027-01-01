@@ -53,8 +53,7 @@ function Module.find(id: unknown): Pet?
 end
 
 --[[
-	Returns what a pet costs without a box, or nil for one that only comes out of
-	boxes and for the free one.
+	Returns what a pet costs without a box, or nil for the free one.
 ]]
 function Module.getPrice(pet: Pet): number?
 	return if pet.Id == Module.FreePet then nil else OpnEconomy.getTier(pet.Rarity).PetPrice

@@ -49,7 +49,6 @@
         "Shop": { "$className": "RemoteEvent" },
         "Purchase": { "$className": "RemoteEvent" },
         "Settings": { "$className": "RemoteEvent" },
-        "Wheel": { "$className": "RemoteEvent" },
         "Guide": { "$className": "RemoteEvent" },
         "GroupGift": { "$className": "RemoteEvent" },
         "ItemLevel": { "$className": "RemoteEvent" },

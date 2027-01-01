@@ -10,10 +10,11 @@ const LoadoutCatalog = require(
 )
 
 describe("LoadoutCatalog", function()
-	it("has a Robux price for every pet that coins buy", function()
+	it("has a Robux price for everything a pass sells", function()
 		local missing = {}
 		for _, item in LoadoutCatalog.Items do
-			if item.Kind == "Pet" and item.Price and item.Price.Robux <= 0 then
+			local price = item.Price
+			if price and price.GamePassId and (price.Robux or 0) <= 0 then
 				table.insert(missing, item.Id)
 			end
 		end

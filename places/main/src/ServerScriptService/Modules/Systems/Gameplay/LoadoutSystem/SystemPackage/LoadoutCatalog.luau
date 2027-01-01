@@ -16,12 +16,11 @@ export type Item = {
 	Name: string,
 	Perk: string,
 	Color: Color3,
-	Price: WalletTypes.Price?, -- nil for a free item, or one only boxes hold
+	Price: WalletTypes.Price?, -- nil for a free item
 	Rarity: Rarity?, -- nil for an item no mystery box holds
-	IsBoxOnly: boolean?,
 }
 
--- What the tags of pets that coins buy show in Robux.
+-- What the tags of pets show in Robux once passes sell them.
 const PET_ROBUX: { [string]: number? } = {
 	Champ = 299,
 	Disco = 349,
@@ -50,7 +49,7 @@ const ITEMS: { Item } = {
 		Name = "Plunger Blaster",
 		Perk = "3 grapples every game",
 		Color = Color3.fromRGB(240, 84, 84),
-		Price = { Coins = 2500, Robux = 349 },
+		Price = { Coins = 1250, Robux = 349 },
 		Rarity = "Mythic",
 	},
 	{
@@ -59,7 +58,7 @@ const ITEMS: { Item } = {
 		Name = "The Squeakinator",
 		Perk = "Flip the truck! 2 hits a game",
 		Color = Color3.fromRGB(255, 110, 170),
-		Price = { Coins = 3000, Robux = 399 },
+		Price = { Coins = 1500, Robux = 399 },
 		Rarity = "Mythic",
 	},
 	{
@@ -68,7 +67,7 @@ const ITEMS: { Item } = {
 		Name = "Dodge Roll",
 		Perk = "Tumble out of the way! (Shift)",
 		Color = Color3.fromRGB(120, 200, 240),
-		Price = { Coins = 1500, Robux = 249 },
+		Price = { Coins = 750, Robux = 249 },
 		Rarity = "Mythic",
 	},
 	{
@@ -77,7 +76,7 @@ const ITEMS: { Item } = {
 		Name = "Sumo Suit",
 		Perk = "Bounces off 1 knockout! Put it on before each game",
 		Color = Color3.fromRGB(242, 196, 158),
-		Price = { Coins = 6000, Robux = 799 },
+		Price = { Coins = 2500, Robux = 799 },
 		Rarity = "Mythic",
 	},
 	-- Weapons are worth saving up for, so no box holds one. Their ids are the ones in
@@ -88,7 +87,7 @@ const ITEMS: { Item } = {
 		Name = "Thunder Bow",
 		Perk = "Hold to draw. Full power sticks, then booms!",
 		Color = Color3.fromRGB(44, 120, 255),
-		Price = { Coins = 11000, Robux = 1399 },
+		Price = { Coins = 3500, Robux = 1399 },
 	},
 	{
 		Id = "ReaperChains",
@@ -96,7 +95,7 @@ const ITEMS: { Item } = {
 		Name = "Reaper Chains",
 		Perk = "Chained blades that fly out and spin back",
 		Color = Color3.fromRGB(120, 255, 130),
-		Price = { Coins = 13000, Robux = 1599 },
+		Price = { Coins = 4500, Robux = 1599 },
 	},
 	{
 		Id = "EmberFrost",
@@ -104,7 +103,7 @@ const ITEMS: { Item } = {
 		Name = "Ember & Frost",
 		Perk = "Twin katanas that throw slashes of fire and ice",
 		Color = Color3.fromRGB(255, 62, 40),
-		Price = { Coins = 15000, Robux = 1799 },
+		Price = { Coins = 5500, Robux = 1799 },
 	},
 }
 
@@ -122,10 +121,9 @@ local function addPets(items: { Item }): { Item }
 			Name = pet.Name,
 			Perk = pet.Line,
 			Color = OpnEconomy.getTier(pet.Rarity).Color,
-			Price = if coins then { Coins = coins, Robux = PET_ROBUX[pet.Id] or 0 } else nil,
+			Price = if coins then { Coins = coins, Robux = PET_ROBUX[pet.Id] } else nil,
 			-- No box holds what everybody has.
 			Rarity = if isFree then nil else pet.Rarity,
-			IsBoxOnly = not isFree and not coins,
 		}
 		table.insert(all, item)
 	end
@@ -138,7 +136,7 @@ Module.Items = addPets(ITEMS)
 	Whether everybody has an item from the start.
 ]]
 function Module.isFree(item: Item): boolean
-	return item.Price == nil and not item.IsBoxOnly
+	return item.Price == nil
 end
 
 function Module.find(id: unknown): Item?

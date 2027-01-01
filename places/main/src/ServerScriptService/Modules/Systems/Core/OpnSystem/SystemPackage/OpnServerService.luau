@@ -5,7 +5,7 @@
 	with SetOwnShare, plus the shares of the other games.
 
 	It shows them as attributes on the player: OpnState, OpnCoins, OpnPets with the
-	owned ids between commas, and PetId.
+	owned ids between commas, PetId, OpnBoxes, and OpnQuestCoinsLeft for today.
 ]]
 
 const Players = game:GetService("Players")
@@ -80,6 +80,9 @@ local function show(player: Player, purse: Purse)
 		player:SetAttribute("OpnPets", table.concat(OpnShare.getPets(shares), ","))
 		local petId = OpnShare.getChosenPet(shares)
 		player:SetAttribute("PetId", if petId == "" then nil else petId)
+		player:SetAttribute("OpnBoxes", OpnShare.getBoxes(shares))
+		local today = OpnShare.getDay(os.time())
+		player:SetAttribute("OpnQuestCoinsLeft", OpnShare.getQuestCoinsLeft(shares, today))
 	end
 	player:SetAttribute("OpnState", getState(purse))
 end

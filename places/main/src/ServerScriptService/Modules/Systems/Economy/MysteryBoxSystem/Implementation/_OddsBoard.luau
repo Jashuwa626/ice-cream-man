@@ -56,8 +56,7 @@ local function getPrizesByChance(): { LoadoutCatalog.Item }
 end
 
 --[[
-	Puts up the board that says what a box can hold. Roblox wants every chance
-	shown before anybody pays Robux for a random item.
+	Puts up the board that says what a box can hold, and how likely each thing is.
 ]]
 function Module.build()
 	local stand = HubLayout.BoxStand

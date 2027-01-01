@@ -17,7 +17,8 @@ const TIERS: { Tier } = OpnEconomy.Tiers
 -- A lucky box makes every tier above the most common this much more likely.
 const LUCK_SHARE = 1.1
 
--- The developer product for one box, by game. A product only sells in its own.
+-- Boxes aren't sold anymore. These products still are on Roblox, by game, and a receipt
+-- that comes in late must give its box.
 const PRODUCT_IDS: { [number]: number? } = {
 	[10796109516] = 3755667892, -- staging
 	[10796109898] = 3755668591, -- production
@@ -26,10 +27,6 @@ const PRODUCT_IDS: { [number]: number? } = {
 local Module = {}
 
 Module.Tiers = TIERS
--- In coins. About four games, and a win gives a box anyway.
-Module.Price = OpnEconomy.BoxPrice
--- What the tag shows, so keep it the same as the product's price.
-Module.Robux = 80
 -- Nil in a game without one.
 Module.ProductId = PRODUCT_IDS[game.GameId]
 

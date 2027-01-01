@@ -1,15 +1,14 @@
 --!strict
 
 const BoxPage = require("./_BoxPage")
-const CoinPage = require("./_CoinPage")
 const EquippedItems = require("./EquippedItems")
 const ItemPage = require("./_ItemPage")
 const TabbedScreen = require("./_TabbedScreen")
 
 type Item = EquippedItems.Item
-export type Tab = "Trucks" | "Pets" | "Gear" | "Weapons" | "Boxes" | "Coins"
+export type Tab = "Trucks" | "Pets" | "Gear" | "Weapons" | "Boxes"
 
-const TABS = { "Trucks", "Pets", "Gear", "Weapons", "Boxes", "Coins" }
+const TABS = { "Trucks", "Pets", "Gear", "Weapons", "Boxes" }
 const TAB_KINDS: { [string]: { string }? } = {
 	Trucks = { "Truck" },
 	Pets = { "Pet" },
@@ -26,7 +25,7 @@ end
 local function getItems(kinds: { string }): { Item }
 	local items: { Item } = {}
 	for _, item in EquippedItems.Items do
-		if table.find(kinds, item.Kind) and not item.IsBoxOnly then
+		if table.find(kinds, item.Kind) then
 			table.insert(items, item)
 		end
 	end
@@ -43,11 +42,8 @@ local function fill(page: Frame, tab: string): () -> ()
 	local kinds = TAB_KINDS[tab]
 	if kinds then
 		return ItemPage.build(page, { Items = getItems(kinds) })
-	elseif tab == "Boxes" then
-		return BoxPage.build(page)
 	end
-	CoinPage.build(page)
-	return function() end
+	return BoxPage.build(page)
 end
 
 --[[

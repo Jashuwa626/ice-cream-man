@@ -30,9 +30,6 @@ const SkillPanel = require(
 const SpectateClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/SpectateSystem/SystemPackage/SpectateClientService"
 )
-const WheelPanel = require(
-	"@game/ServerScriptService/Modules/Systems/Economy/WheelSystem/Implementation/WheelPanel"
-)
 
 const GOLD = Color3.fromRGB(255, 205, 84)
 const GREEN = Color3.fromRGB(150, 240, 150)
@@ -76,14 +73,18 @@ local function addBadge(button: TextButton, width: number): TextLabel
 	return badge
 end
 
+local function getMark(name: string): number?
+	local mark = player:GetAttribute("Mark_" .. name)
+	return if typeof(mark) == "number" then mark else nil
+end
+
 local function hasFreeBox(): boolean
-	local openedAt = player:GetAttribute("Mark_" .. FreeBoxRules.Mark)
 	return player:GetAttribute("IsWalletLoaded") == true
-		and FreeBoxRules.getWait(
-				if typeof(openedAt) == "number" then openedAt else nil,
-				workspace:GetServerTimeNow()
-			)
-			<= 0
+		and FreeBoxRules.isReady(
+			getMark(FreeBoxRules.Mark),
+			getMark(FreeBoxRules.FinishedMark),
+			workspace:GetServerTimeNow()
+		)
 end
 
 local function countBoxes(): number
@@ -183,14 +184,13 @@ local function build()
 	play.Position = UDim2.new(0.5, 0, 1, -10)
 	HudView.fitTownBar(gui, play)
 	play.Parent = gui
-	local rewards = add("Rewards", "Rewards", PINK, function()
-		RewardsPanel.open("Wheel")
+	add("Rewards", "Rewards", PINK, function()
+		RewardsPanel.open("Quests")
 	end)
 	local skills = add("Skills", "Skills", SKY, SkillPanel.open)
 	addGear(gui)
 	local skillBadge = addBadge(skills, 24)
 	local shopBadge = addBadge(shop, 44)
-	local rewardBadge = addBadge(rewards, 24)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	RunService.Heartbeat:Connect(function()
@@ -202,9 +202,6 @@ local function build()
 		playWord.Text = if isQueued then "You're in!" else "Play"
 		play.BackgroundColor3 = if isQueued then GREEN else GOLD
 		local boxCount = countBoxes()
-		local spins = WheelPanel.countSpins()
-		rewardBadge.Visible = spins > 0
-		rewardBadge.Text = tostring(spins)
 		local isFree = hasFreeBox()
 		shopBadge.Visible = isFree or boxCount > 0
 		shopBadge.Text = if isFree then "Free!" else tostring(boxCount)

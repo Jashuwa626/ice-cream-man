@@ -1,6 +1,5 @@
 --!strict
 
-const BoxRules = require("../SystemPackage/BoxRules")
 const HubBuilder =
 	require("@game/ServerScriptService/Modules/Systems/Gameplay/HubSystem/SystemPackage/HubBuilder")
 const HubLayout =
@@ -12,8 +11,6 @@ const MysteryBoxModel = require(
 	"@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/MysteryBoxModel"
 )
 const MysteryBoxServerService = require("../SystemPackage/MysteryBoxServerService")
-const ShopServerService = require("../../WalletSystem/SystemPackage/ShopServerService")
-const WalletServerService = require("../../WalletSystem/SystemPackage/WalletServerService")
 
 const STAND_COLOR = Color3.fromRGB(150, 112, 246)
 const SCALE = 1.5
@@ -21,23 +18,14 @@ const FLOAT_HEIGHT = 2.6
 
 local Module = {}
 
--- Opens a box right here, and buys one first for whoever has none.
-local function onMainAsync(player: Player)
+-- Opens a box right here, after taking the free one for whoever has none.
+local function onMain(player: Player)
 	if MysteryBoxServerService:IsOpening(player) then
 		return
 	end
 	local hasBox = (player:GetAttribute("Boxes") or 0) > 0
-	if hasBox or MysteryBoxServerService:BuyAsync(player) then
+	if hasBox or MysteryBoxServerService:TakeFree(player) then
 		MysteryBoxServerService:Open(player)
-	end
-end
-
-local function onRobux(player: Player)
-	-- Some countries do not allow paid random items.
-	if player:GetAttribute("CanBuyBoxes") == true then
-		ShopServerService:BuyProduct(player, BoxRules.ProductId)
-	else
-		WalletServerService:Tell(player, "Win a game to get a box!")
 	end
 end
 
@@ -49,11 +37,8 @@ function Module:Start()
 		Id = "MysteryBox",
 		Kind = "Box",
 		Name = "Mystery box",
-		Coins = BoxRules.Price,
-		Robux = BoxRules.Robux,
 		Reach = 11,
-		OnMain = onMainAsync,
-		OnRobux = onRobux,
+		OnMain = onMain,
 	})
 	HubBuilder.addLabel(stand, "Mystery box", "What's inside?", 9.5, true)
 	local box = MysteryBoxModel.build(SCALE)

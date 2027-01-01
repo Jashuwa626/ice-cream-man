@@ -37,6 +37,7 @@ const GOLD = Color3.fromRGB(178, 140, 74)
 const SHOWCASE_SHIRT = Color3.fromRGB(84, 112, 128)
 const SHOWCASE_PANTS = Color3.fromRGB(54, 58, 70)
 const STAND_TOP = 1.8
+const STAND_PET_COINS = 2000
 
 local Module = {}
 
@@ -56,7 +57,7 @@ local function addShop(
 		Kind = item.Kind,
 		Name = item.Name,
 		Coins = price and price.Coins,
-		Robux = price and price.Robux,
+		Robux = WalletTypes.getRobux(price),
 		Reach = item.Reach,
 		OnMain = function(player)
 			ShopServerService:BuyWithCoinsAsync(player, item.Id)
@@ -193,7 +194,8 @@ function Module:Start()
 		Truck = HubLayout.TruckStands,
 	}
 	for _, item in LoadoutCatalog.Items do
-		if item.IsBoxOnly then
+		-- The shop has every pet, and the stands only room for the rarest.
+		if item.Kind == "Pet" and item.Price and item.Price.Coins < STAND_PET_COINS then
 			continue
 		end
 		used[item.Kind] += 1

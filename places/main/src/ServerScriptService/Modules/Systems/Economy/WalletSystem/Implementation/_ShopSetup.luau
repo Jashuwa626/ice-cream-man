@@ -2,15 +2,6 @@
 
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-const BoxPolicyServerService = require(
-	"@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/BoxPolicyServerService"
-)
-const BoxRules = require(
-	"@game/ServerScriptService/Modules/Systems/Economy/MysteryBoxSystem/SystemPackage/BoxRules"
-)
-const FreeBoxRules = require(
-	"@game/ServerScriptService/Modules/Systems/Economy/MysteryBoxSystem/SystemPackage/FreeBoxRules"
-)
 const LoadoutCatalog = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/LoadoutSystem/SystemPackage/LoadoutCatalog"
 )
@@ -31,26 +22,6 @@ const WalletServerService = require("../SystemPackage/WalletServerService")
 
 local Module = {}
 
-local function takeFreeBox(player: Player)
-	-- Before the save arrives, nobody knows when the last one was.
-	if not WalletServerService:IsLoaded(player) then
-		return
-	end
-	local openedAt = WalletServerService:GetMark(player, FreeBoxRules.Mark)
-	if FreeBoxRules.getWait(openedAt, os.time()) > 0 then
-		return
-	end
-	MysteryBoxServerService:Award(player)
-	WalletServerService:SetMark(player, FreeBoxRules.Mark, os.time())
-	WalletServerService:Save(player)
-end
-
-local function payBox(player: Player)
-	if player:GetAttribute("CanBuyBoxes") == true then
-		ShopServerService:BuyProduct(player, BoxRules.ProductId)
-	end
-end
-
 local function onShopAction(player: Player, action: unknown, id: unknown)
 	-- The only thing that also works in the middle of a game.
 	if action == "OpenBox" then
@@ -61,20 +32,14 @@ local function onShopAction(player: Player, action: unknown, id: unknown)
 	if activity ~= "Hub" and activity ~= "Queued" then
 		return
 	end
-	if action == "BuyBox" then
-		MysteryBoxServerService:BuyAsync(player)
-	elseif action == "PayBox" then
-		payBox(player)
-	elseif action == "FreeBox" then
-		takeFreeBox(player)
+	if action == "FreeBox" then
+		MysteryBoxServerService:TakeFree(player)
 	elseif typeof(id) ~= "string" then
 		return
 	elseif action == "Coins" then
 		ShopServerService:BuyWithCoinsAsync(player, id)
 	elseif action == "Robux" then
 		ShopServerService:BuyWithRobux(player, id)
-	elseif action == "Pack" then
-		ShopServerService:BuyPack(player, id)
 	end
 end
 
@@ -90,9 +55,6 @@ local function registerItems()
 		})
 	end
 	for _, item in LoadoutCatalog.Items do
-		if item.IsBoxOnly then
-			continue
-		end
 		ShopServerService:Register({
 			Id = item.Id,
 			Name = item.Name,
@@ -114,7 +76,6 @@ end
 function Module:Init()
 	registerItems()
 	ReplicatedStorage.Remotes.Shop.OnServerEvent:Connect(onShopAction)
-	BoxPolicyServerService:Watch()
 end
 
 return Module

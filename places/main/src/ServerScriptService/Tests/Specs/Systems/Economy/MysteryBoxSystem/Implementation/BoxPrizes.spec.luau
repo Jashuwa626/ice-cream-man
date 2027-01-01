@@ -36,15 +36,15 @@ describe("BoxPrizes", function()
 		expect(empty).toEqual({})
 	end)
 
-	it("can give out every item that only boxes hold", function()
-		local missing = {}
-		for _, item in LoadoutCatalog.Items do
-			if item.IsBoxOnly and not item.Rarity then
-				table.insert(missing, item.Id)
+	it("holds nothing that coins can't buy too", function()
+		local offenders = {}
+		for _, prize in BoxPrizes do
+			if getCoins(prize.Id) <= 0 then
+				table.insert(offenders, prize.Id)
 			end
 		end
 
-		expect(missing).toEqual({})
+		expect(offenders).toEqual({})
 	end)
 
 	it("makes a helpful item rarer the more it costs", function()

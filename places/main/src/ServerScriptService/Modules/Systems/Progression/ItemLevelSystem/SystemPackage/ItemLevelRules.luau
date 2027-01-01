@@ -11,9 +11,9 @@ const STEPS: { Step } = {
 	{ Games = 9, Coins = 150 },
 	{ Games = 15, Coins = 250 },
 }
-const COIN_SHARE = 0.05 -- more coins in a game for each level past the first
--- Pets are only for looks, so they have no levels.
-const KINDS = { Gadget = true, Truck = true }
+-- Levels never bring in more coins, or whoever has the best things would earn the most.
+-- What is only for looks has none.
+const KINDS = { Gadget = true }
 
 local Module = {}
 
@@ -39,13 +39,6 @@ end
 ]]
 function Module.getNextStep(level: number): Step?
 	return STEPS[level]
-end
-
---[[
-	Returns how many extra coins an item brings in, as a share of 1.
-]]
-function Module.getCoinShare(level: number): number
-	return (level - 1) * COIN_SHARE
 end
 
 --[[
