@@ -146,8 +146,12 @@ def make_recording(key, recording):
     regions = [
         f"[{quote(words[name])}] = NumberRange.new({start}, {end}),"
         for name, (start, end) in recording["lines"].items()
+        if name != f"{key}-oof"
     ]
-    return ["Recording = {", f"Id = {quote(recording['id'])},", "Lines = {", *regions, "},", "},"]
+    # The one recording that is a sound instead of words.
+    oof = recording["lines"].get(f"{key}-oof")
+    sounds = [f"Oof = NumberRange.new({oof[0]}, {oof[1]}),"] if oof else []
+    return ["Recording = {", f"Id = {quote(recording['id'])},", "Lines = {", *regions, "},", *sounds, "},"]
 
 
 def make_catalog():

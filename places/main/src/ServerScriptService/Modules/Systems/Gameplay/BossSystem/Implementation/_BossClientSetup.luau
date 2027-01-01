@@ -117,6 +117,7 @@ local heading = 0
 local hurtAt = 0
 local trailShare = 1
 local healthShare = 1
+local wasHit = false -- since the last frame
 local ragedAt = -math.huge -- shared time
 local downAt: number? = nil
 local saidLine: BossSpeech.Line? = nil
@@ -404,6 +405,7 @@ local function onHealthChanged(current: Show, health: unknown, most: unknown)
 		playSound("BossSlam", HillLayout.BossPosition)
 		BurstClientService:Pop(HillLayout.BossPosition, current.Look.Scoops, 22, 26)
 	end
+	wasHit = wasHit or share < healthShare
 	healthShare = share
 end
 
@@ -611,7 +613,10 @@ local function updateSpeech(bubble: BossSpeechView.SpeechBubble)
 	})
 	if line and not isSame(line, saidLine) then
 		BossVoiceClientService:Say(line.Text, HillLayout.BossPosition)
+	elseif not line and wasHit then
+		BossVoiceClientService:SayOof(HillLayout.BossPosition)
 	end
+	wasHit = false
 	saidLine = line
 	isTalking =
 		BossSpeechView.show(bubble, line and line.Text, if line then now - line.StartsAt else 0)
