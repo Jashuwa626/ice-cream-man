@@ -12,8 +12,9 @@ set -uo pipefail
 # This game's portal id, in the hub's PortalCatalog.
 GAME_ID="IceCreamMan"
 DEFAULT_SECONDS=60
-# The portal stays locked this much longer after a publish.
-EXTRA_SECONDS=5
+# The portal stays locked this much longer after a publish, so whoever the update sends
+# to the hub still finds it locked: they read a message first, and then travel.
+EXTRA_SECONDS=30
 # The hub forgets an update by itself after this long, in case "done" never comes.
 MAXIMUM_SECONDS=900
 
