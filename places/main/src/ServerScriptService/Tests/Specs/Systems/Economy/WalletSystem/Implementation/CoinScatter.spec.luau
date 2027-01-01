@@ -65,4 +65,24 @@ describe("CoinScatter", function()
 
 		expect(crowded).toEqual({})
 	end)
+
+	it("hides the sack on a trail, away from the coins", function()
+		local wrong = {}
+		for seed = 1, 20 do
+			local random = Random.new(seed)
+			local spots = CoinScatter.getSpots(random, HillCourse.get("SanFrancisco"))
+			local sack = CoinScatter.getSackSpot(random, spots)
+			if not sack or not isOnTrail(sack) then
+				table.insert(wrong, `{seed} is off the trails`)
+				continue
+			end
+			for index, spot in spots do
+				if (spot - sack).Magnitude < 8 then
+					table.insert(wrong, `{seed} is on coin {index}`)
+				end
+			end
+		end
+
+		expect(wrong).toEqual({})
+	end)
 end)
