@@ -69,8 +69,6 @@ const HIDE_OFFSET = Vector3.new(0, -3, 2.6)
 const QUIETEST_SECONDS = 9
 const LOUDEST_SECONDS = 20
 const SNORE_SECONDS = 3.2
--- A pet in the shop wakes up when a player comes this close.
-const WAKE_RANGE = 22
 const AWAKE_SECONDS = 5
 const NAP_RESPONSE = 5
 const BLINK_SECONDS = 0.13
@@ -100,6 +98,8 @@ local isScary: ((root: BasePart) -> boolean)? = nil
 -- The beat an owner dances on, in a game where people dance. Nil while they don't.
 local getDanceBeat: ((owner: Instance) -> number?)? = nil
 local followOffset = Vector3.new(3.6, -3, 3)
+-- A pet in the shop wakes up when a player comes this close.
+local wakeRange = 22
 -- The share of its owner's movement a pet makes at once. The spring does the rest.
 local keptUp = 0
 local getScale: (owner: Instance) -> number = function(_owner: Instance): number
@@ -339,7 +339,8 @@ local function updateFollower(
 	parts: { BasePart },
 	cframes: { CFrame }
 )
-	local petId = owner:GetAttribute("PetId")
+	-- BoxSceneClientService keeps the pet of before, so the new one stays a surprise.
+	local petId = owner:GetAttribute("ShownPetId") or owner:GetAttribute("PetId")
 	local character = getCharacter(owner)
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	-- A game sets this while the character is part of a scene.
@@ -451,7 +452,7 @@ local function updateDisplay(display: Display, deltaTime: number)
 	local now = os.clock()
 	local character = Players.LocalPlayer.Character
 	local position = display.CFrame.Position
-	if character and (character:GetPivot().Position - position).Magnitude < WAKE_RANGE then
+	if character and (character:GetPivot().Position - position).Magnitude < wakeRange then
 		display.AwakeUntil = now + AWAKE_SECONDS
 	end
 	local isAsleep = now > display.AwakeUntil
@@ -514,6 +515,13 @@ function Module:AddDisplay(petId: string, cframe: CFrame)
 			SnoresAt = os.clock() + random:NextNumber(0, SNORE_SECONDS),
 		})
 	end
+end
+
+--[[
+	Sets how close a player has to come to wake the pets on display.
+]]
+function Module:SetWakeRange(range: number)
+	wakeRange = range
 end
 
 --[[

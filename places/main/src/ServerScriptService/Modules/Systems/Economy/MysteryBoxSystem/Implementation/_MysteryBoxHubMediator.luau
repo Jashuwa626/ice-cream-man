@@ -1,6 +1,5 @@
 --!strict
 
-const BoxModelBuilder = require("../SystemPackage/BoxModelBuilder")
 const BoxRules = require("../SystemPackage/BoxRules")
 const HubBuilder =
 	require("@game/ServerScriptService/Modules/Systems/Gameplay/HubSystem/SystemPackage/HubBuilder")
@@ -8,6 +7,9 @@ const HubLayout =
 	require("@game/ServerScriptService/Modules/Systems/Gameplay/HubSystem/SystemPackage/HubLayout")
 const HubServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HubSystem/SystemPackage/HubServerService"
+)
+const MysteryBoxModel = require(
+	"@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/MysteryBoxModel"
 )
 const MysteryBoxServerService = require("../SystemPackage/MysteryBoxServerService")
 const ShopServerService = require("../../WalletSystem/SystemPackage/ShopServerService")
@@ -21,7 +23,7 @@ local Module = {}
 
 -- Opens a box right here, and buys one first for whoever has none.
 local function onMainAsync(player: Player)
-	if player:GetAttribute("IsOpeningBox") then
+	if MysteryBoxServerService:IsOpening(player) then
 		return
 	end
 	local hasBox = (player:GetAttribute("Boxes") or 0) > 0
@@ -54,10 +56,8 @@ function Module:Start()
 		OnRobux = onRobux,
 	})
 	HubBuilder.addLabel(stand, "Mystery box", "What's inside?", 9.5, true)
-	local box = BoxModelBuilder.build()
-	BoxModelBuilder.place(box, CFrame.identity, 0)
-	box.Model.WorldPivot = CFrame.identity
-	box.Model:ScaleTo(SCALE)
+	local box = MysteryBoxModel.build(SCALE)
+	MysteryBoxModel.place(box, CFrame.identity, 0)
 	box.Model:PivotTo(
 		CFrame.lookAlong(position + Vector3.yAxis * FLOAT_HEIGHT, HubLayout.Center - position)
 	)

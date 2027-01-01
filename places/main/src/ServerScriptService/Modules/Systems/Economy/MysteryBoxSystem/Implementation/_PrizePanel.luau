@@ -6,6 +6,9 @@ const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const TweenService = game:GetService("TweenService")
 const UserInputService = game:GetService("UserInputService")
 
+const BoxSceneClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/BoxSceneClientService"
+)
 const HudView = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/HudSystem/SystemPackage/HudView"
 )
@@ -56,7 +59,7 @@ local function openAnother()
 	Module.close()
 	-- The box before has to be cleared away first.
 	local askedAt = os.clock()
-	while player:GetAttribute("IsOpeningBox") and os.clock() - askedAt < LONGEST_WAIT do
+	while BoxSceneClientService:IsPlaying() and os.clock() - askedAt < LONGEST_WAIT do
 		task.wait()
 	end
 	ReplicatedStorage.Remotes.Shop:FireServer("OpenBox")

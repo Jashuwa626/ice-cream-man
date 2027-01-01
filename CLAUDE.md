@@ -86,6 +86,9 @@ prices, and the purchase sound. Never edit it here. Change it in the hub and cop
   the purchase sound.
 - **Showing the balance:** use `getBalance`, never an attribute of your own.
 - **Pets** are only for looks. They never change speed, falls, coins, or what anybody sees.
+- **Mystery boxes:** the box, its scene and the check for who may buy one are shared. This game keeps its
+  own prize list (`BoxPrizes`), stored boxes and free box in `MysteryBoxSystem`. Players can open a box
+  anywhere: in the hub everybody sees it, and in a game it plays in a corner of their own screen.
 - **Screens:** build shops from `ShopParts`, and open other panels with `ModalPanel`.
 
 ## CI

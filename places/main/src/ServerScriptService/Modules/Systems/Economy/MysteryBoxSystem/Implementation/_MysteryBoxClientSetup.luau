@@ -3,12 +3,12 @@
 const CollectionService = game:GetService("CollectionService")
 const GuiService = game:GetService("GuiService")
 const Players = game:GetService("Players")
-const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 
 const BoxRules = require("../SystemPackage/BoxRules")
-const BoxScene = require("../SystemPackage/BoxScene")
-const BoxSceneClientService = require("../SystemPackage/BoxSceneClientService")
+const BoxSceneClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/BoxSceneClientService"
+)
 const EquippedTray = require("./_EquippedTray")
 const ItemCard = require("./_ItemCard")
 const LoadoutCatalog = require(
@@ -19,12 +19,10 @@ const ModalPanel = require(
 )
 const OddsBoard = require("./_OddsBoard")
 const PrizePanel = require("./_PrizePanel")
+const RoundBoxButton = require("./_RoundBoxButton")
 const SettingsClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/SettingsSystem/SystemPackage/SettingsClientService"
 )
-
--- The orb gets a moment to itself before the panel says what it is.
-const PANEL_SECONDS = BoxScene.RevealSeconds + 0.7
 
 const BOB = 0.35
 const BOX_TURN = 0.6 -- radians a second
@@ -32,7 +30,6 @@ const BOX_TURN = 0.6 -- radians a second
 local Module = {}
 
 local player = Players.LocalPlayer
-local newest = 0
 
 local function isInHub(): boolean
 	local activity = player:GetAttribute("Activity")
@@ -48,41 +45,35 @@ local function getGrade(rarity: string): number
 	return 1
 end
 
-local function onBoxOpened(
-	opener: Player,
-	itemId: string,
-	duplicateCoins: number,
-	stance: CFrame,
-	height: number
-)
-	local prize = LoadoutCatalog.find(itemId)
-	local character = opener.Character
-	-- Somebody in a game is too far away to see the hub.
-	if not prize or not prize.Rarity or not character or not isInHub() then
-		return
+local function describe(itemId: string): BoxSceneClientService.Prize?
+	local item = LoadoutCatalog.find(itemId)
+	local rarity = item and item.Rarity
+	if not item or not rarity then
+		return nil
 	end
-	local isOwn = opener == player
-	local isStill = GuiService.ReducedMotionEnabled or SettingsClientService:Get().HasCalmCamera
-	if isOwn then
+	return {
+		Name = item.Name,
+		Line = rarity,
+		Color = ItemCard.getColor(item),
+		Grade = getGrade(rarity),
+		Build = function()
+			return ItemCard.buildModel(item)
+		end,
+	}
+end
+
+-- In a game the corner of the screen says it all, and nobody has time for a panel.
+local function onRevealed(itemId: string, duplicateCoins: number)
+	local prize = LoadoutCatalog.find(itemId)
+	if prize and isInHub() then
+		PrizePanel.open(prize, duplicateCoins)
+	end
+end
+
+local function onStarted()
+	if isInHub() then
 		ModalPanel.close()
 		PrizePanel.close()
-	end
-	BoxSceneClientService:Play({
-		Character = character,
-		Stance = stance,
-		Height = height,
-		Color = ItemCard.getColor(prize),
-		Grade = getGrade(prize.Rarity :: string),
-		Camera = if not isOwn then "None" elseif isStill then "Cut" else "Glide",
-	})
-	if isOwn then
-		newest += 1
-		local opening = newest
-		task.delay(PANEL_SECONDS, function()
-			if opening == newest and isInHub() then
-				PrizePanel.open(prize, duplicateCoins)
-			end
-		end)
 	end
 end
 
@@ -109,7 +100,13 @@ function Module:Start()
 	for _, box in CollectionService:GetTagged("HubBox") do
 		floatBox(box)
 	end
-	ReplicatedStorage.Remotes.MysteryBox.OnClientEvent:Connect(onBoxOpened)
+	BoxSceneClientService:SetPrizes(describe)
+	BoxSceneClientService:SetReveal(onRevealed)
+	BoxSceneClientService:SetStarted(onStarted)
+	BoxSceneClientService:SetStill(function()
+		return GuiService.ReducedMotionEnabled or SettingsClientService:Get().HasCalmCamera
+	end)
+	RoundBoxButton.start(isInHub)
 	task.spawn(function()
 		local gui = Instance.new("ScreenGui")
 		gui.Name = "MyStuff"
@@ -122,9 +119,6 @@ function Module:Start()
 			if not isInHub() then
 				ModalPanel.close()
 				PrizePanel.close()
-				if player.Character then
-					BoxSceneClientService:Stop(player.Character)
-				end
 			end
 		end
 		player:GetAttributeChangedSignal("Activity"):Connect(refresh)
