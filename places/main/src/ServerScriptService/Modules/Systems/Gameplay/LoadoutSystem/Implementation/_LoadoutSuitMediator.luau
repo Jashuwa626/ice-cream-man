@@ -24,6 +24,8 @@ local Module = {}
 
 local wornBy: { [Player]: Worn? } = {}
 local lastActivity: { [Player]: unknown } = {}
+-- Suits that took a hit and are about to go.
+local poppingBy: { [Player]: (() -> ())? } = {}
 
 -- A driver sits in a truck too small for the suit, so only runners keep it on.
 local function canWear(player: Player, character: Model): boolean
@@ -31,7 +33,16 @@ local function canWear(player: Player, character: Model): boolean
 	return activity == "Hub" or activity == "Queued" or character:GetAttribute("IsRunner") == true
 end
 
+local function finishPop(player: Player)
+	local pop = poppingBy[player]
+	poppingBy[player] = nil
+	if pop then
+		pop()
+	end
+end
+
 local function takeOff(player: Player)
+	finishPop(player)
 	local worn = wornBy[player]
 	wornBy[player] = nil
 	if worn then
@@ -42,8 +53,15 @@ end
 local function refresh(player: Player)
 	local character = player.Character
 	local suit = LoadoutCatalog.find(player:GetAttribute("SuitId"))
+	if suit then
+		-- Two suits on one body would each hide it, and the last would leave it so.
+		finishPop(player)
+	end
 	local isWanted = suit ~= nil and character ~= nil and canWear(player, character)
 	local worn = wornBy[player]
+	if not worn and not isWanted then
+		return
+	end
 	if worn and isWanted and worn.Character == character then
 		return
 	end
@@ -52,6 +70,10 @@ local function refresh(player: Player)
 		local undo = SuitBuilder.wear(character)
 		if undo then
 			wornBy[player] = { Character = character, TakeOff = undo }
+			local model = character:FindFirstChild("SumoSuit")
+			if model and player:GetAttribute("Activity") == "Hub" then
+				model:SetAttribute("PutOnAt", workspace:GetServerTimeNow())
+			end
 		end
 	end
 end
@@ -64,9 +86,24 @@ local function rescue(runner: Runner, direction: Vector3): boolean
 	if not player or not worn or worn.Character ~= runner.Character then
 		return false
 	end
+	local root = runner.Root
+	wornBy[player] = nil
 	player:SetAttribute("SuitId", nil)
-	takeOff(player)
-	local position = runner.Root.Position
+	local function pop()
+		worn.TakeOff()
+		ReplicatedStorage.Remotes.Effect:FireAllClients("SuitPop", root.Position)
+	end
+	poppingBy[player] = pop
+	local model = worn.Character:FindFirstChild("SumoSuit")
+	if model then
+		model:SetAttribute("IsPopping", true)
+	end
+	task.delay(SuitBuilder.PopSeconds, function()
+		if poppingBy[player] == pop then
+			finishPop(player)
+		end
+	end)
+	local position = root.Position
 	RunnerServerService:Protect(runner, SAFE_SECONDS)
 	runner.LastHitAt = os.clock() + SAFE_SECONDS
 	-- Off to the roomier side, since the truck keeps going straight ahead.
@@ -76,7 +113,7 @@ local function rescue(runner: Runner, direction: Vector3): boolean
 		direction * BOUNCE_ALONG + aside * BOUNCE_ASIDE + Vector3.yAxis * BOUNCE_LIFT,
 		BOUNCE_SECONDS
 	)
-	ReplicatedStorage.Remotes.Effect:FireAllClients("SuitPop", position)
+	ReplicatedStorage.Remotes.Effect:FireAllClients("SuitHit", position)
 	return true
 end
 
@@ -113,6 +150,7 @@ function Module:Init()
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		wornBy[player] = nil
+		poppingBy[player] = nil
 		lastActivity[player] = nil
 	end)
 	for _, player in Players:GetPlayers() do

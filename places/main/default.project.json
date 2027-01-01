@@ -16,6 +16,9 @@
       "BossModels": {
         "$path": { "optional": "assets/BossModels.rbxm" }
       },
+      "SuitModels": {
+        "$path": { "optional": "assets/SuitModels.rbxm" }
+      },
       "ToyModels": {
         "$path": { "optional": "assets/ToyModels.rbxm" }
       },

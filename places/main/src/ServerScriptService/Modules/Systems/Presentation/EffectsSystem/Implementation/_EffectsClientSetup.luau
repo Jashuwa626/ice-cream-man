@@ -216,14 +216,16 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 		playSound("Pickup", position)
 		BurstClientService:Pop(position, { MINT, WHITE }, 8, 7)
 	end,
-	SuitPop = function(position)
+	SuitHit = function(position)
 		playSound("SuitBounce", position)
+		VehicleWobbleClientService:Kick(5)
+	end,
+	SuitPop = function(position)
 		playSound("SuitPop", position)
 		playSound("Deflate", position)
 		BurstClientService:Pop(position, { SKIN, SKIN, WHITE }, 26, 18)
 		BurstClientService:Word(position + Vector3.yAxis * 5, "BOING!", YELLOW, 1.9)
 		SceneryClientService:Jiggle(position, 2.5, 60)
-		VehicleWobbleClientService:Kick(5)
 	end,
 	CannonLoaded = function(position)
 		playSound("CannonLoad", position)

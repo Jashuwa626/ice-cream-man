@@ -3,6 +3,9 @@
 const CollectionService = game:GetService("CollectionService")
 
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
+const SuitBuilder = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/LoadoutSystem/SystemPackage/SuitBuilder"
+)
 
 const EYE_COLOR = Color3.fromRGB(24, 16, 22)
 
@@ -15,7 +18,9 @@ local function dress(model: Model)
 		model:SetAttribute(name, nil)
 	end
 	for _, descendant in model:GetDescendants() do
-		if descendant:IsA("BaseScript") or descendant:IsA("Model") or descendant:IsA("Sound") then
+		-- The body under a suit is hidden, so the suit stays on.
+		local isCarried = descendant:IsA("Model") and not descendant:HasTag(SuitBuilder.Tag)
+		if isCarried or descendant:IsA("BaseScript") or descendant:IsA("Sound") then
 			descendant:Destroy()
 		elseif descendant:IsA("Motor6D") or descendant:IsA("AnimationConstraint") then
 			(descendant :: any).Enabled = true

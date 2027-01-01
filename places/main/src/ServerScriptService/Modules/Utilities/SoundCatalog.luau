@@ -214,6 +214,13 @@ const SOUNDS = {
 	},
 	SuitBounce = toy("SuitBounce", 0.42, 400),
 	SuitPop = toy("SuitPop", 0.87, 400),
+	SuitStomp = {
+		Id = "rbxassetid://9125402512",
+		Volume = 0.35,
+		LowestSpeed = 1.25,
+		HighestSpeed = 1.35,
+		RollOffMaxDistance = 90,
+	},
 	Deflate = toy("Deflate", 0.15, 200),
 	Inflate = toy("Inflate", 0.18),
 	Roll = toy("Roll", 0.21, 110),

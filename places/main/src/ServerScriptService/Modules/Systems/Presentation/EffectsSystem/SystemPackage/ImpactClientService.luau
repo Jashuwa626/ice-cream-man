@@ -438,6 +438,16 @@ function Module:Chip(spot: Vector3, radius: number)
 end
 
 --[[
+	Puffs some dust off the floor.
+]]
+function Module:Puff(spot: Vector3, radius: number)
+	start()
+	if #pieces < MOST_PIECES then
+		addDust(spot, radius, 7)
+	end
+end
+
+--[[
 	Heaves a slab of the floor up at a spot, with some rocks.
 ]]
 function Module:Heave(spot: Vector3, radius: number)
