@@ -3,12 +3,11 @@
 const Players = game:GetService("Players")
 const RunService = game:GetService("RunService")
 
-const CoinModels = require(
-	"@game/ServerScriptService/Modules/Systems/Economy/WalletSystem/SystemPackage/CoinModels"
-)
 const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
 )
+const OpnCoin =
+	require("@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/OpnCoin")
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 const playLocalSound = require("@game/ServerScriptService/Modules/Utilities/playLocalSound")
 
@@ -188,12 +187,7 @@ local function add(position: Vector3, velocity: Vector3, index: number, colors: 
 			colors[index // GEM_EVERY % #colors + 1],
 			{ Material = Enum.Material.Neon }
 		)
-		else CoinModels.createCoin(
-			"LootCoin",
-			random:NextNumber(1.7, 2.5),
-			CFrame.new(position),
-			index % 3 == 0
-		)
+		else OpnCoin.createCoin("LootCoin", random:NextNumber(1.7, 2.5), CFrame.new(position))
 	part.CastShadow = false
 	part.Parent = workspace
 	table.insert(loot, {

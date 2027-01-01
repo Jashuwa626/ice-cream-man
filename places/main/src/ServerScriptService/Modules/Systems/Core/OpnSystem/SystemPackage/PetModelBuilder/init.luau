@@ -37,9 +37,11 @@ const LIMBS: { [string]: ("Arm" | "Leg" | "Wing")? } = {
 local Module = {}
 
 --[[
-	Builds a pet around its feet, facing -Z, or returns nil for an unknown one.
+	Builds a pet around its feet, facing -Z, or returns nil for an unknown one. The scale
+	makes it smaller or bigger than usual.
 ]]
-function Module.build(petId: string): Pet?
+function Module.build(petId: string, scale: number?): Pet?
+	local times = scale or 1
 	local templates = script:FindFirstChild("PetModels")
 	local template = templates and templates:FindFirstChild(petId)
 	if not template or not template:IsA("Model") then
@@ -50,8 +52,8 @@ function Module.build(petId: string): Pet?
 	local pet: Pet = {
 		Model = model,
 		Pieces = {},
-		Hover = (template:GetAttribute("Hover") :: any) or 0,
-		Bounce = (template:GetAttribute("Bounce") :: any) or 0,
+		Hover = ((template:GetAttribute("Hover") :: any) or 0) * times,
+		Bounce = ((template:GetAttribute("Bounce") :: any) or 0) * times,
 		IsRigid = isRigid,
 	}
 	for _, part in model:GetChildren() do
@@ -61,8 +63,10 @@ function Module.build(petId: string): Pet?
 		local isLid = part.Name == "Lids"
 		part.Transparency = if isLid then 1 else 0
 		local kind = LIMBS[part.Name]
-		local pivot = (part:GetAttribute("Pivot") :: any) or Vector3.zero
+		local pivot = ((part:GetAttribute("Pivot") :: any) or Vector3.zero) * times
 		local offset = (part:GetAttribute("Offset") :: any) or CFrame.identity
+		offset = offset.Rotation + offset.Position * times
+		part.Size *= times
 		part.CFrame = offset
 		table.insert(pet.Pieces, {
 			Part = part,

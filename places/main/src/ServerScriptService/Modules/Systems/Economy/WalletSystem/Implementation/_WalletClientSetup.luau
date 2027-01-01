@@ -60,9 +60,9 @@ local function build(): (Frame, TextLabel, UIScale)
 	if padding then
 		padding.PaddingLeft = UDim.new(0, 42)
 	end
-	local icon = ShopParts.addCoinIcon(count, 24)
+	local icon = ShopParts.addCoinIcon(count, 30)
 	icon.AnchorPoint = Vector2.new(0, 0.5)
-	icon.Position = UDim2.new(0, -33, 0.5, 0)
+	icon.Position = UDim2.new(0, -36, 0.5, 0)
 	local scale = Instance.new("UIScale")
 	scale.Parent = count
 	gui.Parent = player:WaitForChild("PlayerGui")

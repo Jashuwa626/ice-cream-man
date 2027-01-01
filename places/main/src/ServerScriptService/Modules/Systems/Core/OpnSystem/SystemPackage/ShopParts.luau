@@ -12,6 +12,8 @@ const RunService = game:GetService("RunService")
 const TweenService = game:GetService("TweenService")
 const UserInputService = game:GetService("UserInputService")
 
+const OpnCoin = require("./OpnCoin")
+
 export type Screen = {
 	Gui: ScreenGui,
 	Body: Frame,
@@ -128,20 +130,14 @@ function Module.addTitle(
 end
 
 --[[
-	Adds the sign for OPN Coins. Every game draws it through here, so the finished
-	picture only has to go in once.
+	Adds the sign for OPN Coins. Every game draws it through here.
 ]]
-function Module.addCoinIcon(parent: Instance, size: number): Frame
-	local icon = Instance.new("Frame")
+function Module.addCoinIcon(parent: Instance, size: number): ImageLabel
+	local icon = Instance.new("ImageLabel")
 	icon.Name = "CoinIcon"
 	icon.Size = UDim2.fromOffset(size, size)
-	icon.BackgroundColor3 = GOLD
-	icon.BorderSizePixel = 0
-	addCorner(icon, math.ceil(size / 2))
-	local edge = Instance.new("UIStroke")
-	edge.Color = Color3.fromRGB(196, 130, 30)
-	edge.Thickness = math.max(size / 12, 1)
-	edge.Parent = icon
+	icon.BackgroundTransparency = 1
+	icon.Image = OpnCoin.FrontImage
 	icon.Parent = parent
 	return icon
 end
@@ -178,7 +174,7 @@ function Module.setPrice(parent: Instance, price: Price, textSize: number)
 		add(price.Note or "", FADED, 1)
 	else
 		if price.Coins then
-			Module.addCoinIcon(row, textSize * 0.85).LayoutOrder = 1
+			Module.addCoinIcon(row, textSize).LayoutOrder = 1
 			add(Module.formatNumber(price.Coins), GOLD, 2)
 		end
 		if price.Robux then
