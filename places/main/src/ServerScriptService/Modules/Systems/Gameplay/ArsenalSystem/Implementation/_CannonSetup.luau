@@ -5,6 +5,7 @@ const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
 )
+const CannonRules = require("../SystemPackage/CannonRules")
 const RocketServerService = require("../SystemPackage/RocketServerService")
 const RunnerServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/RunnerServerService"
@@ -13,17 +14,10 @@ const VehicleServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleServerService"
 )
 
-const MUZZLE = Vector3.new(0, 5, -7)
-const RANGE = 60
--- Long enough for a runner to see the ring and walk out of it.
-const FLIGHT_SECONDS = 1.6
-const RISE = 22
-const RADIUS = 9
 -- Under full health, so one scoop alone never ends a fresh runner's game.
 const DAMAGE = 70
 const PUSH = 34
 const LIFT = 40
-const SEARCH_HEIGHT = 60
 
 local Module = {}
 
@@ -33,7 +27,7 @@ local function splat(landing: Vector3, byPlayer: Player)
 		local position = runner.Root.Position
 		local offset = position - landing
 		local isSafe = HillLayout.findHaven(position) ~= nil or HillLayout.isSafeAtTop(position)
-		if isSafe or offset.Magnitude > RADIUS then
+		if isSafe or offset.Magnitude > CannonRules.Radius then
 			continue
 		end
 		local flat = offset * Vector3.new(1, 0, 1)
@@ -52,27 +46,24 @@ local function onCannonFired(player: Player)
 	if not chassis then
 		return
 	end
-	local forward = chassis.CFrame.LookVector * Vector3.new(1, 0, 1)
-	if forward.Magnitude < 0.1 then
-		return
-	end
-	local above = chassis.Position + forward.Unit * RANGE + Vector3.yAxis * SEARCH_HEIGHT
-	local ground = RocketServerService:Raycast(above, Vector3.yAxis * -SEARCH_HEIGHT * 3)
+	local ground = CannonRules.findLanding(chassis.CFrame, function(origin, offset)
+		return RocketServerService:Raycast(origin, offset)
+	end)
 	-- Aimed off the map, the shot stays loaded.
 	if not ground or not VehicleServerService:UseCannonShot(player) then
 		return
 	end
-	local origin = chassis.CFrame * MUZZLE
+	local origin = CannonRules.getMuzzle(chassis.CFrame)
 	ReplicatedStorage.Remotes.Effect:FireAllClients("CannonFired", origin)
 	ReplicatedStorage.Remotes.Cannon:FireAllClients(
 		origin,
 		ground.Position,
 		ground.Normal,
-		FLIGHT_SECONDS,
-		RISE,
-		RADIUS
+		CannonRules.FlightSeconds,
+		CannonRules.Rise,
+		CannonRules.Radius
 	)
-	task.delay(FLIGHT_SECONDS, splat, ground.Position, player)
+	task.delay(CannonRules.FlightSeconds, splat, ground.Position, player)
 	local truck = chassis.Parent
 	local readyAt = truck and truck:GetAttribute("CannonReadyAt")
 	if typeof(readyAt) == "number" then

@@ -7,6 +7,7 @@ export type Settings = {
 	HasMatchMusic: boolean, -- songs during a match, on top of the truck's tune
 	HasVoice: boolean,
 	HasCalmCamera: boolean,
+	HasBuzz: boolean, -- a phone that buzzes with each ability
 	TruckSong: string, -- what the free truck plays, empty for its usual song
 	Hotbar: string, -- item names in the order of their slots
 }
@@ -40,6 +41,7 @@ function Module.read(value: unknown): Settings
 		HasMatchMusic = data.HasMatchMusic == true,
 		HasVoice = data.HasVoice ~= false,
 		HasCalmCamera = data.HasCalmCamera == true,
+		HasBuzz = data.HasBuzz ~= false,
 		TruckSong = if typeof(data.TruckSong) == "string"
 				and #data.TruckSong <= LONGEST_SONG
 			then data.TruckSong

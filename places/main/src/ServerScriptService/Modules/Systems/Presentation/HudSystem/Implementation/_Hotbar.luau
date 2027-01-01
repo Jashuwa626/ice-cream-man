@@ -134,16 +134,27 @@ local function isPointer(input: InputObject): boolean
 		or input.UserInputType == Enum.UserInputType.Touch
 end
 
+--[[
+	Draws an item the player carries. Returns the view for the caller to place.
+]]
+function Module.addPicture(name: ItemName, parent: Instance): ViewportFrame?
+	local item = RunnerItems.find(name)
+	local model = if item then buildPicture(item) else nil
+	if not model then
+		return nil
+	end
+	local isWeapon = name == "Launcher" and getWeapon() ~= nil
+	local view = if isWeapon then WEAPON_VIEW else ToyBuilder.BestView
+	return ModelPicture.add(model, view, 1.05, parent)
+end
+
 local function drawPicture(item: RunnerItems.Item, slot: TextButton)
 	local old = slot:FindFirstChild("Picture")
 	if old then
 		old:Destroy()
 	end
-	local model = buildPicture(item)
-	if model then
-		local isWeapon = item.Name == "Launcher" and getWeapon() ~= nil
-		local view = if isWeapon then WEAPON_VIEW else ToyBuilder.BestView
-		local picture = ModelPicture.add(model, view, 1.05, slot)
+	local picture = Module.addPicture(item.Name, slot)
+	if picture then
 		picture.AnchorPoint = Vector2.new(0.5, 0.5)
 		picture.Position = UDim2.fromScale(0.5, 0.5)
 		picture.Size = UDim2.new(1, -14, 1, -14)

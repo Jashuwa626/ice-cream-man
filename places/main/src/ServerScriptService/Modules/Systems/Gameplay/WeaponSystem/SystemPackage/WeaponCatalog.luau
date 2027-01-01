@@ -44,6 +44,12 @@ Module.FullRage = 100
 -- How long a bow takes to draw all the way, and what is left of a shot let go at once.
 Module.DrawSeconds = 1.1
 Module.WeakestDraw = 0.3
+-- Where a shot starts, above the middle of whoever fires and in front of them.
+Module.MuzzleHeight = 1.4
+Module.MuzzleReach = 3
+-- How far to the sides rain falls from what it was aimed at, and how far away it can be.
+Module.RainSpread = 7
+Module.RainRange = 320
 const WEAKEST_SPEED = 0.55
 
 local function crescent(at: number, look: string, roll: number, boss: number, truck: number): Shot

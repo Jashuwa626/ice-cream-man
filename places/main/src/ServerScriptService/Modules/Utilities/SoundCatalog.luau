@@ -201,6 +201,21 @@ const SOUNDS = {
 	Roll = toy("Roll", 0.21, 110),
 	Equip = toy("Equip", 0.15),
 	Tap = toy("Tap", 0.18),
+	-- The round buttons of a touch screen. Each kind has one of its own.
+	PadPop = toy("Pop", 0.16),
+	PadSquish = toy("Squish", 0.13),
+	PadClick = toy("Equip", 0.17),
+	PadRoll = toy("Bubble", 0.16),
+	PadJump = toy("Tap", 0.2),
+	PadSuper = toy("Twinkle", 0.22),
+	-- The same tap, far lower and softer.
+	NotReady = {
+		Id = TOY_SOUNDS,
+		Volume = 0.14,
+		LowestSpeed = 0.5,
+		HighestSpeed = 0.54,
+		Region = ToyRegions.Tap,
+	},
 	PetSplat = pet(9113663566, 0.14, 1, 1.2), -- a slice of wet cake
 	PetBoing = pet(9113864076, 0.18, 0.95, 1.15),
 	PetCroak = pet(9113858402, 0.14, 1.25, 1.45),

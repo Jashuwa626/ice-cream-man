@@ -3,6 +3,7 @@
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 
+const CannonRules = require("./CannonRules")
 const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 
 type Shot = {
@@ -88,9 +89,8 @@ local function update()
 			table.remove(shots, index)
 			continue
 		end
-		local lift = Vector3.yAxis * shot.Rise * 4 * share * (1 - share)
-		shot.Scoop.CFrame = CFrame.new(shot.Origin:Lerp(shot.Landing, share) + lift)
-			* CFrame.Angles(share * 9, share * 5, 0)
+		local point = CannonRules.getPoint(shot.Origin, shot.Landing, shot.Rise, share)
+		shot.Scoop.CFrame = CFrame.new(point) * CFrame.Angles(share * 9, share * 5, 0)
 		shot.Shade.Transparency = 0.5 + math.sin(share * 30) * 0.2
 	end
 end

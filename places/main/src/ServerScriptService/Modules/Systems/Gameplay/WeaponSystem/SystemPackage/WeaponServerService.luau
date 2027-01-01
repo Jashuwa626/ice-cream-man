@@ -25,11 +25,7 @@ type Hands = {
 
 -- Forgives a click that arrives a moment early.
 const COOLDOWN_SLACK = 0.06
-const MUZZLE_HEIGHT = 1.4
-const MUZZLE_REACH = 3
 const RAIN_HEIGHT = 62
-const RAIN_SPREAD = 7
-const RAIN_RANGE = 320
 -- The storm flips over the truck, so nothing hits its middle.
 const ULTIMATE_SHIELD_SECONDS = 1.1
 
@@ -78,24 +74,24 @@ local function launch(
 	local direction = CFrame.Angles(0, math.rad(shot.Yaw or 0), 0) * aim
 	local right = aim:Cross(Vector3.yAxis)
 	local side = if right.Magnitude > 0.01 then right.Unit * (shot.Side or 0) else Vector3.zero
-	local origin = runner.Root.Position + Vector3.yAxis * MUZZLE_HEIGHT + side
+	local origin = runner.Root.Position + Vector3.yAxis * WeaponCatalog.MuzzleHeight + side
 	if shot.IsRain then
 		local target = RocketAim.findInLine(origin, aim)
-		local wall = RocketServerService:Raycast(origin, aim * RAIN_RANGE)
+		local wall = RocketServerService:Raycast(origin, aim * WeaponCatalog.RainRange)
 		local spot = if target
 			then target.Position
 			elseif wall then wall.Position
-			else origin + aim * RAIN_RANGE / 3
+			else origin + aim * WeaponCatalog.RainRange / 3
 		spot += Vector3.new(
-			random:NextNumber(-RAIN_SPREAD, RAIN_SPREAD),
+			random:NextNumber(-WeaponCatalog.RainSpread, WeaponCatalog.RainSpread),
 			0,
-			random:NextNumber(-RAIN_SPREAD, RAIN_SPREAD)
+			random:NextNumber(-WeaponCatalog.RainSpread, WeaponCatalog.RainSpread)
 		)
 		-- Slanted toward where it was aimed, so it does not land on a boss's hat.
 		origin = spot + Vector3.yAxis * RAIN_HEIGHT - aim * Vector3.new(1, 0, 1) * RAIN_HEIGHT / 2
 		direction = (spot - origin).Unit
 	else
-		origin += direction * MUZZLE_REACH
+		origin += direction * WeaponCatalog.MuzzleReach
 	end
 	RocketServerService:Fire({
 		Origin = origin,

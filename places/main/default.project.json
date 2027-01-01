@@ -81,7 +81,9 @@
     "StarterPlayer": {
       "$className": "StarterPlayer",
       "$properties": {
-        "EnableMouseLockOption": false
+        "EnableMouseLockOption": false,
+        "DevTouchMovementMode": "Scriptable",
+        "DevTouchCameraMovementMode": "Classic"
       },
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
