@@ -3,6 +3,9 @@
 const Players = game:GetService("Players")
 const RunService = game:GetService("RunService")
 
+const CoinModels = require(
+	"@game/ServerScriptService/Modules/Systems/Economy/WalletSystem/SystemPackage/CoinModels"
+)
 const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
 )
@@ -37,8 +40,6 @@ const TAKE_REACH = 2.5
 const RING_GAP = 0.06
 const DROWNED = -30 -- under the floor, down in the moat
 const EDGE = 3
-const GOLD = Color3.fromRGB(255, 200, 50)
-const DEEP_GOLD = Color3.fromRGB(240, 164, 34)
 
 local Module = {}
 
@@ -179,7 +180,6 @@ end
 
 local function add(position: Vector3, velocity: Vector3, index: number, colors: { Color3 })
 	local isGem = index % GEM_EVERY == 0
-	local size = random:NextNumber(1.7, 2.5)
 	local part = if isGem
 		then Shapes.block(
 			"Gem",
@@ -188,16 +188,12 @@ local function add(position: Vector3, velocity: Vector3, index: number, colors: 
 			colors[index // GEM_EVERY % #colors + 1],
 			{ Material = Enum.Material.Neon }
 		)
-		else Shapes.block(
+		else CoinModels.createCoin(
 			"LootCoin",
-			Vector3.new(0.4, size, size),
+			random:NextNumber(1.7, 2.5),
 			CFrame.new(position),
-			if index % 3 == 0 then DEEP_GOLD else GOLD
+			index % 3 == 0
 		)
-	if not isGem then
-		part.Shape = Enum.PartType.Cylinder
-		part.Reflectance = 0.15
-	end
 	part.CastShadow = false
 	part.Parent = workspace
 	table.insert(loot, {

@@ -3,6 +3,7 @@
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 
+const CoinModels = require("../SystemPackage/CoinModels")
 const CoinScatter = require("./CoinScatter")
 const FinishRewards = require("../SystemPackage/FinishRewards")
 const HillCourse = require(
@@ -26,13 +27,14 @@ const LoadoutServerService = require(
 const MysteryBoxServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/MysteryBoxSystem/SystemPackage/MysteryBoxServerService"
 )
+const OpnEconomy =
+	require("@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/OpnEconomy")
 const QuestServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Progression/QuestSystem/SystemPackage/QuestServerService"
 )
 const RunnerServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/RunnerServerService"
 )
-const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 const VehicleServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleServerService"
 )
@@ -45,22 +47,27 @@ type Runner = RunnerServerService.Runner
 type Progress = {
 	Havens: { [number]: boolean? },
 	Coins: { [number]: boolean? },
+	HasBossSack: boolean,
 	HasHiddenOnce: boolean,
 }
 
--- An ordinary game pays about 100 with its free spin, and a perfect one 280, like every
--- OPN game for the time it takes. The first truck takes about 15 games: something to
+-- An ordinary game pays about 100 with its free spin, and a perfect one 280 and the sack
+-- on the trails, like every OPN game for the time it takes. The first truck takes about 15 games: something to
 -- come back for, always in sight.
 const COIN_VALUES = { 2, 3 } -- every second coin is the better one
 const HAVEN_REWARD = 6
 const WIN_REWARD = 100
 const LAUNCH_REWARD = 15
--- For the coins that burst out of a beaten boss.
-const LOOT_REWARD = 10
+-- The part of a win that whoever reached the boss finds in its sack.
+const WIN_SHARE_IN_SACK = 40
 
 const COLLECT_RANGE = 5.5
+const SACK_RANGE = 7.5
+-- Coins count from 1.
+const BOSS_SACK_INDEX = 0
+-- Off to the side, so nobody gets it on the way to the Golden Scoop.
+const BOSS_SACK_SPOT = HillLayout.CrestPosition + Vector3.new(26, 0, -72)
 const CHECK_SECONDS = 0.1
-const GOLD = Color3.fromRGB(255, 200, 50)
 const RUNNER_WINS = { GoldenScoop = true, DriverDefeated = true, DriverLeft = true }
 
 local Module = {}
@@ -68,6 +75,8 @@ local Module = {}
 local progress: { [Player]: Progress? } = {}
 local spots: { Vector3 } = {}
 local folder: Folder? = nil
+local trailSack: Model? = nil
+local bossSack: Model? = nil
 local driver: Player? = nil
 -- Everybody at the top so far, bots too, since they take places as well.
 local finishers: { Runner } = {}
@@ -93,6 +102,8 @@ local function clearCoins()
 	if folder then
 		folder:Destroy()
 		folder = nil
+		trailSack = nil
+		bossSack = nil
 	end
 	table.clear(spots)
 end
@@ -101,17 +112,51 @@ local function placeCoins()
 	clearCoins()
 	local newFolder = Instance.new("Folder")
 	newFolder.Name = "HillCoins"
-	spots = CoinScatter.getSpots(Random.new(), HillCourse.getCurrent())
+	local random = Random.new()
+	spots = CoinScatter.getSpots(random, HillCourse.getCurrent())
 	for index, spot in spots do
-		local coin = Shapes.block("Coin", Vector3.new(0.5, 3, 3), CFrame.new(spot), GOLD)
-		coin.Shape = Enum.PartType.Cylinder
-		coin.Reflectance = 0.12
-		coin.CastShadow = false
+		local coin = CoinModels.createCoin("Coin", 3, CFrame.new(spot))
 		coin:SetAttribute("Index", index)
 		coin.Parent = newFolder
 	end
+	local sackSpot = CoinScatter.getSackSpot(random)
+	if sackSpot then
+		local sack = CoinModels.createSack("Sack", sackSpot)
+		sack.Parent = newFolder
+		trailSack = sack
+	end
 	newFolder.Parent = workspace
 	folder = newFolder
+end
+
+local function placeBossSack()
+	local sack = CoinModels.createSack("Sack", BOSS_SACK_SPOT)
+	sack:SetAttribute("Index", BOSS_SACK_INDEX)
+	sack.Parent = folder
+	bossSack = sack
+end
+
+local function isNear(sack: Model, position: Vector3): boolean
+	return (sack:GetPivot().Position - position).Magnitude <= SACK_RANGE
+end
+
+local function takeBossSack(player: Player, current: Progress)
+	current.HasBossSack = true
+	award(player, OpnEconomy.SackCoins, "Sack of coins!", BOSS_SACK_INDEX)
+end
+
+local function collectSacks(player: Player, position: Vector3, current: Progress)
+	local hidden = trailSack
+	if hidden and isNear(hidden, position) then
+		-- There is one for everybody, and the first to find it has it.
+		trailSack = nil
+		hidden:Destroy()
+		award(player, OpnEconomy.SackCoins, "Sack of coins!")
+	end
+	local prize = bossSack
+	if prize and not current.HasBossSack and isNear(prize, position) then
+		takeBossSack(player, current)
+	end
 end
 
 local function collectCoins(player: Player, position: Vector3, current: Progress)
@@ -127,6 +172,7 @@ end
 local function checkRunner(player: Player, runner: Runner, current: Progress)
 	local position = runner.Root.Position
 	collectCoins(player, position, current)
+	collectSacks(player, position, current)
 	local haven = HillLayout.findHaven(position)
 	if haven and not current.Havens[haven] then
 		current.Havens[haven] = true
@@ -149,10 +195,21 @@ local function checkFinish(runner: Runner)
 	end
 end
 
-local function payLoot()
+-- Somebody else may end the round before everybody got to the sack.
+local function shareBossSack()
+	if not bossSack then
+		return
+	end
 	for _, runner in RunnerServerService:GetAlive() do
-		if runner.Player and HillLayout.hasCrossed(runner.Root.Position) then
-			award(runner.Player, LOOT_REWARD, "Boss loot!")
+		local player = runner.Player
+		local current = player and progress[player]
+		if
+			player
+			and current
+			and not current.HasBossSack
+			and HillLayout.hasCrossed(runner.Root.Position)
+		then
+			takeBossSack(player, current)
 		end
 	end
 end
@@ -183,7 +240,8 @@ local function payWinners(outcome: string)
 			-- Standing at the bottom while others win pays nothing.
 			local hasTried = (current :: Progress).HasHiddenOnce
 			if player.Parent and hasTried then
-				award(player, WIN_REWARD, "Your team won!")
+				local inSack = if (current :: Progress).HasBossSack then WIN_SHARE_IN_SACK else 0
+				award(player, WIN_REWARD - inSack, "Your team won!")
 				LeaderboardServerService:AddOne(player, "RunnerWins")
 				QuestServerService:Count(player, "Win")
 				MysteryBoxServerService:Award(player)
@@ -205,6 +263,7 @@ function Module:Init()
 			progress[runner.Player] = {
 				Havens = {},
 				Coins = {},
+				HasBossSack = false,
 				HasHiddenOnce = false,
 			}
 		end
@@ -231,12 +290,13 @@ function Module:Init()
 	end)
 	state:GetAttributeChangedSignal("BossStage"):Connect(function()
 		if state:GetAttribute("BossStage") == "Scoop" then
-			payLoot()
+			placeBossSack()
 		end
 	end)
 	state:GetAttributeChangedSignal("Outcome"):Connect(function()
 		local outcome = state:GetAttribute("Outcome")
 		if typeof(outcome) == "string" then
+			shareBossSack()
 			countGame()
 			payWinners(outcome)
 		end

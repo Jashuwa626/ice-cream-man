@@ -6,13 +6,12 @@
 
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+const CoinModels = require("../../WalletSystem/SystemPackage/CoinModels")
 const CoinPacks = require("../../WalletSystem/SystemPackage/CoinPacks")
-const Shapes = require("@game/ServerScriptService/Modules/Utilities/Shapes")
 const ShopParts =
 	require("@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/ShopParts")
 
 const GOLD = Color3.fromRGB(255, 205, 84)
-const EDGE = Color3.fromRGB(214, 150, 40)
 const GREEN = Color3.fromRGB(120, 220, 130)
 const ROBUX = utf8.char(0xE002)
 const LIST_SIZE = UDim2.fromOffset(350, 300)
@@ -30,14 +29,13 @@ local function buildStacks(count: number): Model
 		local reach = if stack == 1 then 0 else STACK_RADIUS * 2.1
 		local coins = 4 + (stack * 3 + count) % 5
 		for index = 1, coins do
-			local spot = Vector3.new(math.cos(angle) * reach, index * 0.42, math.sin(angle) * reach)
-			local coin = Shapes.block(
+			local spot = Vector3.new(math.cos(angle) * reach, index * 0.52, math.sin(angle) * reach)
+			local coin = CoinModels.createCoin(
 				"Coin",
-				Vector3.new(0.38, STACK_RADIUS * 2, STACK_RADIUS * 2),
+				STACK_RADIUS * 2,
 				CFrame.new(spot) * CFrame.Angles(0, 0, math.pi / 2),
-				if index % 2 == 0 then GOLD else EDGE
+				index % 2 == 1
 			)
-			coin.Shape = Enum.PartType.Cylinder
 			coin.Parent = model
 		end
 	end

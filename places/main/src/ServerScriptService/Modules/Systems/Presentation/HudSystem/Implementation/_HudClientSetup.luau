@@ -71,8 +71,8 @@ const TOUCH_SCALE = 0.75
 const SMALL_SCREEN_HEIGHT = 500
 const SMALL_JUMP_HEIGHT = 94
 const LARGE_JUMP_HEIGHT = 218
--- Below the mute button and the coins.
-const TOUCH_LEFT_TOP = 60
+-- Below the mute button, the coins, and the message of what paid them.
+const TOUCH_LEFT_TOP = 92
 -- Below the boss's speech bubble.
 const BOSS_LEFT_TOP = 124
 -- The tiles for the truck and pet sit in this corner in town.

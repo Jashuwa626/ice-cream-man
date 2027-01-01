@@ -11,6 +11,10 @@ const ROAD_COINS = 6
 -- How far along a trail its coins are, well away from both ends so they only show
 -- to somebody who takes it.
 const TRAIL_COIN_SHARES = { 0.35, 0.72 }
+-- Between the coins of a trail.
+const SACK_SHARE = 0.53
+-- On top of the paving.
+const SACK_HEIGHT = 0.7
 const COIN_HEIGHT = 3
 const CLOSEST = 40
 const EDGE_MARGIN = 4
@@ -74,6 +78,25 @@ function Module.getSpots(random: Random, course: HillCourse.Course): { Vector3 }
 	end
 	addTrailSpots(random, spots)
 	return spots
+end
+
+--[[
+	Returns where this round's sack of coins stands: in the middle of a random trail, or
+	nil on a hill without any.
+]]
+function Module.getSackSpot(random: Random): Vector3?
+	local trails: { { Vector3 } } = {}
+	for _, cubby in HillLayout.getCubbies() do
+		for _, trail in HillLayout.getTrails(cubby) do
+			table.insert(trails, trail)
+		end
+	end
+	if #trails == 0 then
+		return nil
+	end
+	local trail = trails[random:NextInteger(1, #trails)]
+	local spot = trail[math.round(#trail * SACK_SHARE)]
+	return HillLayout.toWorld(spot.X, SACK_HEIGHT, spot.Z)
 end
 
 return Module

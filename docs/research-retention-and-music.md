@@ -54,7 +54,9 @@ Every OPN game pays about 20 OPN Coins for an ordinary minute. The shared number
 | Pick up a coin on the hill | 2 or 3 |
 | Reach a safe haven for the first time that game | 6 |
 | Finish 1st, 2nd, 3rd, or later | 50, 35, 20, 10 |
+| Find the sack of coins hidden on a random trail. Only the first runner gets it | 50 |
 | Win, as a runner or as the driver | 100 |
+| Win with the Golden Scoop, as a runner at the top | 60, and 50 from the boss's sack |
 | Launch a runner as the driver | 15 |
 | Spin the wheel | 5 to 100 |
 | Finish a daily quest | 30, 60, 100 |
