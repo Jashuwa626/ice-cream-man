@@ -1,1 +1,200 @@
-{}
+{
+  "volcano": {
+    "id": "rbxassetid://131986078520252",
+    "lines": {
+      "volcano-opening": [
+        0.25,
+        4.176
+      ],
+      "volcano-signature": [
+        4.426,
+        7.653
+      ],
+      "volcano-hurt-1": [
+        7.903,
+        10.628
+      ],
+      "volcano-hurt-2": [
+        10.878,
+        13.418
+      ],
+      "volcano-hurt-3": [
+        13.668,
+        17.651
+      ],
+      "volcano-defeat": [
+        17.901,
+        21.767
+      ],
+      "volcano-laugh": [
+        22.017,
+        24.686
+      ],
+      "volcano-yell": [
+        24.936,
+        27.681
+      ],
+      "volcano-win": [
+        27.931,
+        31.61
+      ],
+      "volcano-down-1": [
+        31.86,
+        34.246
+      ],
+      "volcano-down-2": [
+        34.496,
+        37.263
+      ],
+      "volcano-cones-1": [
+        37.513,
+        41.393
+      ],
+      "volcano-cones-2": [
+        41.643,
+        43.736
+      ],
+      "volcano-slam-1": [
+        43.986,
+        46.742
+      ],
+      "volcano-slam-2": [
+        46.992,
+        49.236
+      ],
+      "volcano-spray-1": [
+        49.486,
+        52.343
+      ],
+      "volcano-spray-2": [
+        52.593,
+        54.422
+      ],
+      "volcano-taunt-1": [
+        54.672,
+        58.166
+      ],
+      "volcano-taunt-2": [
+        58.416,
+        62.001
+      ],
+      "volcano-taunt-3": [
+        62.251,
+        65.235
+      ],
+      "volcano-taunt-4": [
+        65.485,
+        68.879
+      ],
+      "volcano-taunt-5": [
+        69.129,
+        73.83
+      ],
+      "volcano-taunt-6": [
+        74.08,
+        77.745
+      ]
+    }
+  },
+  "captain": {
+    "id": "rbxassetid://86622235904677",
+    "lines": {
+      "captain-opening": [
+        0.25,
+        5.357
+      ],
+      "captain-signature": [
+        5.607,
+        9.09
+      ],
+      "captain-hurt-1": [
+        9.34,
+        12.883
+      ],
+      "captain-hurt-2": [
+        13.133,
+        16.498
+      ],
+      "captain-hurt-3": [
+        16.748,
+        18.718
+      ],
+      "captain-defeat": [
+        18.968,
+        21.65
+      ],
+      "captain-laugh": [
+        21.9,
+        24.091
+      ],
+      "captain-oof": [
+        24.341,
+        25.201
+      ],
+      "captain-yell": [
+        25.451,
+        28.003
+      ],
+      "captain-win": [
+        28.253,
+        31.608
+      ],
+      "captain-down-1": [
+        31.858,
+        33.878
+      ],
+      "captain-down-2": [
+        34.128,
+        36.279
+      ],
+      "captain-cones-1": [
+        36.529,
+        38.757
+      ],
+      "captain-cones-2": [
+        39.007,
+        40.957
+      ],
+      "captain-spray-1": [
+        41.207,
+        44.168
+      ],
+      "captain-spray-2": [
+        44.418,
+        46.53
+      ],
+      "captain-beam-1": [
+        46.78,
+        49.615
+      ],
+      "captain-beam-2": [
+        49.865,
+        52.211
+      ],
+      "captain-taunt-1": [
+        52.461,
+        54.612
+      ],
+      "captain-taunt-2": [
+        54.862,
+        56.689
+      ],
+      "captain-taunt-3": [
+        56.939,
+        60.198
+      ],
+      "captain-taunt-4": [
+        60.448,
+        63.54
+      ],
+      "captain-taunt-5": [
+        63.79,
+        66.893
+      ],
+      "captain-taunt-6": [
+        67.143,
+        69.805
+      ]
+    }
+  }
+}
