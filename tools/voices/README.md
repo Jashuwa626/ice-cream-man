@@ -24,7 +24,8 @@ them, then moves it toward the character.
 Every number to tune by ear is in `characters.py`.
 
 `pack.py` joins the finished lines of a boss into one file to upload, then writes where each line
-is to `recordings.json` and `BossVoiceCatalog`. Any line that is missing stays in beeps.
+is to `recordings.json` and `BossVoiceCatalog`. Any line that is missing stays in
+beeps, except the oof, which stays silent.
 
 ```
 python tools/voices/pack.py captain <folder of results> captain.wav

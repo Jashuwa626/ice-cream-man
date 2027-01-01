@@ -98,6 +98,7 @@ export type Look = {
 export type Recording = {
 	Id: string,
 	Lines: { [string]: NumberRange? }, -- where each line is in it, in seconds, by its words
+	Oof: NumberRange?, -- a short cry as a rocket hits
 }
 
 export type Voice = {

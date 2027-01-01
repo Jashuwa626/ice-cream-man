@@ -196,5 +196,54 @@
         69.805
       ]
     }
+  },
+  "starberry": {
+    "id": "rbxassetid://78551278361524",
+    "lines": {
+      "starberry-opening": [
+        0.25,
+        5.293
+      ],
+      "starberry-signature": [
+        5.543,
+        9.618
+      ],
+      "starberry-hurt-1": [
+        9.868,
+        14.096
+      ],
+      "starberry-hurt-2": [
+        14.346,
+        18.556
+      ],
+      "starberry-hurt-3": [
+        18.806,
+        22.666
+      ],
+      "starberry-defeat": [
+        22.916,
+        27.097
+      ],
+      "starberry-laugh": [
+        27.347,
+        31.295
+      ],
+      "starberry-oof": [
+        31.545,
+        33.077
+      ],
+      "starberry-yell": [
+        33.327,
+        35.817
+      ],
+      "starberry-win": [
+        36.067,
+        39.654
+      ],
+      "starberry-down-1": [
+        39.904,
+        41.978
+      ]
+    }
   }
 }
