@@ -16,7 +16,7 @@ export type SoundEntry = {
 }
 
 -- The game's own sounds, all in the one file that tools/sounds makes.
-const TOY_SOUNDS = "rbxassetid://81565624536938"
+const TOY_SOUNDS = "rbxassetid://93299439280961"
 
 local function toy(name: string, volume: number, farthest: number?, nearest: number?): SoundEntry
 	return {
@@ -30,11 +30,12 @@ local function toy(name: string, volume: number, farthest: number?, nearest: num
 	}
 end
 
-local function toys(names: { string }, volume: number): SoundEntry
-	local entry = toy(names[1], volume)
+-- A sound that comes in three versions, such as HitCrunchA to HitCrunchC.
+local function toys(name: string, volume: number, farthest: number?): SoundEntry
+	local entry = toy(name, volume, farthest)
 	local regions = {}
-	for _, name in names do
-		table.insert(regions, ToyRegions[name])
+	for _, version in { "A", "B", "C" } do
+		table.insert(regions, ToyRegions[name .. version])
 	end
 	entry.Region = nil
 	entry.Regions = regions
@@ -65,19 +66,19 @@ const SOUNDS = {
 	Jump = toy("Jump", 0.14, 110),
 	Land = toy("Land", 0.27, 100),
 	Unsheath = toy("Unsheath", 0.4),
-	SwordSwing = toy("SwordSwing", 0.36),
+	SwordSwing = toys("SwingSnap", 0.38),
 	SwordHeavy = toy("SwordHeavy", 0.6),
-	SlashHit = toy("SlashHit", 0.98),
-	SlashHeavyHit = toy("SlashHeavyHit", 0.9),
-	ChainThrow = toy("ChainThrow", 0.34),
+	SlashHit = toys("SlashCrunch", 0.63),
+	SlashHeavyHit = toys("HeavyCrunch", 0.9),
+	ChainThrow = toys("ChainSnap", 0.38),
 	BowDraw = toy("BowDraw", 0.22),
-	BowShot = toy("BowShot", 0.42),
-	ArrowBoom = toy("ArrowBoom", 0.66),
-	HitCrunch = toys({ "SlashHit", "Bonk" }, 0.5),
-	CritCrunch = toys({ "SlashHeavyHit", "ArrowBoom" }, 0.7),
-	FinalCrunch = toys({ "Boom" }, 0.8),
-	RageReady = toy("Twinkle", 0.5),
-	UltimateWindup = toy("BowDraw", 0.6),
+	BowShot = toys("BowSnap", 0.41),
+	ArrowBoom = toys("ArrowCrunch", 0.6),
+	HitCrunch = toys("HitCrunch", 0.36),
+	CritCrunch = toys("CritCrunch", 0.7),
+	FinalCrunch = toys("FinalCrunch", 0.8),
+	RageReady = toy("RageReady", 0.6),
+	UltimateWindup = toy("UltimateWindup", 0.5),
 	Pop = toy("Pop", 0.61),
 	Squeak = toy("Squeak", 0.17),
 	Squish = toy("Squish", 0.39, 450),
@@ -85,7 +86,13 @@ const SOUNDS = {
 	Launch = toy("Launch", 0.49, 800),
 	Twinkle = toy("Twinkle", 0.29, 2000),
 	Honk = toy("Honk", 0.37, 500),
-	Zap = toy("Zap", 0.41),
+	RocketFire = toys("RocketFire", 0.58, 500),
+	RocketHit = toys("RocketCrunch", 0.95, 700),
+	HammerHit = toys("HammerCrunch", 0.62),
+	RayFire = toys("ZapFire", 0.4),
+	RayHit = toys("ZapCrunch", 0.43),
+	CannonFire = toys("CannonFire", 0.7, 800),
+	CannonHit = toys("CannonCrunch", 0.95, 700),
 	Dizzy = toy("Dizzy", 0.19),
 	Bubble = toy("Bubble", 0.18),
 	Rustle = toy("Rustle", 0.29, 500),
