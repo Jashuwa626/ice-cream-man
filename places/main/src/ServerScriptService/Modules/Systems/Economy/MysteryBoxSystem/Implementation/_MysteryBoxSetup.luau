@@ -70,7 +70,7 @@ function Module:Init()
 				WalletServerService:Tell(player, `Your box had {item.Name}!`)
 			end
 		end,
-		CanOpen = function(player)
+		IsCalm = function(player)
 			local activity = player:GetAttribute("Activity")
 			return activity == "Hub" or activity == "Queued"
 		end,

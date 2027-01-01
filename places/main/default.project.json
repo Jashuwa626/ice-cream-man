@@ -54,7 +54,6 @@
         "GroupGift": { "$className": "RemoteEvent" },
         "ItemLevel": { "$className": "RemoteEvent" },
         "HubToy": { "$className": "RemoteEvent" },
-        "MysteryBox": { "$className": "RemoteEvent" },
         "SkillSpend": { "$className": "RemoteEvent" },
         "DriverUltimate": { "$className": "RemoteEvent" },
         "UltimateDenied": { "$className": "RemoteEvent" },

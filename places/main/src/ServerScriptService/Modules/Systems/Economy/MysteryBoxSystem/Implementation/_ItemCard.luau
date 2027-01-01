@@ -137,7 +137,7 @@ end
 function Module.getChanceText(item: Item, isLucky: boolean?): string?
 	for _, prize in BoxPrizes do
 		if prize.Id == item.Id then
-			return string.format("%.2g%%", BoxRules.getChance(BoxPrizes, prize, isLucky))
+			return string.format("%.4g%%", BoxRules.getChance(BoxPrizes, prize, isLucky))
 		end
 	end
 	return nil

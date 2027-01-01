@@ -1,9 +1,10 @@
 --!strict
 
-const Players = game:GetService("Players")
-const PolicyService = game:GetService("PolicyService")
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+const BoxPolicyServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Core/OpnSystem/SystemPackage/BoxPolicyServerService"
+)
 const BoxRules = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/MysteryBoxSystem/SystemPackage/BoxRules"
 )
@@ -28,26 +29,7 @@ const VehicleServerService = require(
 )
 const WalletServerService = require("../SystemPackage/WalletServerService")
 
-const POLICY_RETRY_SECONDS = 20
-
 local Module = {}
-
--- Coins can be bought with Robux, so Roblox counts a box bought with coins as a
--- paid random item, which some countries do not allow. Nobody can buy one until
--- Roblox says they may.
-local function checkPolicyAsync(player: Player)
-	while player.Parent do
-		-- The request throws when Roblox's service is down.
-		local hasAnswer, policy = pcall(function()
-			return PolicyService:GetPolicyInfoForPlayerAsync(player)
-		end)
-		if hasAnswer then
-			player:SetAttribute("CanBuyBoxes", policy.ArePaidRandomItemsRestricted == false)
-			return
-		end
-		task.wait(POLICY_RETRY_SECONDS)
-	end
-end
 
 local function takeFreeBox(player: Player)
 	-- Before the save arrives, nobody knows when the last one was.
@@ -70,6 +52,11 @@ local function payBox(player: Player)
 end
 
 local function onShopAction(player: Player, action: unknown, id: unknown)
+	-- The only thing that also works in the middle of a game.
+	if action == "OpenBox" then
+		MysteryBoxServerService:Open(player)
+		return
+	end
 	local activity = player:GetAttribute("Activity")
 	if activity ~= "Hub" and activity ~= "Queued" then
 		return
@@ -80,8 +67,6 @@ local function onShopAction(player: Player, action: unknown, id: unknown)
 		payBox(player)
 	elseif action == "FreeBox" then
 		takeFreeBox(player)
-	elseif action == "OpenBox" then
-		MysteryBoxServerService:Open(player)
 	elseif typeof(id) ~= "string" then
 		return
 	elseif action == "Coins" then
@@ -129,10 +114,7 @@ end
 function Module:Init()
 	registerItems()
 	ReplicatedStorage.Remotes.Shop.OnServerEvent:Connect(onShopAction)
-	Players.PlayerAdded:Connect(checkPolicyAsync)
-	for _, player in Players:GetPlayers() do
-		task.spawn(checkPolicyAsync, player)
-	end
+	BoxPolicyServerService:Watch()
 end
 
 return Module
