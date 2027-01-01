@@ -213,6 +213,7 @@ local function buildShow(hill: Instance, bar: BossBarView.BossBar): Show
 	ragedAt = -math.huge
 	downAt = nil
 	healthShare = 1
+	wasHit = false
 	return {
 		Hill = hill,
 		Look = look,
@@ -613,7 +614,7 @@ local function updateSpeech(bubble: BossSpeechView.SpeechBubble)
 	})
 	if line and not isSame(line, saidLine) then
 		BossVoiceClientService:Say(line.Text, HillLayout.BossPosition)
-	elseif not line and wasHit then
+	elseif wasHit then
 		BossVoiceClientService:SayOof(HillLayout.BossPosition)
 	end
 	wasHit = false

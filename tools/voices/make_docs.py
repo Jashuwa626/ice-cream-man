@@ -143,13 +143,14 @@ def make_list(texts):
 
 def make_recording(key, recording):
     words = {name: text for name, text, _, _ in get_lines(key)}
+    oof_name = f"{key}-oof"
     regions = [
         f"[{quote(words[name])}] = NumberRange.new({start}, {end}),"
         for name, (start, end) in recording["lines"].items()
-        if name != f"{key}-oof"
+        if name != oof_name
     ]
     # The one recording that is a sound instead of words.
-    oof = recording["lines"].get(f"{key}-oof")
+    oof = recording["lines"].get(oof_name)
     sounds = [f"Oof = NumberRange.new({oof[0]}, {oof[1]}),"] if oof else []
     return ["Recording = {", f"Id = {quote(recording['id'])},", "Lines = {", *regions, "},", *sounds, "},"]
 
