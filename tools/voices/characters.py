@@ -108,9 +108,9 @@ def starberry(voice, pitch):
     echoes = dsp.delay(voice, 410, 0.55, 4, 5000)
     return dsp.layer(
         voice,
-        shimmer * 0.28,
-        dsp.duck(dsp.reverb(voice * 0.6 + sparkle, room, 0.05), voice) * 0.2,
-        dsp.duck(echoes, voice) * 0.17,
+        shimmer * 0.18,
+        dsp.duck(dsp.reverb(voice * 0.6 + sparkle, room, 0.05), voice) * 0.1,
+        dsp.duck(echoes, voice) * 0.08,
     )
 
 
