@@ -150,10 +150,10 @@ def make_catalog():
         "local VOICES: { [string]: BossTypes.Voice? } = {",
     ]
     for key, boss in BOSSES.items():
-        tts = boss["tts"]
+        beeps = boss["beeps"]
         out += [
             f"{boss['map']} = {{",
-            f"Speaker = {{ VoiceId = {quote(tts['VoiceId'])}, Pitch = {tts['Pitch']}, Bass = {tts['Bass']}, Room = {tts['Room']} }},",
+            f"Speaker = {{ Tone = {quote(beeps['Tone'])}, Pitch = {beeps['Pitch']}, Range = {beeps['Range']}, Speed = {beeps['Speed']} }},",
             f"Laugh = {quote(boss['laugh'][0])},",
             f"Yell = {quote(boss['yell'][0])},",
             f"Opening = {quote(boss['opening'])},",

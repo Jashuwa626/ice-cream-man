@@ -11,7 +11,7 @@ const BossTypes =
 	require("@game/ServerScriptService/Modules/Systems/Gameplay/BossSystem/SystemPackage/BossTypes")
 
 const VOICE: BossTypes.Voice = {
-	Speaker = { VoiceId = "1", Pitch = 0, Bass = 0, Room = 1 },
+	Speaker = { Tone = "Blip", Pitch = 400, Range = 0, Speed = 30 },
 	Laugh = "Laugh",
 	Yell = "Yell",
 	Opening = "Opening",

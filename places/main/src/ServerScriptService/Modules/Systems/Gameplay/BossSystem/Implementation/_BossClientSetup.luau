@@ -37,9 +37,6 @@ const SceneClientService = require(
 const SettingsClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/SettingsSystem/SystemPackage/SettingsClientService"
 )
-const SettingsRules = require(
-	"@game/ServerScriptService/Modules/Systems/Presentation/SettingsSystem/SystemPackage/SettingsRules"
-)
 const LootClientService = require("../SystemPackage/LootClientService")
 const ShotClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/IntroSystem/SystemPackage/ShotClientService"
@@ -671,11 +668,6 @@ end
 
 function Module:Start()
 	local state = ReplicatedStorage.RoundState
-	SettingsClientService:Observe(function(settings)
-		BossVoiceClientService:SetLoudness(
-			if settings.HasVoice then settings.Sounds / SettingsRules.Loudest else 0
-		)
-	end)
 	task.spawn(function()
 		local bar = BossBarView.build(player:WaitForChild("PlayerGui"))
 		bar.Gui.Enabled = true

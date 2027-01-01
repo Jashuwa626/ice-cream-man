@@ -63,7 +63,7 @@ BOSSES = {
         ],
         "downs": ["Next!", "Oh dear. Somebody sweep that up."],
         "win": "Balance is restored. You may applaud.",
-        "tts": {"VoiceId": "2", "Pitch": -1, "Bass": 2, "Room": 2.4},
+        "beeps": {"Tone": "Reed", "Pitch": 250, "Range": 0.16, "Speed": 30},
     },
     "captain": {
         "name": "Captain Sherbetti",
@@ -121,7 +121,7 @@ BOSSES = {
         ],
         "downs": ["Man down! Take a bow!", "Swab that one off me deck!"],
         "win": "And THAT, me hearties, is how ye steal a show!",
-        "tts": {"VoiceId": "7", "Pitch": -4, "Bass": 3, "Room": 1.2},
+        "beeps": {"Tone": "Sax", "Pitch": 125, "Range": 0.18, "Speed": 32},
     },
     "minti": {
         "name": "Minti Grumpino",
@@ -178,7 +178,7 @@ BOSSES = {
         ],
         "downs": ["Told you not to run.", "Hmph. One less noise."],
         "win": "Finally. Peace and quiet. Now, where was I?",
-        "tts": {"VoiceId": "1", "Pitch": -6, "Bass": 5, "Room": 1.6},
+        "beeps": {"Tone": "Boink", "Pitch": 104, "Range": 0.1, "Speed": 28},
     },
     "lavendra": {
         "name": "Lavendra Crème",
@@ -235,7 +235,7 @@ BOSSES = {
         ],
         "downs": ["Rest now.", "Good night, little one."],
         "win": "And they all slept happily ever after.",
-        "tts": {"VoiceId": "6", "Pitch": 0, "Bass": 1, "Room": 3.2},
+        "beeps": {"Tone": "Chime", "Pitch": 520, "Range": 0.12, "Speed": 26},
     },
     "volcano": {
         "name": "Volcano Fudge (Fudgemaru)",
@@ -294,7 +294,7 @@ BOSSES = {
         ],
         "downs": ["Shake it off! Get up!", "Too much heat for you!"],
         "win": "Victory! Hot fudge for EVERYBODY!",
-        "tts": {"VoiceId": "5", "Pitch": -8, "Bass": 7, "Room": 1.4},
+        "beeps": {"Tone": "Growl", "Pitch": 92, "Range": 0.12, "Speed": 26},
     },
     "starberry": {
         "name": "Starberry Zeusio",
@@ -356,7 +356,7 @@ BOSSES = {
         ],
         "downs": ["Eww. Sticky.", "Your star has fallen."],
         "win": "Naturally. Now, who has a mirror?",
-        "tts": {"VoiceId": "3", "Pitch": 3, "Bass": -1, "Room": 3},
+        "beeps": {"Tone": "Whistle", "Pitch": 640, "Range": 0.24, "Speed": 32},
     },
 }
 

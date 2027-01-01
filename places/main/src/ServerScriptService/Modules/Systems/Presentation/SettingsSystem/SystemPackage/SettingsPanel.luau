@@ -149,7 +149,7 @@ function Module.open()
 		addSwitch(panel, "HasMatchMusic", "Music in matches", 4, function(settings)
 			return settings.HasMatchMusic
 		end),
-		addSwitch(panel, "HasVoice", "Announcer voice", 5, function(settings)
+		addSwitch(panel, "HasVoice", "Voices", 5, function(settings)
 			return settings.HasVoice
 		end),
 		addSwitch(panel, "HasCalmCamera", "Calm camera", 6, function(settings)
