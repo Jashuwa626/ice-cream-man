@@ -49,7 +49,6 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 				["I be takin' on milk!"] = NumberRange.new(16.748, 18.718),
 				["Tell the crew... I went down with the dip..."] = NumberRange.new(18.968, 21.65),
 				["Yar, har har har!"] = NumberRange.new(21.9, 24.091),
-				['(a short, pained "oof!")'] = NumberRange.new(24.341, 25.201),
 				["Man overbooooard!"] = NumberRange.new(25.451, 28.003),
 				["And THAT, me hearties, is how ye steal a show!"] = NumberRange.new(
 					28.253,
@@ -70,6 +69,7 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 				["Smile, crew! They came to see ME!"] = NumberRange.new(63.79, 66.893),
 				["Keep yer paws off me golden booty!"] = NumberRange.new(67.143, 69.805),
 			},
+			Oof = NumberRange.new(24.341, 25.201),
 		},
 		Laugh = "Yar, har har har!",
 		Yell = "Man overbooooard!",
@@ -214,6 +214,22 @@ local VOICES: { [string]: BossTypes.Voice? } = {
 	},
 	StarfallSteps = {
 		Speaker = { Tone = "Whistle", Pitch = 640, Range = 0.24, Speed = 32 },
+		Recording = {
+			Id = "rbxassetid://78551278361524",
+			Lines = {
+				["Ah. My audience has arrived. You're late."] = NumberRange.new(0.25, 5.293),
+				["Even the stars crave a taste of me!"] = NumberRange.new(5.543, 9.618),
+				["My crown! It's crooked! FIX IT!"] = NumberRange.new(9.868, 14.096),
+				["You will all be SO sorry!"] = NumberRange.new(14.346, 18.556),
+				["Stars! Do something! Stars?"] = NumberRange.new(18.806, 22.666),
+				["Fine. I looked better than you anyway..."] = NumberRange.new(22.916, 27.097),
+				["Ha ha ha... oh, I'm wonderful."] = NumberRange.new(27.347, 31.295),
+				["Nooot the faaaace!"] = NumberRange.new(33.327, 35.817),
+				["Naturally. Now, who has a mirror?"] = NumberRange.new(36.067, 39.654),
+				["Eww. Sticky."] = NumberRange.new(39.904, 41.978),
+			},
+			Oof = NumberRange.new(31.545, 33.077),
+		},
 		Laugh = "Ha ha ha... oh, I'm wonderful.",
 		Yell = "Nooot the faaaace!",
 		Opening = "Ah. My audience has arrived. You're late.",
