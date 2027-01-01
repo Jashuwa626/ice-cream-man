@@ -118,6 +118,8 @@ local function holdToy(runner: Runner)
 	local item = RunnerItems.choose(counts, counts, runner.HeldItem)
 	local weapon = if item == "Launcher" then runner.Weapon else nil
 	runner.Character:SetAttribute("HeldWeapon", weapon)
+	local holdsRockets = item == "Launcher" and not weapon
+	runner.Character:SetAttribute("HoldsRockets", if holdsRockets then true else nil)
 	if item == "Launcher" then
 		-- Clients draw a weapon of a runner's own, so it moves as smoothly as they do.
 		runner.Toy = if runner.Weapon then nil else ToyBuilder.giveLauncher(hand)

@@ -4,6 +4,9 @@ const Players = game:GetService("Players")
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 
+const HitReportServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/ArsenalSystem/SystemPackage/HitReportServerService"
+)
 const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
 )
@@ -259,6 +262,7 @@ local function swingHammer(runner: Runner)
 			"HammerHit",
 			runner.Root.Position:Lerp(chassis.Position, 0.5)
 		)
+		HitReportServerService:Report(runner.Player, chassis.Position, 0, "Normal")
 		RunnerServerService:SetHammerCharges(runner, runner.HammerCharges - 1)
 	end
 end
@@ -330,6 +334,7 @@ local function onFireRay(runner: Runner, direction: Vector3)
 	if chassis then
 		VehicleServerService:Disable()
 		ReplicatedStorage.Remotes.Effect:FireAllClients("Stunned", chassis.Position)
+		HitReportServerService:Report(runner.Player, chassis.Position, 0, "Normal")
 	end
 end
 

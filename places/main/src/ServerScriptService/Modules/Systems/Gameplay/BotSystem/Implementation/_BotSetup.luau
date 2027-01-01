@@ -105,7 +105,9 @@ function Module:Init()
 				WeaponServerService:AttackFreely(runner, direction)
 				return true
 			end
-			RunnerServerService:Act(runner, "FireRocket", direction)
+			if not WeaponServerService:Attack(runner, "Ultimate", direction) then
+				RunnerServerService:Act(runner, "FireRocket", direction)
+			end
 			return false
 		end,
 		UnstickTruck = function()

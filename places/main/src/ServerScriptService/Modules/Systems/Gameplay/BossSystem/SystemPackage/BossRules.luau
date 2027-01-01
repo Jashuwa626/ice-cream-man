@@ -66,10 +66,11 @@ Module.StripeGap = 1.6 -- until the lanes between them
 Module.StripeSeconds = 0.35
 Module.StripeDamage = 22
 
--- A player lands a rocket about every four seconds, so any number of them wins in
+-- A player lands a rocket about every four seconds, and now and then an ultimate or a
+-- critical hit on top, so any number of them wins in
 -- about half a minute. Bots on the team add little, so they count for nothing.
-const BASE_HEALTH = 9
-const HEALTH_PER_PLAYER = 8
+const BASE_HEALTH = 11
+const HEALTH_PER_PLAYER = 10
 Module.BotShare = 0.2 -- of what a player's hit takes
 
 -- How hard and how often a boss hits, against one player and against many.

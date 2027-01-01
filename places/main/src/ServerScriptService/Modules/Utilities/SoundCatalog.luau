@@ -9,6 +9,8 @@ export type SoundEntry = {
 	HighestSpeed: number,
 	-- Plays only this slice of the file, in seconds.
 	Region: NumberRange?,
+	-- Or one of these at random, so that a sound heard often never repeats itself.
+	Regions: { NumberRange }?,
 	RollOffMinDistance: number?, -- as loud as it gets within this many studs
 	RollOffMaxDistance: number?,
 }
@@ -26,6 +28,17 @@ local function toy(name: string, volume: number, farthest: number?, nearest: num
 		RollOffMinDistance = nearest,
 		RollOffMaxDistance = farthest,
 	}
+end
+
+local function toys(names: { string }, volume: number): SoundEntry
+	local entry = toy(names[1], volume)
+	local regions = {}
+	for _, name in names do
+		table.insert(regions, ToyRegions[name])
+	end
+	entry.Region = nil
+	entry.Regions = regions
+	return entry
 end
 
 -- Pets are quiet and only carry a few steps, as if talking to themselves.
@@ -60,6 +73,11 @@ const SOUNDS = {
 	BowDraw = toy("BowDraw", 0.22),
 	BowShot = toy("BowShot", 0.42),
 	ArrowBoom = toy("ArrowBoom", 0.66),
+	HitCrunch = toys({ "SlashHit", "Bonk" }, 0.5),
+	CritCrunch = toys({ "SlashHeavyHit", "ArrowBoom" }, 0.7),
+	FinalCrunch = toys({ "Boom" }, 0.8),
+	RageReady = toy("Twinkle", 0.5),
+	UltimateWindup = toy("BowDraw", 0.6),
 	Pop = toy("Pop", 0.61),
 	Squeak = toy("Squeak", 0.17),
 	Squish = toy("Squish", 0.39, 450),

@@ -19,9 +19,11 @@ local function playLocalSound(name: string)
 	sound.Volume = entry.Volume
 	sound.PlaybackSpeed = entry.LowestSpeed
 		+ math.random() * (entry.HighestSpeed - entry.LowestSpeed)
-	if entry.Region then
+	local regions = entry.Regions
+	local region = if regions then regions[math.random(#regions)] else entry.Region
+	if region then
 		sound.PlaybackRegionsEnabled = true
-		sound.PlaybackRegion = entry.Region
+		sound.PlaybackRegion = region
 	end
 	sound.Parent = SoundService
 	sound:Play()

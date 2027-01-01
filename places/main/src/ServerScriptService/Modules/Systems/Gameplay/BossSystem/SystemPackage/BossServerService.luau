@@ -378,6 +378,21 @@ function Module:IsReached(position: Vector3, radius: number): boolean
 end
 
 --[[
+	Whether a part is the head of the boss, which is its topmost one.
+]]
+function Module:IsHead(part: BasePart): boolean
+	local head: BasePart? = nil
+	for _, other in parts do
+		if other.Name == "BossBody" and other:IsA("BasePart") then
+			if not head or other.Position.Y > head.Position.Y then
+				head = other
+			end
+		end
+	end
+	return head == part
+end
+
+--[[
 	Takes health off, counted in rockets, and brings the boss down when none is left.
 	Returns whether it could be hurt.
 ]]

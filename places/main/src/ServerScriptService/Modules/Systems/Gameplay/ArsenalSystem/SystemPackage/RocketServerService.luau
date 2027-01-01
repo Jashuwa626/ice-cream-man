@@ -6,11 +6,15 @@ const RunService = game:GetService("RunService")
 -- How wide a blast reaches, and what it takes off a boss, in rockets, and off a truck.
 export type Power = { Radius: number, BossDamage: number, TruckDamage: number }
 
+-- What a shot ran into itself, which splash never has.
+export type DirectHit = { Part: BasePart, Position: Vector3, Direction: Vector3 }
+
 export type Blast = {
 	Position: Vector3,
 	IsGolden: boolean,
 	ByPlayer: Player?,
 	Power: Power,
+	Direct: DirectHit?, -- nil too for a shot that can do no critical hits
 	OnHit: (() -> ())?, -- for whoever finds that it hit something to call
 }
 
@@ -23,6 +27,8 @@ export type FireOptions = {
 	Look: string?, -- nil looks like a rocket
 	Roll: number?, -- degrees the look leans
 	FuseSeconds: number?, -- sticks first, and goes off after this long
+	CanCrit: boolean?,
+	IsFinisher: boolean?, -- the last shot of an ultimate, which ends it with a bang
 	OnHit: (() -> ())?,
 }
 
@@ -32,6 +38,7 @@ type Rocket = {
 	Velocity: Vector3,
 	Travelled: number,
 	Options: FireOptions,
+	Direct: DirectHit?,
 	Stuck: { To: BasePart?, Offset: Vector3, Until: number }?,
 }
 
@@ -75,11 +82,15 @@ local function explode(rocket: Rocket, position: Vector3)
 	const effect = if options.Look then options.Look .. "Hit" else "RocketBlast"
 	ReplicatedStorage.Remotes.Rocket:FireAllClients(rocket.Id)
 	ReplicatedStorage.Remotes.Effect:FireAllClients(effect, position)
+	if options.IsFinisher then
+		ReplicatedStorage.Remotes.Effect:FireAllClients("UltimateFinish", position)
+	end
 	local blast: Blast = {
 		Position = position,
 		IsGolden = options.IsGolden,
 		ByPlayer = options.ByPlayer,
 		Power = options.Power,
+		Direct = if options.CanCrit then rocket.Direct else nil,
 		OnHit = options.OnHit,
 	}
 	for _, handler in blastHandlers do
@@ -139,6 +150,10 @@ local function step(deltaTime: number)
 		if wall and isBlocked or targetDistance or isSpent then
 			local reach = if wall and isBlocked then wall.Distance else targetDistance or 0
 			local spot = rocket.Position + offset.Unit * math.max(reach - 0.2, 0)
+			local part = if wall and isBlocked then wall.Instance else hitTarget
+			if part and part:IsA("BasePart") then
+				rocket.Direct = { Part = part, Position = spot, Direction = offset.Unit }
+			end
 			local fuse = rocket.Options.FuseSeconds
 			if fuse and not isSpent then
 				stick(rocket, spot, if isBlocked then nil else hitTarget, fuse :: number)
@@ -178,6 +193,7 @@ function Module:Fire(options: FireOptions)
 		Velocity = options.Velocity,
 		Travelled = 0,
 		Options = options,
+		Direct = nil,
 	})
 	ReplicatedStorage.Remotes.Rocket:FireAllClients(nextId, {
 		Origin = options.Origin,

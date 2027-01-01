@@ -52,7 +52,9 @@ end
 
 local function canFight(runner: Runner): boolean
 	return runner.IsAlive
-		and runner.Character:GetAttribute("HeldWeapon") ~= nil
+		and (runner.Character:GetAttribute("HeldWeapon") ~= nil or runner.Character:GetAttribute(
+			"HoldsRockets"
+		) == true)
 		and not runner.Humanoid.PlatformStand
 		and not runner.Root.Anchored
 end
@@ -66,7 +68,8 @@ local function launch(
 	runner: Runner,
 	attack: WeaponCatalog.Attack,
 	shot: WeaponCatalog.Shot,
-	aim: Vector3
+	aim: Vector3,
+	canCrit: boolean
 )
 	if not runner.IsAlive or not runner.Root:IsDescendantOf(workspace) then
 		return
@@ -82,10 +85,11 @@ local function launch(
 			then target.Position
 			elseif wall then wall.Position
 			else origin + aim * WeaponCatalog.RainRange / 3
+		const spread = shot.Spread or WeaponCatalog.RainSpread
 		spot += Vector3.new(
-			random:NextNumber(-WeaponCatalog.RainSpread, WeaponCatalog.RainSpread),
+			random:NextNumber(-spread, spread),
 			0,
-			random:NextNumber(-WeaponCatalog.RainSpread, WeaponCatalog.RainSpread)
+			random:NextNumber(-spread, spread)
 		)
 		-- Slanted toward where it was aimed, so it does not land on a boss's hat.
 		origin = spot + Vector3.yAxis * RAIN_HEIGHT - aim * Vector3.new(1, 0, 1) * RAIN_HEIGHT / 2
@@ -106,10 +110,10 @@ local function launch(
 			BossDamage = shot.BossDamage,
 			TruckDamage = shot.TruckDamage,
 		},
+		CanCrit = canCrit and not shot.IsRain,
+		IsFinisher = shot.IsFinisher,
 		OnHit = function()
-			if runner.IsAlive then
-				setRage(runner, getHands(runner).Rage + attack.Rage)
-			end
+			Module:AddRage(runner, attack.Rage)
 		end,
 	})
 end
@@ -128,10 +132,10 @@ end
 ]]
 function Module:Attack(runner: Runner, name: AttackName, direction: Vector3): boolean
 	local weapon = WeaponCatalog.find(runner.Weapon)
-	if not weapon or not canFight(runner) then
+	local attack = WeaponCatalog.getAttack(weapon, name)
+	if not attack or not canFight(runner) then
 		return false
 	end
-	local attack = weapon.Attacks[name]
 	local own = getHands(runner)
 	local now = workspace:GetServerTimeNow()
 	if now + COOLDOWN_SLACK < (own.ReadyAt[name] or 0) then
@@ -146,7 +150,7 @@ function Module:Attack(runner: Runner, name: AttackName, direction: Vector3): bo
 	end
 	own.ReadyAt[name] = now + attack.Cooldown
 	runner.Character:SetAttribute(`Weapon{name}ReadyAt`, own.ReadyAt[name])
-	local draw = if weapon.Draws and name == "Basic" then getDraw(runner) else 1
+	local draw = if weapon and weapon.Draws and name == "Basic" then getDraw(runner) else 1
 	setDrawn(runner, nil)
 	local index = WeaponCatalog.getVariant(attack, own.Count)
 	if name == "Basic" then
@@ -154,9 +158,19 @@ function Module:Attack(runner: Runner, name: AttackName, direction: Vector3): bo
 	end
 	ReplicatedStorage.Remotes.WeaponMotion:FireAllClients(runner.Character, name, index, direction)
 	for _, shot in attack.Variants[index].Shots do
-		task.delay(shot.At, launch, runner, attack, WeaponCatalog.weaken(shot, draw), direction)
+		const weaker = WeaponCatalog.weaken(shot, draw)
+		task.delay(shot.At, launch, runner, attack, weaker, direction, draw >= 1)
 	end
 	return true
+end
+
+--[[
+	Fills a runner's rage by the given amount, out of WeaponCatalog.FullRage.
+]]
+function Module:AddRage(runner: Runner, amount: number)
+	if runner.IsAlive then
+		setRage(runner, getHands(runner).Rage + amount)
+	end
 end
 
 --[[

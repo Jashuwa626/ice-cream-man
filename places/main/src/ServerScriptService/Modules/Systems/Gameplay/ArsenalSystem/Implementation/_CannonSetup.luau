@@ -6,6 +6,7 @@ const HillLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/HillSystem/SystemPackage/HillLayout"
 )
 const CannonRules = require("../SystemPackage/CannonRules")
+const HitReportServerService = require("../SystemPackage/HitReportServerService")
 const RocketServerService = require("../SystemPackage/RocketServerService")
 const RunnerServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/RunnerSystem/SystemPackage/RunnerServerService"
@@ -34,8 +35,10 @@ local function splat(landing: Vector3, byPlayer: Player)
 		local away = if flat.Magnitude > 0.1 then flat.Unit else Vector3.zAxis
 		if RunnerServerService:GetHealth(runner) <= DAMAGE then
 			RunnerServerService:KnockOut(runner, away, byPlayer)
+			HitReportServerService:Report(byPlayer, position, DAMAGE, "Final")
 		else
 			RunnerServerService:Damage(runner, DAMAGE)
+			HitReportServerService:Report(byPlayer, position, DAMAGE, "Normal")
 			RunnerServerService:Launch(runner, away * PUSH + Vector3.yAxis * LIFT)
 		end
 	end

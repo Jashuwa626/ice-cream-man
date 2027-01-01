@@ -2,6 +2,8 @@
 
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+const CriticalRules = require("../SystemPackage/CriticalRules")
+const HitReportServerService = require("../SystemPackage/HitReportServerService")
 const PickupServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/PickupSystem/SystemPackage/PickupServerService"
 )
@@ -15,6 +17,12 @@ const ToyBuilder = require(
 )
 const VehicleServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleServerService"
+)
+const WeaponCatalog = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/WeaponSystem/SystemPackage/WeaponCatalog"
+)
+const WeaponServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/WeaponSystem/SystemPackage/WeaponServerService"
 )
 
 type Runner = RunnerServerService.Runner
@@ -48,6 +56,10 @@ local function fire(runner: Runner, direction: Vector3)
 			BossDamage = if isGolden then GOLDEN_BOSS_DAMAGE else BOSS_DAMAGE,
 			TruckDamage = DAMAGE,
 		},
+		CanCrit = true,
+		OnHit = function()
+			WeaponServerService:AddRage(runner, WeaponCatalog.Launcher.RageForHit)
+		end,
 	})
 	RunnerServerService:SetRocketReadyAt(runner, workspace:GetServerTimeNow() + RELOAD_SECONDS)
 end
@@ -85,7 +97,27 @@ local function onBlast(blast: RocketServerService.Blast)
 	if blast.OnHit then
 		blast.OnHit()
 	end
-	if VehicleServerService:Damage(blast.Power.TruckDamage) and isInside then
+	const direct = blast.Direct
+	local isCritical = direct ~= nil
+		and direct.Part == chassis
+		and CriticalRules.isTruckBack(
+			chassis.CFrame,
+			chassis.Size,
+			direct.Position,
+			direct.Direction
+		)
+	local damage = blast.Power.TruckDamage * if isCritical then CriticalRules.Multiplier else 1
+	local isLive = VehicleServerService:IsLive()
+	local isWrecked = VehicleServerService:Damage(damage)
+	if isLive then
+		HitReportServerService:Report(
+			blast.ByPlayer,
+			position,
+			damage,
+			if isWrecked then "Final" elseif isCritical then "Critical" else "Normal"
+		)
+	end
+	if isWrecked and isInside then
 		defeatDriver(blast, position)
 	end
 end

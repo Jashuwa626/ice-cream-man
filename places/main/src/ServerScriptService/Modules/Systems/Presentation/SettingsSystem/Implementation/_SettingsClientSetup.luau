@@ -18,6 +18,9 @@ const MusicClientService = require(
 )
 const SettingsClientService = require("../SystemPackage/SettingsClientService")
 const SettingsRules = require("../SystemPackage/SettingsRules")
+const ShakeClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Presentation/EffectsSystem/SystemPackage/ShakeClientService"
+)
 const TalkBeeps = require("@game/ServerScriptService/Modules/Utilities/TalkBeeps")
 
 const MINT = Color3.fromRGB(146, 219, 205)
@@ -98,6 +101,7 @@ function Module:Start()
 		AnnouncerClientService:SetSpeaking(settings.HasVoice)
 		TalkBeeps.setLoudness(if settings.HasVoice then 1 else 0)
 		KnockoutClientService:SetCalm(settings.HasCalmCamera)
+		ShakeClientService:SetCalm(settings.HasCalmCamera)
 	end)
 	UserInputService.InputBegan:Connect(function(input: InputObject, wasHandled: boolean)
 		if input.KeyCode == MUTE_KEY and not wasHandled then
