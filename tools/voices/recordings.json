@@ -245,5 +245,106 @@
         41.978
       ]
     }
+  },
+  "lavendra": {
+    "id": "rbxassetid://134720752363805",
+    "lines": {
+      "lavendra-opening": [
+        0.25,
+        4.682
+      ],
+      "lavendra-signature": [
+        4.932,
+        9.033
+      ],
+      "lavendra-hurt-1": [
+        9.283,
+        13.05
+      ],
+      "lavendra-hurt-2": [
+        13.3,
+        17.485
+      ],
+      "lavendra-hurt-3": [
+        17.735,
+        21.725
+      ],
+      "lavendra-defeat": [
+        21.975,
+        26.633
+      ],
+      "lavendra-laugh": [
+        26.883,
+        31.063
+      ],
+      "lavendra-oof": [
+        31.313,
+        33.885
+      ],
+      "lavendra-yell": [
+        34.135,
+        38.247
+      ],
+      "lavendra-win": [
+        38.497,
+        42.986
+      ],
+      "lavendra-down-1": [
+        43.236,
+        45.995
+      ],
+      "lavendra-down-2": [
+        46.245,
+        48.965
+      ],
+      "lavendra-spray-1": [
+        49.215,
+        53.906
+      ],
+      "lavendra-spray-2": [
+        54.156,
+        57.46
+      ],
+      "lavendra-beam-1": [
+        57.71,
+        60.668
+      ],
+      "lavendra-beam-2": [
+        60.918,
+        64.627
+      ],
+      "lavendra-slam-1": [
+        64.877,
+        67.373
+      ],
+      "lavendra-slam-2": [
+        67.623,
+        71.296
+      ],
+      "lavendra-taunt-1": [
+        71.546,
+        74.857
+      ],
+      "lavendra-taunt-2": [
+        75.107,
+        78.849
+      ],
+      "lavendra-taunt-3": [
+        79.099,
+        83.265
+      ],
+      "lavendra-taunt-4": [
+        83.515,
+        87.476
+      ],
+      "lavendra-taunt-5": [
+        87.726,
+        92.051
+      ],
+      "lavendra-taunt-6": [
+        92.301,
+        96.909
+      ]
+    }
   }
 }
