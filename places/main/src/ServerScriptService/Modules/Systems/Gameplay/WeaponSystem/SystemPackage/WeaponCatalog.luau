@@ -17,6 +17,8 @@ export type Shot = {
 	Roll: number?, -- degrees the look leans
 	FuseSeconds: number?, -- sticks first, and goes off after this long
 	IsRain: boolean?, -- falls from the sky onto what is aimed at
+	Spread: number?, -- studs to the sides rain may miss by
+	IsFinisher: boolean?, -- ends an ultimate with a bang
 }
 
 export type Attack = {
@@ -73,6 +75,13 @@ local function getStorm(): { Shot }
 		shot.Speed = 175
 		table.insert(shots, shot)
 	end
+	local last = shots[#shots]
+	last.At += 0.12
+	last.Look = "TwinSlash"
+	last.Radius = 12
+	last.Yaw = 0
+	last.Roll = 0
+	last.IsFinisher = true
 	return shots
 end
 
@@ -91,6 +100,14 @@ local function getCyclone(): { Shot }
 			Roll = index * 50,
 		})
 	end
+	local last = shots[#shots]
+	last.At += 0.12
+	last.Look = "SoulSkull"
+	last.Radius = 14
+	last.Yaw = 0
+	last.Side = 0
+	last.Roll = 0
+	last.IsFinisher = true
 	return shots
 end
 
@@ -107,6 +124,40 @@ local function getRain(): { Shot }
 			IsRain = true,
 		})
 	end
+	local last = shots[#shots]
+	last.At += 0.15
+	last.Look = "ThunderStrike"
+	last.Radius = 14
+	last.Spread = 0
+	last.IsFinisher = true
+	return shots
+end
+
+-- Weaker than what a weapon costs Robux or a lot of coins for.
+local function getBarrage(): { Shot }
+	local shots: { Shot } = {}
+	for index = 0, 5 do
+		table.insert(shots, {
+			At = 0.95 + index * 0.11,
+			Look = "SundaeScoop",
+			Speed = 130,
+			Radius = 8,
+			BossDamage = 0.15,
+			TruckDamage = 3,
+			IsRain = true,
+		})
+	end
+	table.insert(shots, {
+		At = 1.9,
+		Look = "GiantScoop",
+		Speed = 105,
+		Radius = 16,
+		BossDamage = 0.8,
+		TruckDamage = 18,
+		IsRain = true,
+		Spread = 0,
+		IsFinisher = true,
+	})
 	return shots
 end
 
@@ -312,6 +363,29 @@ const WEAPONS: { Weapon } = {
 }
 
 Module.Weapons = WEAPONS
+
+-- What everybody starts with. Its rockets are fired elsewhere.
+Module.Launcher = {
+	UltimateName = "Sundae rain",
+	Color = Color3.fromRGB(255, 120, 100),
+	RageForHit = 20,
+	Ultimate = {
+		Cooldown = 2.4,
+		Rage = 0,
+		Variants = { { Clip = "", Shots = getBarrage() } },
+	} :: Attack,
+}
+
+--[[
+	Returns an attack of whatever weapon a runner holds, where no weapon means the rocket
+	launcher.
+]]
+function Module.getAttack(weapon: Weapon?, name: AttackName): Attack?
+	if weapon then
+		return weapon.Attacks[name]
+	end
+	return if name == "Ultimate" then Module.Launcher.Ultimate else nil
+end
 
 function Module.find(id: unknown): Weapon?
 	for _, weapon in WEAPONS do

@@ -29,7 +29,8 @@ const KEY_ACTIONS: { [Enum.KeyCode]: Action? } = {
 	[Enum.KeyCode.F] = "WeaponHeavy",
 	[Enum.KeyCode.R] = "WeaponUltimate",
 	[Enum.KeyCode.ButtonL2] = "WeaponHeavy",
-	[Enum.KeyCode.ButtonY] = "WeaponUltimate",
+	-- The ultimate from the skill tree is on Y.
+	[Enum.KeyCode.ButtonR3] = "WeaponUltimate",
 	[Enum.KeyCode.ButtonR1] = "Grapple",
 	[Enum.KeyCode.ButtonL1] = "Banana",
 }
@@ -251,6 +252,8 @@ local function findAimPoint(camera: Camera): Vector3
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = targets
+	-- Whatever a shot flies through must not draw the aim to it either.
+	params.RespectCanCollide = true
 	local hit = workspace:Raycast(ray.Origin, ray.Direction * AIM_DISTANCE, params)
 	return if hit then hit.Position else ray.Origin + ray.Direction * AIM_DISTANCE
 end

@@ -20,6 +20,7 @@ const RocketClientService = require(
 const SceneryClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/ScenerySystem/SystemPackage/SceneryClientService"
 )
+const ShakeClientService = require("../SystemPackage/ShakeClientService")
 const SoundCatalog = require("@game/ServerScriptService/Modules/Utilities/SoundCatalog")
 const VehicleWobbleClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/VehicleSystem/SystemPackage/VehicleWobbleClientService"
@@ -100,6 +101,15 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 		ImpactClientService:Chip(position, 10)
 		BurstClientService:Word(position + Vector3.yAxis * 4, "KABOOM!", FLAME, 1.6)
 		SceneryClientService:Jiggle(position, 4, 90)
+	end,
+	-- On top of whatever the last shot of an ultimate does.
+	UltimateFinish = function(position)
+		playSound("Boom", position)
+		BurstClientService:Impact(position, WHITE, 16)
+		BurstClientService:Explode(position, { WHITE, YELLOW, FLAME }, 15)
+		ImpactClientService:Chip(position, 14)
+		SceneryClientService:Jiggle(position, 5, 130)
+		ShakeClientService:ShakeFrom(position, 1.1, 190)
 	end,
 	ArmorHit = function(position)
 		playSound("Bonk", position)

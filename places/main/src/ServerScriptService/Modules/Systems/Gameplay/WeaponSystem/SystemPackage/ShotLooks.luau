@@ -25,6 +25,11 @@ const SOUL_BONE = Color3.fromRGB(196, 240, 200)
 const THUNDER = Color3.fromRGB(44, 120, 255)
 const THUNDER_CORE = Color3.fromRGB(176, 226, 255)
 const INK = Color3.fromRGB(26, 20, 34)
+const STRAWBERRY = Color3.fromRGB(244, 128, 162)
+const VANILLA = Color3.fromRGB(255, 236, 196)
+const MINT = Color3.fromRGB(140, 224, 190)
+const SAUCE = Color3.fromRGB(96, 50, 42)
+const CHERRY = Color3.fromRGB(214, 34, 52)
 
 -- Turns a flat shape toward whoever looks from behind it.
 const TILT = math.rad(32)
@@ -389,6 +394,39 @@ local function buildArrow(): Model
 	return model
 end
 
+-- Falls with its lumpy side first and its sauce on top. It points forward, as shots do.
+local function buildScoop(name: string, size: number, flavors: { Color3 }): Model
+	local model, root = createRoot(name)
+	local ice = { Material = Enum.Material.Snow, IsWelded = true }
+	local glossy = { Material = Enum.Material.Glass, IsWelded = true }
+	local function puff(scale: Vector3, offset: Vector3, color: Color3, options: any)
+		local frame = CFrame.new(offset * size)
+		add(model, root, Shapes.puff("Scoop", scale * size, frame, color, options))
+	end
+	for index, flavor in flavors do
+		local angle = index / #flavors * math.pi * 2
+		local spread = if #flavors > 1 then 0.34 else 0
+		local out = Vector3.new(math.cos(angle), math.sin(angle), 0) * spread
+		puff(Vector3.one * 0.92, out, flavor, ice)
+		-- The skirt that a scoop squeezes out around its edge.
+		for lump = 0, 5 do
+			local turn = lump / 6 * math.pi * 2
+			local edge = Vector3.new(math.cos(turn), math.sin(turn), 0) * 0.36
+			puff(Vector3.new(0.34, 0.34, 0.24), out + edge - Vector3.zAxis * 0.2, flavor, ice)
+		end
+	end
+	puff(Vector3.new(0.8, 0.8, 0.5), Vector3.new(0, 0, 0.32), SAUCE, glossy)
+	for drip = 0, 4 do
+		local turn = drip / 5 * math.pi * 2
+		local spot = Vector3.new(math.cos(turn) * 0.36, math.sin(turn) * 0.36, 0.16)
+		puff(Vector3.new(0.17, 0.17, 0.42), spot, SAUCE, glossy)
+	end
+	puff(Vector3.one * 0.24, Vector3.new(0, 0, 0.64), CHERRY, glossy)
+	addRibbons(root, flavors, size * 0.4, size * 0.12, 0.22)
+	addSparks(root, flavors[1], size * 0.35, 30)
+	return model
+end
+
 type Builder = {
 	Build: () -> Model,
 	Animate: (root: BasePart) -> Animation,
@@ -428,6 +466,30 @@ const BUILDERS: { [string]: Builder } = {
 	},
 	SoulSkull = { Build = buildSkull, Animate = animateSkull, Sway = 0.2 },
 	ThunderArrow = { Build = buildArrow, Animate = animateArrow, Spin = 8 },
+	ThunderStrike = {
+		Build = function()
+			local model = buildArrow()
+			model.Name = "ThunderStrike"
+			model:ScaleTo(ARROW_SCALE * 2.4)
+			return model
+		end,
+		Animate = animateArrow,
+		Spin = 8,
+	},
+	SundaeScoop = {
+		Build = function()
+			return buildScoop("SundaeScoop", 4, { STRAWBERRY })
+		end,
+		Animate = animateRibbons,
+		Spin = 4,
+	},
+	GiantScoop = {
+		Build = function()
+			return buildScoop("GiantScoop", 13, { STRAWBERRY, VANILLA, MINT })
+		end,
+		Animate = animateRibbons,
+		Spin = 2,
+	},
 }
 
 const COLORS: { [string]: { Color3 } } = {
@@ -438,6 +500,9 @@ const COLORS: { [string]: { Color3 } } = {
 	SoulBlade = { SOUL, SOUL_CORE },
 	SoulSkull = { SOUL, SOUL_CORE },
 	ThunderArrow = { THUNDER, THUNDER_CORE },
+	ThunderStrike = { THUNDER, THUNDER_CORE },
+	SundaeScoop = { STRAWBERRY, VANILLA },
+	GiantScoop = { STRAWBERRY, VANILLA, MINT },
 }
 
 --[[

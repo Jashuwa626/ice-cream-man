@@ -33,9 +33,11 @@ local function playSound(name: string, source: BasePart | Vector3): Sound
 		+ math.random() * (entry.HighestSpeed - entry.LowestSpeed)
 	sound.RollOffMinDistance = entry.RollOffMinDistance or 12
 	sound.RollOffMaxDistance = entry.RollOffMaxDistance or DEFAULT_ROLL_OFF
-	if entry.Region then
+	local regions = entry.Regions
+	local region = if regions then regions[math.random(#regions)] else entry.Region
+	if region then
 		sound.PlaybackRegionsEnabled = true
-		sound.PlaybackRegion = entry.Region
+		sound.PlaybackRegion = region
 	end
 	sound.Parent = parent
 	sound:Play()

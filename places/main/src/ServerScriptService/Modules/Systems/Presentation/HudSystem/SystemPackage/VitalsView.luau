@@ -39,6 +39,8 @@ const HEALTH_HEIGHT = 26
 const RAGE_HEIGHT = 17
 const GAP = 3
 const LOW_SHARE = 0.34
+const EDGE_WIDTH = 2
+const BEAT_SPEED = 7
 const TRAIL_RESPONSE = 5
 
 const ICONS: { [Icon]: (model: Model) -> () } = {
@@ -84,7 +86,7 @@ local function addEdge(frame: Frame): UIStroke
 	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	edge.LineJoinMode = Enum.LineJoinMode.Miter
 	edge.Color = GOLD
-	edge.Thickness = 2
+	edge.Thickness = EDGE_WIDTH
 	edge.Parent = frame
 	return edge
 end
@@ -206,7 +208,11 @@ function Module.setRage(vitals: Vitals, share: number?, color: Color3?)
 	local isFull = share >= 1
 	meter.Trail.Visible = false
 	meter.Fill.Size = UDim2.fromScale(math.clamp(share, 0, 1), 1)
-	meter.Fill.BackgroundColor3 = if isFull or not color then GOLD else color
+	-- It beats for as long as it waits to be used.
+	local beat = if isFull then (math.sin(os.clock() * BEAT_SPEED) + 1) / 2 else 0
+	local usual = if isFull or not color then GOLD else color
+	meter.Fill.BackgroundColor3 = usual:Lerp(Color3.new(1, 1, 1), beat * 0.55)
+	meter.Edge.Thickness = EDGE_WIDTH + beat * 2
 	meter.Number.Text = if isFull then "FULL!" else `{math.floor(share * 100)}%`
 end
 

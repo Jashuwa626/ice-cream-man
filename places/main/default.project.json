@@ -59,7 +59,8 @@
         "CannonFire": { "$className": "RemoteEvent" },
         "HoseSpray": { "$className": "RemoteEvent" },
         "BossAttack": { "$className": "RemoteEvent" },
-        "WeaponMotion": { "$className": "RemoteEvent" }
+        "WeaponMotion": { "$className": "RemoteEvent" },
+        "HitMarker": { "$className": "RemoteEvent" }
       },
       "RoundState": {
         "$className": "Configuration"

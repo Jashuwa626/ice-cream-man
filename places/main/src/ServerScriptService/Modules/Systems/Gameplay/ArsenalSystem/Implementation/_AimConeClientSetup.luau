@@ -19,6 +19,7 @@ const CONE_ANGLES: { [Enum.PreferredInput]: number? } = {
 	[Enum.PreferredInput.Touch] = math.rad(14),
 	[Enum.PreferredInput.Gamepad] = math.rad(8),
 }
+const ON_TARGET = 0.5 -- studs
 const READY = Color3.fromRGB(255, 78, 78)
 const IDLE = Color3.fromRGB(255, 255, 255)
 const INK = Color3.fromRGB(40, 24, 34)
@@ -89,8 +90,24 @@ local function findTarget(muzzle: Vector3, camera: Camera, angle: number): BaseP
 	return RocketAim.choose(camera.CFrame.Position, camera.CFrame.LookVector, visible, angle)
 end
 
+-- Whoever already points at a part of the target hits what they point at. Otherwise the
+-- help would pull every shot at a boss's head down to its belly.
+local function getGoal(target: BasePart): Vector3
+	local point = RunnerClientService:GetAimPoint()
+	if point and target.Parent then
+		for _, part in target.Parent:GetChildren() do
+			if part.Name == target.Name and part:IsA("BasePart") then
+				if (part:GetClosestPointOnSurface(point) - point).Magnitude < ON_TARGET then
+					return point
+				end
+			end
+		end
+	end
+	return target.Position
+end
+
 local function lead(muzzle: Vector3, target: BasePart, shot: ShotRules.Shot): Vector3
-	return RocketAim.lead(muzzle, target.Position, target.AssemblyLinearVelocity, shot.Speed)
+	return RocketAim.lead(muzzle, getGoal(target), target.AssemblyLinearVelocity, shot.Speed)
 end
 
 local function canShoot(character: Model, shot: ShotRules.Shot): boolean

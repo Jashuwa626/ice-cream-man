@@ -44,11 +44,12 @@ end
 
 local function getWeaponShot(character: Model, name: WeaponCatalog.AttackName): Shot?
 	local weapon = WeaponCatalog.find(character:GetAttribute("HeldWeapon"))
-	if not weapon then
+	local attack = WeaponCatalog.getAttack(weapon, name)
+	if not attack or not weapon and not character:GetAttribute("HoldsRockets") then
 		return nil
 	end
-	local first = weapon.Attacks[name].Variants[1].Shots[1]
-	if weapon.Draws and name == "Basic" then
+	local first = attack.Variants[1].Shots[1]
+	if weapon and weapon.Draws and name == "Basic" then
 		first = WeaponCatalog.weaken(first, getDraw(character))
 	end
 	local isRain = first.IsRain == true

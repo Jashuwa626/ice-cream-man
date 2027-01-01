@@ -1,9 +1,11 @@
 --!strict
 
+const GuiService = game:GetService("GuiService")
 const Players = game:GetService("Players")
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 const StarterGui = game:GetService("StarterGui")
+const TweenService = game:GetService("TweenService")
 const UserInputService = game:GetService("UserInputService")
 
 const ActionIcons = require("../SystemPackage/ActionIcons")
@@ -49,6 +51,7 @@ const VehicleClientService = require(
 const WeaponCatalog = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/WeaponSystem/SystemPackage/WeaponCatalog"
 )
+const playLocalSound = require("@game/ServerScriptService/Modules/Utilities/playLocalSound")
 
 const MINT = Color3.fromRGB(146, 219, 205)
 const PINK = Color3.fromRGB(255, 160, 185)
@@ -96,6 +99,7 @@ const DENIED_NEWS: { [string]: string? } = {
 local Module = {}
 
 local player = Players.LocalPlayer
+local wasRageFull = false
 local bestClimb = 0
 
 type Hud = {
@@ -731,26 +735,55 @@ local function updateRunner(hud: Hud, character: Model?, humanoid: Humanoid?, de
 end
 
 -- The rage of a weapon, and the attacks besides its main one.
+local function popIn(button: GuiObject)
+	if GuiService.ReducedMotionEnabled then
+		return
+	end
+	local scale = button:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+	scale.Scale = 1.5
+	scale.Parent = button
+	TweenService
+		:Create(scale, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Scale = 1,
+		})
+		:Play()
+end
+
 local function updateWeapon(hud: Hud, character: Model?)
 	local weapon = if character
 		then WeaponCatalog.find(character:GetAttribute("HeldWeapon"))
 		else nil
+	local hasRockets = character ~= nil and character:GetAttribute("HoldsRockets") == true
 	hud.WeaponHeavy.Visible = weapon ~= nil
 	hud.WeaponUltimate.Visible = false
-	if not character or not weapon then
+	if not character or not weapon and not hasRockets then
 		VitalsView.setRage(hud.Runner, nil)
+		wasRageFull = false
 		return
 	end
 	local rage = character:GetAttribute("Rage")
 	local share = if typeof(rage) == "number" then rage / WeaponCatalog.FullRage else 0
 	local isFull = share >= 1
-	VitalsView.setRage(hud.Runner, share, weapon.RightColor)
-	const heavyClock = { Attribute = "WeaponHeavyReadyAt", Key = "Right click" }
-	showCooldown(hud.WeaponHeavy, weapon.HeavyName, character, heavyClock)
+	local launcher = WeaponCatalog.Launcher
+	VitalsView.setRage(hud.Runner, share, if weapon then weapon.RightColor else launcher.Color)
+	if isFull and not wasRageFull then
+		playLocalSound("RageReady")
+		popIn(hud.WeaponUltimate)
+	end
+	wasRageFull = isFull
+	if weapon then
+		const heavyClock = { Attribute = "WeaponHeavyReadyAt", Key = "Right click" }
+		showCooldown(hud.WeaponHeavy, weapon.HeavyName, character, heavyClock)
+	end
 	hud.WeaponUltimate.Visible = isFull
 	if isFull then
-		const ultimateClock = { Attribute = "WeaponUltimateReadyAt", Key = "R" }
-		showCooldown(hud.WeaponUltimate, weapon.UltimateName, character, ultimateClock)
+		local hasGamepad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+		const ultimateClock = {
+			Attribute = "WeaponUltimateReadyAt",
+			Key = if hasGamepad then "R3" else "R",
+		}
+		local name = if weapon then weapon.UltimateName else launcher.UltimateName
+		showCooldown(hud.WeaponUltimate, name, character, ultimateClock)
 	end
 end
 
@@ -991,7 +1024,11 @@ local function update(hud: Hud, deltaTime: number)
 	hud.Goal.Text = getGoalText(phase, isDriving, isRunner)
 	-- In the hub the ring's own sign does the talking.
 	-- The guide says the same thing in more words.
-	hud.Goal.Visible = hud.Goal.Text ~= "" and not player:GetAttribute("HasGuideTip")
+	-- On a phone it would cover the boss, whose own bar says enough.
+	local isCovering = hasBar and TouchMoveClientService:IsShown()
+	hud.Goal.Visible = hud.Goal.Text ~= ""
+		and not isCovering
+		and not player:GetAttribute("HasGuideTip")
 	updateRunner(hud, character, if isRunner then humanoid else nil, deltaTime)
 	local isInTown = isInTownNow() and not player:GetAttribute("IsOpeningBox")
 	hud.Items.Visible = isRunner or isInTown and not ModalPanel.isOpen()
