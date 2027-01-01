@@ -181,6 +181,34 @@ def bubble(freq, seconds=0.12):
     return tone(glide(freq, freq * 2.1, seconds, 1.6)) * hump(seconds, 0.25, 1.4)
 
 
+def crunch(pitch, seconds, middle, low, ring=0.0, grit=40, span=0.09, click=0.5):
+    """A hit in three layers that peak together: a sharp click, a crunchy middle and a low
+    thump. Middle and low say how loud each is next to the other. A ring on top is what
+    tells a critical hit apart."""
+    snap = norm(band(noise(0.012), 2600 * pitch, 8000) * decay(0.012, 0.0022, 0.0004), click)
+    # Chips break close together at first, as when a waffle cone cracks.
+    wafer = norm(grains(span, grit, 900 * pitch, 5200 * pitch, (0.003, 0.012)))
+    chew = norm(band(noise(span), 700 * pitch, 3000 * pitch) * decay(span, span / 5, 0.001))
+    body = norm(mix(wafer, chew * 0.8), middle)
+    weight = norm(thump(230 * pitch, 62 * pitch, seconds, seconds / 7, 0.3), low)
+    layers = [snap, body, weight]
+    if ring:
+        notes = [1760 * pitch, 2637 * pitch, 3520 * pitch]
+        layers.append((shimmer(notes, 0.45, 0.07, ring), 0.012))
+    return room(warm(mix(*layers), 1.5), 0.16, 0.07)
+
+
+def snap(pitch, seconds, start, end, tick=0.45):
+    """Something let go of: a hard tick, then air."""
+    hard = norm(modes([900 * pitch, 2100 * pitch], [0.012, 0.006], [1, 0.5], 0.06), tick)
+    return room(mix(hard, whoosh(seconds, start * pitch, end * pitch, 0.22) * 0.8), 0.14, 0.07)
+
+
+def versions(name, make, pitches=(0.94, 1.0, 1.07)):
+    """The same sound three times, each with its own pitch and crumbs."""
+    return {f"{name}{letter}": (lambda p=p: make(p)) for letter, p in zip("ABC", pitches)}
+
+
 SOUNDS = {
     # On foot
     "Step": lambda: room(mix(norm(band(noise(0.09), 180, 1500) * decay(0.09, 0.014, 0.004)), norm(grains(0.08, 9, 2000, 6000), 0.16)), 0.12, 0.05),
@@ -233,6 +261,29 @@ SOUNDS = {
     "HonkRoadster": lambda: room(chord((415, 523), 0.42, bright=0.88, attack=0.006), 0.25, 0.1),
     "HonkCruiser": lambda: room(norm(band(warm(tone(np.concatenate([glide(520, 1150, 0.28), glide(1150, 560, 0.3)])), 1.6), 300, 4200)) * np.concatenate([hump(0.58, 0.15, 0.5), np.zeros(2)])[: int(0.28 * RATE) + int(0.3 * RATE)], 0.35, 0.14),
     "HonkCabriolet": lambda: room(mix(*[(reed(f, d, vibrato=0.008), at) for f, d, at in ((523, 0.12, 0), (659, 0.12, 0.14), (784, 0.12, 0.28), (1047, 0.42, 0.42))]), 0.35, 0.14),
+}
+
+# Added at the end, so every sound above stays as it was.
+SOUNDS |= {
+    **versions("HitCrunch", lambda p: crunch(p * 1.15, 0.16, 0.85, 0.5, grit=26, span=0.06)),
+    **versions("CritCrunch", lambda p: crunch(p * 0.82, 0.3, 0.9, 0.95, 0.42, grit=46, span=0.11)),
+    **versions("FinalCrunch", lambda p: mix(crunch(p * 0.68, 0.5, 1, 1, 0.3, grit=90, span=0.2), (norm(chime(1319 * p, 0.8, 0.14), 0.3), 0.1), (norm(chime(1976 * p, 0.8, 0.16), 0.3), 0.19))),
+    **versions("RocketCrunch", lambda p: mix(crunch(p * 0.72, 0.6, 0.9, 1, grit=90, span=0.26), (norm(grains(0.5, 40, 900, 3600), 0.22), 0.12))),
+    **versions("SlashCrunch", lambda p: crunch(p * 1.3, 0.14, 0.95, 0.35, 0.08, grit=30, span=0.07, click=0.7)),
+    **versions("HeavyCrunch", lambda p: crunch(p * 0.85, 0.42, 1, 0.9, 0.12, grit=70, span=0.18, click=0.7)),
+    **versions("ArrowCrunch", lambda p: crunch(p, 0.34, 0.9, 0.8, 0.2, grit=50, span=0.13, click=0.7)),
+    **versions("HammerCrunch", lambda p: mix(crunch(p * 0.8, 0.3, 0.7, 1, grit=36, span=0.12), (norm(boing(260 * p, 0.35, 12, 0.2, 0.07), 0.3), 0.02))),
+    **versions("ZapCrunch", lambda p: crunch(p * 1.1, 0.2, 0.8, 0.4, 0.3, grit=44, span=0.1)),
+    **versions("CannonCrunch", lambda p: mix(crunch(p * 0.62, 0.6, 0.8, 1, grit=80, span=0.24), (norm(sweep(noise(0.3), 1400, 300, 1.3) * hump(0.3, 0.2), 0.35), 0.04))),
+    **versions("RocketFire", lambda p: room(mix(norm(thump(300 * p, 80 * p, 0.24, 0.04, 0.9)), (norm(sweep(noise(0.7), 900 * p, 2600 * p, 1.8) * hump(0.7, 0.12, 1.1), 0.5), 0.01), norm(grains(0.07, 16, 1500, 5000), 0.35)), 0.25, 0.1)),
+    **versions("SwingSnap", lambda p: snap(p * 1.1, 0.2, 900, 3200, 0.3)),
+    **versions("ChainSnap", lambda p: mix(snap(p, 0.26, 600, 2200, 0.35), *[(norm(modes([f, f * 1.52], [0.014, 0.008], [1, 0.5], 0.06), 0.3), 0.02 + 0.03 * i) for i, f in enumerate((2100 * p, 2500 * p, 2900 * p))])),
+    **versions("BowSnap", lambda p: mix(snap(p * 0.9, 0.24, 1300, 4200, 0.6), norm(modes([196 * p, 392 * p, 590 * p], [0.06, 0.035, 0.02], [1, 0.6, 0.4], 0.3), 0.7))),
+    **versions("CannonFire", lambda p: room(mix(norm(thump(190 * p, 48 * p, 0.45, 0.08, 0.9)), norm(grains(0.1, 22, 900, 3600), 0.4), (norm(pluck_pop(200 * p, 620 * p, 0.14, 0.03)), 0.01)), 0.35, 0.14)),
+    **versions("ZapFire", lambda p: room(norm(mix(band(tone(glide(2100 * p, 300 * p, 0.24, 0.5) * (1 + 0.3 * np.sin(2 * np.pi * 64 * t(0.24)))) * decay(0.24, 0.06), 150, 5500), norm(thump(260, 110, 0.14, 0.03), 0.6))), 0.2, 0.1)),
+    # Ultimates
+    "RageReady": lambda: room(mix(whoosh(0.3, 500, 2600, 0.8) * 0.25, *[(norm(chime(f, 0.6, 0.11), g), at) for f, g, at in ((784, 0.6, 0.12), (1175, 0.7, 0.2), (1568, 0.9, 0.28))], (norm(thump(200, 80, 0.2, 0.04), 0.6), 0.28)), 0.4, 0.15),
+    "UltimateWindup": lambda: room(mix(whoosh(0.5, 250, 2400, 0.85, 1.8) * 0.7, norm(tone(glide(150, 600, 0.45, 1.4)) * hump(0.45, 0.85, 1.4), 0.4), (norm(thump(210, 60, 0.3, 0.06, 0.6), 0.9), 0.4)), 0.3, 0.12),
 }
 
 

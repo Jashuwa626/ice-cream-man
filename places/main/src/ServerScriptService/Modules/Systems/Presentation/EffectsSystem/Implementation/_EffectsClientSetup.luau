@@ -74,7 +74,7 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 	end,
 	HammerHit = function(position)
 		playSound("Squish", position)
-		playSound("Bonk", position)
+		playSound("HammerHit", position)
 		BurstClientService:Impact(position, PINK, 9)
 		BurstClientService:Confetti(position, 70)
 		BurstClientService:Pop(position, { PINK, WHITE, YELLOW }, 10, 12)
@@ -96,7 +96,7 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 		VehicleWobbleClientService:Kick(5)
 	end,
 	RocketBlast = function(position)
-		playSound("Boom", position)
+		playSound("RocketHit", position)
 		BurstClientService:Explode(position, { FLAME, YELLOW, EMBER }, 11)
 		ImpactClientService:Chip(position, 10)
 		BurstClientService:Word(position + Vector3.yAxis * 4, "KABOOM!", FLAME, 1.6)
@@ -122,10 +122,11 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 		VehicleWobbleClientService:Kick(6)
 	end,
 	Ray = function(position, target)
-		playSound("Zap", position)
+		playSound("RayFire", position)
 		BurstClientService:Beam(position, target or position, { PINK, YELLOW }, 0.9)
 	end,
 	Stunned = function(position)
+		playSound("RayHit", position)
 		playSound("Dizzy", position)
 		BurstClientService:Pop(position, { YELLOW, WHITE }, 14, 14)
 		BurstClientService:Word(position + Vector3.yAxis * 8, "DIZZY!", YELLOW, 1.2)
@@ -133,7 +134,7 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 	end,
 	Explosion = function(position)
 		playSound("Pop", position)
-		playSound("Bonk", position)
+		playSound("CannonHit", position)
 		BurstClientService:Explode(position, { FLAME, PINK, YELLOW, EMBER }, 19)
 		BurstClientService:Pop(position, CANDY, 22, 40)
 		ImpactClientService:Chip(position, 16)
@@ -161,7 +162,7 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 		VehicleWobbleClientService:Kick(4)
 	end,
 	CannonFired = function(position)
-		playSound("Launch", position)
+		playSound("CannonFire", position)
 		BurstClientService:Explode(position, { PINK, WHITE }, 6)
 		BurstClientService:Word(position + Vector3.yAxis * 5, "FOOMP!", PINK, 1.6)
 		VehicleWobbleClientService:Kick(7)
@@ -196,8 +197,7 @@ local effects: { [string]: ((position: Vector3, target: Vector3?) -> ())? } = {
 		VehicleWobbleClientService:Kick(3)
 	end,
 	MissileFired = function(position)
-		playSound("Launch", position)
-		playSound("Rocket", position)
+		playSound("RocketFire", position)
 		BurstClientService:Explode(position, { FLAME, YELLOW }, 5)
 		BurstClientService:Word(position + Vector3.yAxis * 5, "FWOOSH!", FLAME, 1.4)
 		VehicleWobbleClientService:Kick(5)
@@ -341,7 +341,7 @@ function Module:Init()
 		end
 	end)
 	RocketClientService:OnFired(function(position)
-		playSound("Rocket", position)
+		playSound("RocketFire", position)
 	end)
 	RocketClientService:OnTrail(function(position)
 		BurstClientService:Pop(position, { WHITE, FLAME }, 1, 2)
