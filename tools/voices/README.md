@@ -23,4 +23,14 @@ them, then moves it toward the character.
 
 Every number to tune by ear is in `characters.py`.
 
+`pack.py` joins the finished lines of a boss into one file to upload, then writes where each line
+is to `recordings.json` and `BossVoiceCatalog`. Any line that is missing stays in beeps.
+
+```
+python tools/voices/pack.py captain <folder of results> captain.wav
+python tools/voices/pack.py captain <folder of results> captain.wav <asset id>
+```
+
+The uploaded file must belong to the group that owns the game, or it stays silent there.
+
 Keep raw recordings out of Git. A person's voice goes to Roblox only after they agree to it.

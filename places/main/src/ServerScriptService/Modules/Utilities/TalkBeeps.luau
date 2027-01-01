@@ -1,8 +1,8 @@
 --!strict
 
 --[[
-	Talks in beeps, one voice for each character, where nobody has recorded the lines.
-	Every sound is from Roblox's licensed Pro Sound Effects library.
+	How characters talk: with an actor's recorded line, or in beeps where nobody has recorded
+	one. Every beep is from Roblox's licensed Pro Sound Effects library.
 ]]
 
 const ContentProvider = game:GetService("ContentProvider")
@@ -31,6 +31,12 @@ export type Voice = {
 	Range: number, -- how far it moves up and down, as a share of its pitch
 	Speed: number, -- letters a second
 	Volume: number?,
+}
+
+-- One recorded line: a slice of a file that holds many of them.
+export type Clip = {
+	Id: string,
+	Region: NumberRange, -- in seconds
 }
 
 export type Options = {
@@ -123,6 +129,7 @@ const TONES: { [Tone]: ToneEntry } = {
 local Module = {}
 
 local sounds: { [Tone]: Sound } = {}
+local recordings: { [string]: Sound? } = {} -- by asset id
 -- Goes up with every line, so the last one knows that it is over.
 local turn = 0
 local endsAt = 0
@@ -142,6 +149,20 @@ local function getSound(tone: Tone): Sound
 	sound.PlaybackRegion = entry.Region
 	sound.Parent = SoundService
 	sounds[tone] = sound
+	return sound
+end
+
+local function getRecording(id: string): Sound
+	const known = recordings[id]
+	if known then
+		return known
+	end
+	const sound = Instance.new("Sound")
+	sound.Name = "Talk Recording"
+	sound.SoundId = id
+	sound.PlaybackRegionsEnabled = true
+	sound.Parent = SoundService
+	recordings[id] = sound
 	return sound
 end
 
@@ -165,15 +186,19 @@ local function sayAsync(voice: Voice, text: string, volume: number, hurry: numbe
 end
 
 --[[
-	Loads what some voices sound like, so that their first word is on time.
+	Loads what some voices sound like, and a file of recorded lines if there is one, so that
+	their first word is on time.
 ]]
-function Module.prepare(voices: { [any]: Voice })
+function Module.prepare(voices: { [any]: Voice }, recordingId: string?)
 	if not RunService:IsRunning() then
 		return
 	end
 	const wanted: { Instance } = {}
 	for _, voice in voices do
 		table.insert(wanted, getSound(voice.Tone))
+	end
+	if recordingId then
+		table.insert(wanted, getRecording(recordingId))
 	end
 	task.spawn(function()
 		ContentProvider:PreloadAsync(wanted)
@@ -209,6 +234,27 @@ function Module.say(voice: Voice, text: string, options: Options?)
 	const hurry = math.min((options and options.Seconds or seconds) / seconds, 1)
 	endsAt = os.clock() + seconds * hurry
 	task.spawn(sayAsync, voice, text, volume, hurry, turn)
+end
+
+--[[
+	Plays a recorded line over whatever was being said. Returns false, and leaves the line
+	to the beeps, when the file has not loaded.
+]]
+function Module.play(clip: Clip, volume: number): boolean
+	const sound = getRecording(clip.Id)
+	if not sound.IsLoaded then
+		return false
+	end
+	Module.stop()
+	if volume * loudness <= 0 then
+		return true
+	end
+	sound.PlaybackRegion = clip.Region
+	sound.Volume = volume * loudness
+	sound:Play()
+	speaking = sound
+	endsAt = os.clock() + clip.Region.Max - clip.Region.Min
+	return true
 end
 
 function Module.isTalking(): boolean

@@ -16,6 +16,9 @@ CATALOG = (
     "/Implementation/BossVoiceCatalog.luau"
 )
 
+# What has been recorded and uploaded, by boss. pack.py fills it in.
+RECORDINGS = pathlib.Path(__file__).with_name("recordings.json")
+
 GAME = (
     "**Ice Cream Man** is a Roblox party game. Players run up a hill while a killer ice cream "
     "truck tries to flatten them. Whoever makes it to the castle at the top has to steal the "
@@ -138,7 +141,17 @@ def make_list(texts):
     return "{ " + ", ".join(quote(text) for text in texts) + " }"
 
 
+def make_recording(key, recording):
+    words = {name: text for name, text, _, _ in get_lines(key)}
+    regions = [
+        f"[{quote(words[name])}] = NumberRange.new({start}, {end}),"
+        for name, (start, end) in recording["lines"].items()
+    ]
+    return ["Recording = {", f"Id = {quote(recording['id'])},", "Lines = {", *regions, "},", "},"]
+
+
 def make_catalog():
+    recordings = json.loads(RECORDINGS.read_text(encoding="utf-8"))
     out = [
         "--!strict",
         "",
@@ -154,6 +167,7 @@ def make_catalog():
         out += [
             f"{boss['map']} = {{",
             f"Speaker = {{ Tone = {quote(beeps['Tone'])}, Pitch = {beeps['Pitch']}, Range = {beeps['Range']}, Speed = {beeps['Speed']} }},",
+            *(make_recording(key, recordings[key]) if key in recordings else []),
             f"Laugh = {quote(boss['laugh'][0])},",
             f"Yell = {quote(boss['yell'][0])},",
             f"Opening = {quote(boss['opening'])},",

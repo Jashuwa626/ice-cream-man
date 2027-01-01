@@ -94,8 +94,15 @@ export type Look = {
 	Moves: { Move }, -- in order, with a rest after the last one
 }
 
+-- What an actor recorded, all in one file.
+export type Recording = {
+	Id: string,
+	Lines: { [string]: NumberRange? }, -- where each line is in it, in seconds, by its words
+}
+
 export type Voice = {
-	Speaker: TalkBeeps.Voice, -- until somebody has recorded the lines
+	Speaker: TalkBeeps.Voice, -- for the lines nobody has recorded
+	Recording: Recording?,
 	Laugh: string,
 	Yell: string, -- as it is blasted off its throne
 	Opening: string,
